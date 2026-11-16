@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "vitest",
     "audit:a11y": "axe --input dist/index.html --output audit.json",
-    "gwd:audit": "cd ../modern-web-guidance && bash audit.sh http://localhost:5000"
+    "gwd:audit": "cd ../modern-web-guidance && bash audit.sh http://localhost:5000",
+    "review": "ocr review --format json --output review.json"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",
@@ -20,6 +21,7 @@
     "zustand": "^5.0.15"
   },
   "devDependencies": {
+    "@alibaba-group/open-code-review": "^1.13.10",
     "@eslint/js": "^9.39.5",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
