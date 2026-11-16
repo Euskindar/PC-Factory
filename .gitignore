@@ -4,3 +4,6 @@ dist/
 # Open Code Review output
 review.json
 
+# Local agent config (not shared)
+AGENTS.md
+
