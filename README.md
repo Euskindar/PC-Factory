@@ -1,57 +1,70 @@
 # PC Factory
 
-Proyecto frontend con React, TypeScript y Vite.
+Constructor de PCs web inspirado en **PCPartPicker** y **BuildCores**:
+eliges componentes en cajas desplegables, la app limita las selecciones a
+piezas compatibles entre sí, muestra un render básico de la build y estima
+el rendimiento en juegos actuales y herramientas de trabajo.
 
 ## Stack
 
-- **React** — UI
-- **TypeScript** — tipado estricto
-- **Vite** — bundler y dev server con HMR
-- **ESLint** — linting
+- **React 19** + **TypeScript** + **Vite 8**
+- **Zustand** — estado global con persistencia en `localStorage`
+- **Framer Motion** — animaciones de los desplegables
+- **CSS** — tema retro-moderno (negro espejo + violeta glow, tipos
+  Chakra Petch / JetBrains Mono / Space Grotesk)
+
+## Funcionalidades
+
+- **Cajas desplegables por categoría** (CPU, placa, GPU, RAM,
+  almacenamiento, fuente, chasis, refrigeración). Al elegir una pieza:
+  se guarda su miniatura a la izquierda de la caja, se muestran su
+  nombre, su característica más relevante y su precio, y la caja se
+  cierra automáticamente.
+- **Compatibilidad en vivo** — las opciones incompatibles con la build
+  actual quedan bloqueadas con el motivo (socket, tipo de RAM, vatios
+  de la fuente, dimensiones GPU/disipador, formato de placa).
+- **Render de la build** — esquema lateral de la torre SVG: cada pieza
+  coloreada al seleccionarse; las zonas vacías se dibujan en
+  punteado.
+- **Rendimiento esperado** — FPS estimados a 1080p/1440p/4K en 8 juegos
+  actuales (con componente limitante por juego) y score 0–100 en 7
+  herramientas (Blender, Premiere, DaVinci, compilación, OBS, …).
+- **Resumen** — total, consumo estimado en W y validación de la fuente.
+- **Persistencia** — la build sobrevive al recargar (localStorage).
 
 ## Estructura
 
 ```
-.
-├── index.html
-├── package.json
-├── package-lock.json
-├── vite.config.ts
-├── tsconfig.json
-├── tsconfig.app.json
-├── tsconfig.node.json
-├── eslint.config.js
-├── .gitignore
-└── src/
-    ├── main.tsx
-    ├── App.tsx
-    ├── index.css
-    └── components/
-```
-
-## Instalación
-
-```bash
-npm install
+src/
+├── main.tsx                 # Entry point
+├── App.tsx                  # Layout general + aviso de compatibilidad
+├── index.css                # Tema retro-moderno
+├── types.ts                 # Tipos de piezas y categorías
+├── data/
+│   ├── catalog.ts           # Catálogo de componentes (specs + precios)
+│   ├── compatibility.ts     # Motor de compatibilidad
+│   └── performance.ts       # Modelado de FPS y scores
+├── store/
+│   └── useBuildStore.ts     # Zustand + persist
+└── components/
+    ├── PartBox.tsx          # Caja desplegable de una categoría
+    ├── PartThumb.tsx        # Miniaturas SVG por pieza
+    ├── BuildRender.tsx      # Render SVG de la torre
+    ├── PerformancePanel.tsx # Juegos + herramientas
+    └── SummarySidebar.tsx   # Resumen, total y consumo
 ```
 
 ## Scripts
 
-| Comando | Descripción |
-|---------|-------------|
-| `npm run dev` | Dev server con HMR |
-| `npm run build` | Build de producción en `dist/` |
-| `npm run preview` | Previsualiza el build |
-| `npm run lint` | ESLint sobre el proyecto |
+| Comando           | Descripción                          |
+|-------------------|--------------------------------------|
+| `npm run dev`     | Dev server con HMR                   |
+| `npm run build`   | Type-check + build de producción     |
+| `npm run lint`    | ESLint sobre `src/`                  |
+| `npm run test`    | Tests (Vitest + Testing Library)     |
+| `npm run preview` | Previsualiza el build de producción  |
 
-## React Compiler
+## Nota
 
-No está habilitado por su impacto en rendimiento de dev y build. Para activarlo, ver la documentación oficial.
-
-## ESLint
-
-Para producción, se recomienda habilitar reglas type-aware reemplazando `tseslint.configs.recommended` por `tseslint.configs.recommendedTypeChecked`. Opcionalmente, añadir `eslint-plugin-react-x` y `eslint-plugin-react-dom` para reglas específicas de React.
-
-## Build
-
-El build genera `dist/`. No se versiona (excluida por `.gitignore`).
+Precios, consumos y rendimientos son **orientativos** (datos estáticos de
+demostración), no una garantía de compra.

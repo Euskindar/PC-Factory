@@ -1,17 +1,101 @@
 export type PartCategory =
   | "cpu"
+  | "motherboard"
   | "gpu"
   | "ram"
   | "storage"
   | "psu"
   | "case"
-  | "cooler"
-  | "motherboard";
+  | "cooler";
+
+export type RamType = "DDR4" | "DDR5";
+export type FormFactor = "ATX" | "mATX" | "ITX";
+export type CoolerType = "air" | "aio";
+
+/**
+ * Orden en el que se muestran las cajas de la build.
+ */
+export const CATEGORY_ORDER: PartCategory[] = [
+  "cpu",
+  "motherboard",
+  "gpu",
+  "ram",
+  "storage",
+  "psu",
+  "case",
+  "cooler",
+];
+
+export const CATEGORY_LABELS: Record<PartCategory, string> = {
+  cpu: "Procesador",
+  motherboard: "Placa base",
+  gpu: "Tarjeta gráfica",
+  ram: "Memoria RAM",
+  storage: "Almacenamiento",
+  psu: "Fuente de poder",
+  case: "Chasis",
+  cooler: "Refrigeración",
+};
 
 export interface Part {
   id: string;
   name: string;
   category: PartCategory;
-  price: number;
   brand: string;
+  price: number;
+  /** Clave del render SVG de miniatura (marca/variante). */
+  image: string;
+  /** Color de acento para la miniatura y detalles. */
+  accent: string;
+  /** 1–2 características más relevantes, visibles en la caja cerrada. */
+  highlights: string[];
+
+  // ── CPU ──────────────────────────────
+  socket?: string;
+  cores?: number;
+  threads?: number;
+  tdp?: number;
+  /** Índice 0–100 para productividad (multicore). */
+  cpuIndex?: number;
+  /** Índice 0–100 para gaming (single-core). */
+  cpuGameIndex?: number;
+
+  // ── GPU ──────────────────────────────
+  vram?: number;
+  /** Largo en mm. */
+  length?: number;
+  /** Índice 0–100 de rendimiento gráfico. */
+  gpuIndex?: number;
+
+  // ── Placa base ───────────────────────
+  chipset?: string;
+  ramType?: RamType;
+  formFactor?: FormFactor;
+
+  // ── RAM ──────────────────────────────
+  ramSpeed?: string;
+  ramCapacity?: string;
+
+  // ── Almacenamiento ───────────────────
+  storageCapacity?: string;
+  storageInterface?: "NVMe" | "SATA";
+
+  // ── Fuente ───────────────────────────
+  wattage?: number;
+
+  // ── Chasis ───────────────────────────
+  maxGpuLength?: number;
+  maxCoolerHeight?: number;
+  caseFormFactors?: FormFactor[];
+
+  // ── Refrigeración ────────────────────
+  coolerType?: CoolerType;
+  supportedSockets?: string[];
+  /** Vatios que el disipador puede contener. */
+  tdpRating?: number;
+  /** Altura del disipador en mm (solo aire). */
+  height?: number;
 }
+
+/** Selección actual de la build (una pieza por categoría). */
+export type BuildSelection = Partial<Record<PartCategory, Part>>;

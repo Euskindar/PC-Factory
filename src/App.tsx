@@ -1,60 +1,144 @@
-import { useState, useMemo } from "react";
-import type { Part } from "./types";
-import { PartPicker } from "./components/PartPicker";
-import SummaryBar from "./components/SummaryBar";
-
-const PARTS: Part[] = [
-  { id: "cpu-i9", name: "Intel Core i9-14900K", category: "cpu", price: 589, brand: "Intel" },
-  { id: "cpu-ryzen7", name: "AMD Ryzen 7 7800X3D", category: "cpu", price: 449, brand: "AMD" },
-  { id: "gpu-rtx4090", name: "NVIDIA RTX 4090", category: "gpu", price: 1599, brand: "NVIDIA" },
-  { id: "gpu-rx7900", name: "AMD Radeon RX 7900 XT", category: "gpu", price: 999, brand: "AMD" },
-  { id: "ram-32gb", name: "G.Skill Trident Z 32GB DDR5", category: "ram", price: 149, brand: "G.Skill" },
-  { id: "ram-16gb", name: "Corsair Vengeance 16GB DDR5", category: "ram", price: 89, brand: "Corsair" },
-  { id: "ssd-2tb", name: "Samsung 990 Pro 2TB", category: "storage", price: 179, brand: "Samsung" },
-  { id: "ssd-1tb", name: "WD Black SN850 1TB", category: "storage", price: 119, brand: "WD" },
-  { id: "psu-1000w", name: "Corsair RM1000x", category: "psu", price: 189, brand: "Corsair" },
-  { id: "psu-750w", name: "Seasonic Focus GX-750", category: "psu", price: 129, brand: "Seasonic" },
-  { id: "case-fractal", name: "Fractal Design Meshify 2", category: "case", price: 119, brand: "Fractal" },
-  { id: "case-corsair", name: "Corsair 4000D Air", category: "case", price: 99, brand: "Corsair" },
-  { id: "cooler-noctua", name: "Noctua NH-D15", category: "cooler", price: 99, brand: "Noctua" },
-  { id: "cooler-water", name: "Corsair iCUE H150i", category: "cooler", price: 199, brand: "Corsair" },
-  { id: "mb-x570", name: "ASUS ROG Crosshair X570", category: "motherboard", price: 349, brand: "ASUS" },
-  { id: "mb-b650", name: "MSI B650 Tomahawk", category: "motherboard", price: 229, brand: "MSI" },
-];
+import { useEffect, useRef } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { CATEGORY_ORDER } from "./types";
+import { useBuildStore } from "./store/useBuildStore";
+import { PartBox } from "./components/PartBox";
+import { BuildRender } from "./components/BuildRender";
+import { PerformancePanel } from "./components/PerformancePanel";
+import { SummarySidebar } from "./components/SummarySidebar";
+import heroLogo from "./assets/hero.png";
 
 export default function App() {
-  const [selected, setSelected] = useState<Part[]>([]);
+  const { build, clearedParts, dismissCleared, clearBuild } = useBuildStore();
 
-  const totalPrice = useMemo(
-    () => selected.reduce((sum, p) => sum + p.price, 0),
-    [selected],
-  );
+  // Auto-descarta el aviso de incompatibilidades pasados unos segundos.
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    if (clearedParts.length > 0) {
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(() => dismissCleared(), 6000);
+      return () => {
+        if (timer.current) clearTimeout(timer.current);
+      };
+    }
+  }, [clearedParts, dismissCleared]);
 
-  const handleAdd = (part: Part) =>
-    setSelected((prev) => [...prev, part]);
-
-  const handleRemove = (id: string) =>
-    setSelected((prev) => prev.filter((p) => p.id !== id));
+  const filled = CATEGORY_ORDER.filter((c) => build[c]).length;
 
   return (
-    <div className="app">
-      <header className="header">
-        <h1>PC Factory</h1>
+    <div className="pf-app">
+      <header className="pf-header">
+        <div className="pf-header-inner">
+          <div className="pf-logo">
+            <img
+              className="pf-logo-mark"
+              src={heroLogo}
+              alt=""
+              aria-hidden="true"
+            />
+            <div>
+              <h1>
+                PC<span>Factory</span>
+              </h1>
+              <p className="pf-tagline">
+                Construye tu PC pieza a pieza — todo compatible
+              </p>
+            </div>
+          </div>
+
+          <div className="pf-header-stats">
+            <div className="pf-stat">
+              <span className="pf-stat-num">{filled}</span>
+              <span className="pf-stat-label">piezas</span>
+            </div>
+            <div className="pf-stat pf-stat-total">
+              <span className="pf-stat-label">Total</span>
+              <span className="pf-stat-num pf-stat-price">
+                ${CATEGORY_ORDER.reduce((s, c) => s + (build[c]?.price ?? 0), 0).toLocaleString("en-US")}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="pf-header-actions">
+          {filled > 0 && (
+            <button type="button" className="pf-btn-ghost" onClick={clearBuild}>
+              Limpiar todo
+            </button>
+          )}
+          <span className="pf-version">v1.0 · beta</span>
+        </div>
       </header>
 
-      <main className="main">
-        <PartPicker
-          parts={PARTS}
-          selected={selected}
-          onAdd={handleAdd}
-          onRemove={handleRemove}
-        />
+      <main className="pf-main">
+        <div className="pf-layout">
+          {/* Columna de cajas desplegables */}
+          <section className="pf-picker" aria-label="Selector de componentes">
+            <div className="pf-picker-head">
+              <h2>Tus componentes</h2>
+              <p>
+                Abre una caja para elegir. Las opciones incompatibles con tu
+                build actual se bloquean automáticamente.
+              </p>
+            </div>
 
-        <SummaryBar
-          selected={new Map(selected.map((p) => [p.category, p]))}
-          total={totalPrice}
-        />
+            <div className="pf-boxes">
+              {CATEGORY_ORDER.map((cat) => (
+                <PartBox key={cat} category={cat} />
+              ))}
+            </div>
+          </section>
+
+          {/* Columna derecha */}
+          <div className="pf-side">
+            <BuildRender build={build} />
+            <SummarySidebar build={build} />
+          </div>
+        </div>
+
+        <PerformancePanel build={build} />
       </main>
+
+      <footer className="pf-footer">
+        <p>
+          PC Factory · Proyecto de demostración — los precios y rendimientos
+          son orientativos.
+        </p>
+      </footer>
+
+      {/* Aviso de piezas eliminadas por incompatibilidad */}
+      <AnimatePresence>
+        {clearedParts.length > 0 && (
+          <motion.div
+            key="cleared-toast"
+            className="pf-toast"
+            role="status"
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 24 }}
+            transition={{ duration: 0.3 }}
+          >
+            <span className="pf-toast-icon" aria-hidden="true">
+              ⚠
+            </span>
+            <div className="pf-toast-body">
+              <strong>Compatibilidad aplicada</strong>
+              <span>
+                Se eliminaron {clearedParts.length > 1 ? "piezas" : "una pieza"}
+                incompatibles: {clearedParts.map((p) => p.name).join(", ")}
+              </span>
+            </div>
+            <button
+              type="button"
+              className="pf-toast-close"
+              aria-label="Cerrar aviso"
+              onClick={dismissCleared}
+            >
+              ×
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
