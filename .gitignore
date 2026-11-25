@@ -7,3 +7,7 @@ review.json
 # Local agent config (not shared)
 AGENTS.md
 
+# Python bytecode de skills (se regenera al ejecutar)
+__pycache__/
+*.pyc
+
