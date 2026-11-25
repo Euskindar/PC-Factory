@@ -4,6 +4,9 @@ dist/
 # Open Code Review output
 review.json
 
+# Auditoría de accesibilidad (se genera con npm run audit:a11y)
+audit.json
+
 # Local agent config (not shared)
 AGENTS.md
 
