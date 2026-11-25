@@ -99,3 +99,10 @@ export interface Part {
 
 /** Selección actual de la build (una pieza por categoría). */
 export type BuildSelection = Partial<Record<PartCategory, Part>>;
+
+/**
+ * Forma persistida de la build: solo el id de la pieza por categoría.
+ * Los datos completos se resuelven siempre desde el repositorio activo
+ * (catálogo local hoy, API con base de datos actualizada mañana).
+ */
+export type BuildIds = Partial<Record<PartCategory, string>>;

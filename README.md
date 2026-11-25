@@ -31,6 +31,9 @@ el rendimiento en juegos actuales y herramientas de trabajo.
   herramientas (Blender, Premiere, DaVinci, compilación, OBS, …).
 - **Resumen** — total, consumo estimado en W y validación de la fuente.
 - **Persistencia** — la build sobrevive al recargar (localStorage).
+  Solo se guardan los **ids** de las piezas; al cargar, los datos se
+  resuelven siempre del repositorio activo, así los cambios de catálogo
+  (precios/specs) se reflejan sin datos obsoletos.
 
 ## Estructura
 
@@ -41,7 +44,9 @@ src/
 ├── index.css                # Tema retro-moderno
 ├── types.ts                 # Tipos de piezas y categorías
 ├── data/
-│   ├── catalog.ts           # Catálogo de componentes (specs + precios)
+│   ├── catalog.ts           # Catálogo estático local (specs + precios)
+│   ├── repository.ts        # PartRepository: seam de datos (hoy local,
+│   │                        #   mañana API con base de datos actualizada)
 │   ├── compatibility.ts     # Motor de compatibilidad
 │   └── performance.ts       # Modelado de FPS y scores
 ├── store/
@@ -68,3 +73,9 @@ src/
 
 Precios, consumos y rendimientos son **orientativos** (datos estáticos de
 demostración), no una garantía de compra.
+
+Toda la lectura de componentes pasa por `PartRepository`
+(`src/data/repository.ts`): hoy la implementa el catálogo embebido; cuando
+haya una API con base de datos actualizada, bastará con registrar una
+implementación alternativa con `setPartRepository` antes del primer
+render — la UI, la persistencia y las reglas de compatibilidad no cambian.

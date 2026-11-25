@@ -600,10 +600,12 @@ export const CATALOG: Part[] = [
   },
 ];
 
+const PARTS_BY_ID = new Map<string, Part>(CATALOG.map((p) => [p.id, p]));
+
 export function getPartsByCategory(category: PartCategory): Part[] {
   return CATALOG.filter((p) => p.category === category);
 }
 
 export function getPartById(id: string): Part | undefined {
-  return CATALOG.find((p) => p.id === id);
+  return PARTS_BY_ID.get(id);
 }

@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import type { BuildSelection, Part, PartCategory } from "../types";
 import { CATEGORY_LABELS } from "../types";
-import { getPartsByCategory } from "../data/catalog";
+import { getPartRepository } from "../data/repository";
 import { getCompatibilityIssues } from "../data/compatibility";
 import { useBuildStore } from "../store/useBuildStore";
 import { PartThumb } from "./PartThumb";
@@ -16,7 +16,7 @@ export function PartBox({ category }: PartBoxProps) {
 
   const selected = build[category];
   const open = openCategory === category;
-  const options = getPartsByCategory(category);
+  const options = getPartRepository().getPartsByCategory(category);
 
   return (
     <section

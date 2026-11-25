@@ -124,8 +124,10 @@ export default function App() {
             <div className="pf-toast-body">
               <strong>Compatibilidad aplicada</strong>
               <span>
-                Se eliminaron {clearedParts.length > 1 ? "piezas" : "una pieza"}
-                incompatibles: {clearedParts.map((p) => p.name).join(", ")}
+                {clearedParts.length > 1
+                  ? "Se eliminaron piezas incompatibles"
+                  : "Se eliminó una pieza incompatible"}
+                : {clearedParts.map((p) => p.name).join(", ")}
               </span>
             </div>
             <button
