@@ -66,7 +66,7 @@ export default function App() {
               Limpiar todo
             </button>
           )}
-          <span className="pf-version">v0.1 · hacia 1.0</span>
+          <span className="pf-version">v0.2 · hacia 1.0</span>
         </div>
       </header>
 

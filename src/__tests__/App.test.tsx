@@ -8,7 +8,7 @@ import { useBuildStore } from "../store/useBuildStore";
  * Abre la caja de una categoría si está cerrada.
  * El clic va al botón de cabecera, no a la section.
  */
-function ensureCategoryOpen(label) {
+function ensureCategoryOpen(label: string) {
   const section = screen.getByLabelText(label);
   const button = within(section).getByRole("button", {
     name: new RegExp(label, "i"),
@@ -19,7 +19,7 @@ function ensureCategoryOpen(label) {
   return button;
 }
 
-function openCategory(label) {
+function openCategory(label: string) {
   return ensureCategoryOpen(label);
 }
 
@@ -117,8 +117,9 @@ test("para cambiar de plataforma hay que quitar antes la pieza en conflicto", ()
 
   // Ahora la CPU AM5 se puede seleccionar (la caja sigue abierta).
   const am5Again = screen.getByText("AMD Ryzen 9 9950X").closest("button");
+  expect(am5Again).not.toBeNull();
   expect(am5Again).not.toBeDisabled();
-  fireEvent.click(am5Again);
+  fireEvent.click(am5Again!);
   expect(
     within(screen.getByLabelText("Procesador")).getByText("AMD Ryzen 9 9950X"),
   ).toBeInTheDocument();

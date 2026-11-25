@@ -1,7 +1,9 @@
 import { render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { test, expect, vi } from "vitest";
+import type { ComponentType } from "react";
 import { CATALOG, getPartById } from "../data/catalog";
+import type { Part, PartCategory } from "../types";
 
 /**
  * Pruebas de la capa de persistencia:
@@ -20,7 +22,20 @@ import { CATALOG, getPartById } from "../data/catalog";
 
 const STORAGE_KEY = "pc-factory-build";
 
-async function freshStore(storagePayload, beforeStoreImport) {
+import type * as RepoModuleTypes from "../data/repository";
+import type * as StoreModuleTypes from "../store/useBuildStore";
+
+type RepoModule = typeof RepoModuleTypes;
+type StoreModule = typeof StoreModuleTypes;
+
+interface FreshStoreResult extends RepoModule, StoreModule {
+  App: ComponentType;
+}
+
+async function freshStore(
+  storagePayload?: unknown,
+  beforeStoreImport?: (repoMod: RepoModule) => void | Promise<void>,
+): Promise<FreshStoreResult> {
   localStorage.clear();
   if (storagePayload !== undefined) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(storagePayload));
@@ -37,14 +52,16 @@ async function freshStore(storagePayload, beforeStoreImport) {
   };
 }
 
-function customRepository(mutate) {
+function customRepository(
+  mutate: (p: Part) => Partial<Part>,
+): (repoMod: RepoModule) => void {
   return (repoMod) => {
     const parts = CATALOG.map((p) => ({ ...p, ...mutate(p) }));
     const byId = new Map(parts.map((p) => [p.id, p]));
     repoMod.setPartRepository({
-      getPartsByCategory: (category) =>
+      getPartsByCategory: (category: PartCategory) =>
         parts.filter((p) => p.category === category),
-      getPartById: (id) => byId.get(id),
+      getPartById: (id: string) => byId.get(id),
     });
   };
 }
@@ -106,9 +123,16 @@ test("migra el formato legado (objetos completos) a ids usando el catálogo", as
 test("solo persiste ids, nunca objetos completos", async () => {
   const { useBuildStore } = await freshStore();
 
-  useBuildStore.getState().selectPart(getPartById("cpu-ryzen5-7600"));
+  const cpu = getPartById("cpu-ryzen5-7600");
+  expect(cpu).toBeDefined();
+  useBuildStore.getState().selectPart(cpu!);
 
-  const stored = JSON.parse(localStorage.getItem(STORAGE_KEY));
+  const storedRaw = localStorage.getItem(STORAGE_KEY);
+  expect(storedRaw).not.toBeNull();
+  const stored = JSON.parse(storedRaw!) as {
+    version: number;
+    state: { buildIds: Record<string, string>; build?: unknown };
+  };
   expect(stored.version).toBe(1);
   expect(stored.state.buildIds).toEqual({ cpu: "cpu-ryzen5-7600" });
   expect(stored.state).not.toHaveProperty("build");
