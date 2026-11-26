@@ -151,3 +151,38 @@ test("muestra las estimaciones de rendimiento con CPU y GPU seleccionadas", () =
   expect(screen.getByText("Blender")).toBeInTheDocument();
   expect(screen.queryByText(/Selecciona al menos una/)).not.toBeInTheDocument();
 });
+
+test("el servicio de montaje puede añadirse al presupuesto con checkbox", () => {
+  render(<App />);
+
+  // Sin montaje el total no incluye los 30 $.
+  const total = () =>
+    screen.getByText("$0", { selector: ".pf-total-price" });
+  expect(total()).toBeInTheDocument();
+
+  const assemblySection = screen.getByLabelText("Servicios adicionales");
+  const assembly = assemblySection.querySelector(
+    "input[type='checkbox']",
+  );
+  expect(assembly).not.toBeNull();
+  fireEvent.click(assembly!);
+
+  expect(screen.getByText("$30", { selector: ".pf-total-price" }))
+    .toBeInTheDocument();
+  expect(useBuildStore.getState().assemblyService).toBe(true);
+});
+
+test("descargar PDF con build incompleta avisa en toast", () => {
+  render(<App />);
+
+  openCategory("Procesador");
+  fireEvent.click(screen.getByText("AMD Ryzen 7 9800X3D"));
+
+  const pdfButton = screen.getByText("⤓ Descargar PDF");
+  expect(pdfButton).toHaveClass("pf-summary-pdf-off");
+  fireEvent.click(pdfButton);
+
+  expect(
+    screen.getByText(/Completa la build primero: faltan 7 piezas/),
+  ).toBeInTheDocument();
+});

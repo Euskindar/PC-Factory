@@ -97,6 +97,21 @@ export interface Part {
   height?: number;
 }
 
+/** Servicio opcional que se añade al presupuesto (no es una pieza). */
+export interface Service {
+  id: string;
+  name: string;
+  description: string;
+  price: number;
+}
+
+export const ASSEMBLY_SERVICE: Service = {
+  id: "service-assembly",
+  name: "Montaje de componentes",
+  description: "Ensamblaje, cableado y primer encendido",
+  price: 30,
+};
+
 /** Selección actual de la build (una pieza por categoría). */
 export type BuildSelection = Partial<Record<PartCategory, Part>>;
 

@@ -27,6 +27,11 @@
   --font-display: "Chakra Petch", "Space Grotesk", system-ui, sans-serif;
   --font-body: "Space Grotesk", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace;
+  /* Ancho de contenido: fluido y generoso para pantallas grandes.
+     Se asume zoom 100 %; el tope (2200 px) deja aire en 4K / monitores
+     amplios sin que en 1920 se vea pegado a los bordes. */
+  --container: min(92vw, 2200px);
+  --container-pad: clamp(16px, 2.5vw, 48px);
 }
 
 * {
@@ -92,9 +97,9 @@ button:focus-visible,
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  max-width: 1280px;
+  max-width: var(--container);
   margin: 0 auto;
-  padding: 14px 24px;
+  padding: 14px var(--container-pad);
   flex-wrap: wrap;
 }
 
@@ -205,20 +210,29 @@ button:focus-visible,
   color: var(--err);
 }
 
+/* Tipografía fluida: la raíz escala con el viewport (mín. 16px para
+   legibilidad, máx. 19px), así todo lo definido en rem crece en
+   resoluciones grandes — WCAG 1.4.4, sin perder la proporción. */
+html {
+  font-size: clamp(16px, 11.2px + 0.3vw, 19px);
+}
+
 /* ────────────────────────── Main layout ────────────────────────── */
 
 .pf-main {
   flex: 1;
   width: 100%;
-  max-width: 1280px;
+  max-width: var(--container);
   margin: 0 auto;
-  padding: 28px 24px 64px;
+  padding: 28px var(--container-pad) 64px;
 }
 
+/* Columnas proporcionales: render y resumen crecen en pantallas grandes
+   y la columna central (cajas) se lleva el resto. */
 .pf-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 360px;
-  gap: 24px;
+  grid-template-columns: clamp(300px, 24vw, 440px) minmax(0, 1fr) clamp(320px, 22vw, 420px);
+  gap: clamp(20px, 1.6vw, 32px);
   align-items: start;
 }
 
@@ -230,6 +244,32 @@ button:focus-visible,
 }
 
 /* ────────────────────────── Picker column ────────────────────────── */
+
+.pf-picker-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.pf-picker-clear {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  font-size: 0.72rem;
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
+  padding: 8px 14px;
+  border-radius: 10px;
+  transition: border-color 0.2s, color 0.2s, box-shadow 0.2s;
+}
+
+.pf-picker-clear:hover {
+  border-color: var(--err);
+  color: var(--err);
+  box-shadow: 0 0 14px rgba(248, 113, 113, 0.12);
+}
 
 .pf-picker-head h2 {
   font-size: 1.05rem;
@@ -454,6 +494,92 @@ button:focus-visible,
   background: rgba(248, 113, 113, 0.08);
 }
 
+/* ── Caja de servicio (montaje) ── */
+
+.pf-box-service {
+  margin-top: 4px;
+}
+
+.pf-service-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  cursor: pointer;
+  min-width: 0;
+  border-radius: var(--r-lg);
+  transition: background-color 0.2s;
+}
+
+.pf-service-row:hover {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.pf-service-row.on {
+  background: rgba(139, 92, 246, 0.06);
+}
+
+.pf-service-checkbox {
+  appearance: none;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  border: 1.5px solid var(--border);
+  background: var(--panel-2);
+  cursor: pointer;
+  position: relative;
+  transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+}
+
+.pf-service-checkbox:hover {
+  border-color: var(--accent);
+}
+
+.pf-service-checkbox:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+  box-shadow: 0 0 12px var(--accent-glow);
+}
+
+.pf-service-checkbox:checked::after {
+  content: "✓";
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #fff;
+}
+
+.pf-service-thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+}
+
+.pf-service-state {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--text-faint);
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  padding: 3px 10px;
+  white-space: nowrap;
+  transition: color 0.2s, border-color 0.2s, background 0.2s;
+}
+
+.pf-service-state.on {
+  color: var(--accent-soft);
+  border-color: rgba(139, 92, 246, 0.5);
+  background: rgba(139, 92, 246, 0.12);
+  text-shadow: 0 0 10px var(--accent-glow);
+}
+
 /* ── Panel desplegable ── */
 
 .pf-box-panel {
@@ -580,6 +706,27 @@ button:focus-visible,
   font-size: 0.7rem;
   font-family: var(--font-mono);
   color: var(--warn);
+}
+
+/* Separador antes del bloque de opciones incompatibles. */
+.pf-option-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 4px 2px;
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--text-faint);
+}
+
+.pf-option-divider::before,
+.pf-option-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border-soft);
 }
 
 .pf-option-status {
@@ -857,6 +1004,59 @@ button:focus-visible,
   font-weight: 400;
 }
 
+/* ── Fila de servicio en el resumen ── */
+
+.pf-sum-service-icon {
+  font-size: 0.95rem;
+  line-height: 1;
+}
+
+.pf-service-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  min-width: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  color: inherit;
+}
+
+.pf-service-inline input[type="checkbox"] {
+  appearance: none;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+  border: 1.5px solid var(--border);
+  background: var(--panel-2);
+  cursor: pointer;
+  position: relative;
+  transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+}
+
+.pf-service-inline input[type="checkbox"]:hover {
+  border-color: var(--accent);
+}
+
+.pf-service-inline input[type="checkbox"]:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent-glow);
+}
+
+.pf-service-inline input[type="checkbox"]:checked::after {
+  content: "✓";
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.6rem;
+  font-weight: 700;
+  color: #fff;
+}
+
 .pf-sum-right {
   display: flex;
   align-items: center;
@@ -912,6 +1112,39 @@ button:focus-visible,
   font-weight: 600;
   color: var(--edge);
   text-shadow: 0 0 20px var(--accent-glow);
+}
+
+.pf-summary-pdf {
+  width: 100%;
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: #fff;
+  background: linear-gradient(135deg, #7c3aed, #8b5cf6);
+  border: 1px solid rgba(139, 92, 246, 0.6);
+  border-radius: 11px;
+  padding: 10px 14px;
+  transition: box-shadow 0.2s, transform 0.15s, opacity 0.2s;
+}
+
+.pf-summary-pdf:hover {
+  box-shadow: 0 0 22px var(--accent-glow);
+  transform: translateY(-1px);
+}
+
+.pf-summary-pdf-off {
+  opacity: 0.55;
+}
+
+.pf-summary-pdf-off:hover {
+  box-shadow: none;
+  transform: none;
 }
 
 .pf-sum-metrics {
@@ -1284,15 +1517,30 @@ button:focus-visible,
   border-color: var(--text-dim);
 }
 
+/* Variante info (azul violeta suave) frente al base (aviso naranja). */
+.pf-toast-info {
+  border-color: rgba(139, 92, 246, 0.45);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6), 0 0 24px rgba(139, 92, 246, 0.12);
+}
+
+.pf-toast-info .pf-toast-body strong {
+  color: var(--accent-soft);
+}
+
+.pf-toast-info.error {
+  border-color: rgba(251, 146, 60, 0.45);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6), 0 0 24px rgba(251, 146, 60, 0.12);
+}
+
+.pf-toast-info.error .pf-toast-body strong {
+  color: var(--warn);
+}
+
 /* ────────────────────────── Responsive ────────────────────────── */
 
 @media (max-width: 1080px) {
   .pf-layout {
     grid-template-columns: 1fr;
-  }
-
-  .pf-side {
-    order: -1;
   }
 
   .pf-summary {

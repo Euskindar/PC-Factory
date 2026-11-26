@@ -10,18 +10,29 @@ import { CATEGORY_ORDER } from "../types";
 import { cleanseSelection } from "../data/compatibility";
 import { getPartRepository } from "../data/repository";
 
+/** Aviso temporal para el usuario (info/error). */
+export interface ToastState {
+  kind: "info" | "error";
+  message: string;
+}
+
 interface BuildState {
   build: BuildSelection;
+  /** Servicio de montaje añadido al presupuesto. */
+  assemblyService: boolean;
   /** Categoría cuya caja está desplegada. */
   openCategory: PartCategory | null;
   /** Piezas eliminadas por incompatibilidad (para avisar al usuario). */
   clearedParts: Part[];
+  toast: ToastState | null;
 
   selectPart: (part: Part) => void;
   removePart: (category: PartCategory) => void;
   clearBuild: () => void;
   setOpenCategory: (category: PartCategory | null) => void;
+  setAssemblyService: (enabled: boolean) => void;
   dismissCleared: () => void;
+  setToast: (toast: ToastState | null) => void;
 }
 
 /** Resuelve una selección a partir de ids, siempre con datos del repositorio. */
@@ -85,8 +96,10 @@ export const useBuildStore = create<BuildState>()(
   persist(
     (set) => ({
       build: {},
+      assemblyService: false,
       openCategory: null,
       clearedParts: [],
+      toast: null,
 
       selectPart: (part) =>
         set((state) => {
@@ -110,7 +123,12 @@ export const useBuildStore = create<BuildState>()(
         }),
 
       clearBuild: () =>
-        set({ build: {}, openCategory: null, clearedParts: [] }),
+        set({
+          build: {},
+          assemblyService: false,
+          openCategory: null,
+          clearedParts: [],
+        }),
 
       setOpenCategory: (category) =>
         set((state) => ({
@@ -118,7 +136,12 @@ export const useBuildStore = create<BuildState>()(
             state.openCategory === category ? null : category,
         })),
 
+      setAssemblyService: (enabled) =>
+        set({ assemblyService: enabled }),
+
       dismissCleared: () => set({ clearedParts: [] }),
+
+      setToast: (toast) => set({ toast }),
     }),
     {
       name: "pc-factory-build",
@@ -128,6 +151,7 @@ export const useBuildStore = create<BuildState>()(
         // Solo se persisten los ids; los objetos los resuelve
         // `merge` a partir del repositorio activo.
         buildIds: idsFromBuild(state.build),
+        assemblyService: state.assemblyService,
       }),
       merge: (persisted, current) => {
         const saved = (
@@ -138,6 +162,7 @@ export const useBuildStore = create<BuildState>()(
           buildIds?: BuildIds;
           /** Shape legado v0: objetos completos. */
           build?: BuildSelection;
+          assemblyService?: boolean;
         };
         // v1 usa `buildIds`; el v0 (sin `version` guardado) se convierte
         // aquí: solo importan los ids, los datos vivos vienen del repo.
@@ -148,6 +173,7 @@ export const useBuildStore = create<BuildState>()(
         return {
           ...current,
           build,
+          assemblyService: saved.assemblyService ?? false,
           // La caja desplegada no se persiste; se conserva el valor
           // por defecto (null) salvo que algo la abriera tras cargar.
           openCategory: current.openCategory,

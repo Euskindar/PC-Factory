@@ -1,25 +1,58 @@
 import type { BuildSelection, PartCategory } from "../types";
-import { CATEGORY_LABELS, CATEGORY_ORDER } from "../types";
+import { ASSEMBLY_SERVICE, CATEGORY_LABELS, CATEGORY_ORDER } from "../types";
 import { buildProgress, estimateTotalDraw, requiredPsuWatts } from "../data/compatibility";
 import { useBuildStore } from "../store/useBuildStore";
 import { PartThumb } from "./PartThumb";
+import { exportBuildPdf } from "../data/pdf";
 
 interface SummarySidebarProps {
   build: BuildSelection;
 }
 
 export function SummarySidebar({ build }: SummarySidebarProps) {
-  const { removePart, clearBuild } = useBuildStore();
+  const {
+    removePart,
+    clearBuild,
+    assemblyService,
+    setAssemblyService,
+    setToast,
+  } = useBuildStore();
   const { filled, total } = buildProgress(build);
+  const complete = filled === total;
 
-  const totalPrice = CATEGORY_ORDER.reduce(
+  const partsTotal = CATEGORY_ORDER.reduce(
     (sum, cat) => sum + (build[cat]?.price ?? 0),
     0,
   );
+  const totalPrice =
+    partsTotal + (assemblyService ? ASSEMBLY_SERVICE.price : 0);
 
   const draw = estimateTotalDraw(build);
   const psu = build.psu;
   const psuOk = !psu || (psu.wattage ?? 0) >= requiredPsuWatts(build);
+
+  const handleDownload = async () => {
+    if (!complete) {
+      setToast({
+        kind: "error",
+        message: `Completa la build primero: faltan ${total - filled} ${
+          total - filled === 1 ? "pieza" : "piezas"
+        }.`,
+      });
+      return;
+    }
+    try {
+      await exportBuildPdf(build, assemblyService);
+    } catch (err) {
+      setToast({
+        kind: "error",
+        message:
+          err instanceof Error
+            ? `Error al generar el PDF: ${err.message}`
+            : "Error inesperado al generar el PDF.",
+      });
+    }
+  };
 
   return (
     <aside className="pf-summary" aria-label="Resumen de la build">
@@ -34,7 +67,7 @@ export function SummarySidebar({ build }: SummarySidebarProps) {
           type="button"
           className="pf-summary-clear"
           onClick={clearBuild}
-          disabled={filled === 0}
+          disabled={filled === 0 && !assemblyService}
         >
           Vaciar
         </button>
@@ -86,6 +119,34 @@ export function SummarySidebar({ build }: SummarySidebarProps) {
             </li>
           );
         })}
+
+        <li
+          className={`pf-sum-row pf-sum-service ${assemblyService ? "on" : "off"}`}
+        >
+          <div className="pf-sum-thumb">
+            <span className="pf-sum-service-icon" aria-hidden="true">🔧</span>
+          </div>
+          <div className="pf-sum-body">
+            <span className="pf-sum-cat">Servicios</span>
+            <span className="pf-sum-name">
+              <label className="pf-service-inline">
+                <input
+                  type="checkbox"
+                  checked={assemblyService}
+                  onChange={(e) => setAssemblyService(e.target.checked)}
+                />
+                {ASSEMBLY_SERVICE.name}
+              </label>
+            </span>
+          </div>
+          <div className="pf-sum-right">
+            <span className="pf-sum-price">
+              {assemblyService
+                ? `$${ASSEMBLY_SERVICE.price.toLocaleString("en-US")}`
+                : "—"}
+            </span>
+          </div>
+        </li>
       </ul>
 
       <div className="pf-summary-foot">
@@ -93,6 +154,15 @@ export function SummarySidebar({ build }: SummarySidebarProps) {
           <span>Total</span>
           <span className="pf-total-price">${totalPrice.toLocaleString("en-US")}</span>
         </div>
+
+        <button
+          type="button"
+          className={`pf-summary-pdf ${complete ? "" : "pf-summary-pdf-off"}`}
+          onClick={handleDownload}
+          title={complete ? "Descargar PDF" : "Completa la build para descargar"}
+        >
+          ⤓ Descargar PDF
+        </button>
 
         <div className="pf-sum-metrics">
           <div className="pf-metric">
