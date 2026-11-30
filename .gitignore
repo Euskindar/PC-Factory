@@ -14,3 +14,9 @@ AGENTS.md
 __pycache__/
 *.pyc
 
+
+# Skills y scripts internos de agentes/diseño (no forman parte del producto;
+# se mantienen localmente y se excluyen del repo público)
+.opencode/
+design-system/
+
