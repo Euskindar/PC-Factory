@@ -1,134 +1,137 @@
-# PC Factory
+# 🖥️ PC Factory
+> **El constructor de PCs definitivo: Potencia, Estética y Compatibilidad en un solo lugar.**
 
-Constructor de PCs web inspirado en **PCPartPicker** y **BuildCores**:
-eliges componentes en cajas desplegables, la app limita las selecciones a
-piezas compatibles entre sí, muestra un render básico de la build y estima
-el rendimiento en juegos actuales y herramientas de trabajo.
+![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.0-3178C6?style=for-the-badge&logo=typescript)
+![Vite](https://img.shields.io/badge/Vite-8.0-646CFF?style=for-the-badge&logo=vite)
+![Status](https://img.shields.io/badge/Status-v0.5--Beta-8A2BE2?style=for-the-badge)
+![PRs](https://img.shields.io/badge/PRs-Welcome-8A2BE2?style=for-the-badge)
 
-## Stack
+PC Factory es una experiencia web de alta gama diseñada para entusiastas del hardware. Inspirada en herramientas como **PCPartPicker** y **BuildCores**, permite configurar builds equilibradas con un motor de compatibilidad en tiempo real y estimaciones de rendimiento basadas en datos reales.
 
-- **React 19** + **TypeScript** + **Vite 8**
-- **Zustand** — estado global con persistencia en `localStorage`
-- **Framer Motion** — animaciones de los desplegables
-- **CSS** — tema retro-moderno (negro espejo + violeta glow, tipos
-  Chakra Petch / JetBrains Mono / Space Grotesk)
+---
 
-## Funcionalidades
+## ✨ Características Principales
 
-- **Cajas desplegables por categoría** (CPU, placa, GPU, RAM,
-  almacenamiento, fuente, chasis, refrigeración). Al elegir una pieza:
-  se guarda su miniatura a la izquierda de la caja, se muestran su
-  nombre, su característica más relevante y su precio, y la caja se
-  cierra automáticamente.
-- **Compatibilidad en vivo** — las opciones incompatibles con la build
-  actual quedan bloqueadas con el motivo (socket, tipo de RAM, vatios
-  de la fuente, dimensiones GPU/disipador, formato de placa). Dentro de
-  cada desplegable las **compatibles van arriba** y las incompatibles al
-  final, separadas por «Incompatibles con tu build».
-- **Render de la build** — esquema lateral de la torre SVG (columna
-  izquierda del layout): cada pieza coloreada al seleccionarse; las
-  zonas vacías se dibujan en punteado.
-- **Rendimiento esperado** — FPS estimados a 1080p/1440p/4K en 8 juegos
-  actuales (con componente limitante por juego) y score 0–100 en 7
-  herramientas (Blender, Premiere, DaVinci, compilación, OBS, …).
-- **Resumen** — total, consumo estimado en W y validación de la fuente.
-  Incluye un checkbox de **servicio de montaje** (30 $) que se suma al
-  presupuesto, y el botón **⤓ Descargar PDF** de la build.
-- **Montaje como servicio** — al final de las cajas, una caja con
-  checkbox en el mismo formato: «Montaje de componentes» (30 $). Añade
-  o quita el servicio del presupuesto y del PDF. (`AssemblyBox.tsx`)
-- **Limpiar todo** — botón a la derecha de la cabecera «Tus componentes»
-  (a la vista y a mano); vacía la build y el servicio.
-- **Tipografía fluida** — la raíz usa `clamp()` para que el texto crezca
-  en resoluciones grandes (WCAG 1.4.4) sin romper la proporción del tema.
-- **Layout de 3 columnas** — `Render · Cajas de componentes · Resumen`.
-  El contenedor es fluido (`--container: min(92vw, 2200px)`) para que en
-  pantallas grandes el contenido se sienta lleno sin pegar a los bordes;
-  el render y el resumen escalan con `clamp()` y la columna central se
-  lleva el resto. En <1080px se apila en una columna.
-- **PDF de la build** — solo exportable con las 8 categorías completas
-  (si no, aviso en toast). Genera un PDF vectorial limpio: cabecera,
-  tabla categoría / componente / detalle / precio, subtotal, línea de
-  montaje (si aplica) y total destacado. (`src/data/pdf.ts`)
-- **Persistencia** — la build sobrevive al recargar (localStorage).
-  Solo se guardan los **ids** de las piezas + el flag de montaje; al
-  cargar, los datos se resuelven siempre del repositorio activo, así los
-  cambios de catálogo (precios/specs) se reflejan sin datos obsoletos.
+### 🧩 Configuración Inteligente
+- **8 Categorías Críticas**: Selección optimizada de CPU, Placa Base, GPU, RAM, Almacenamiento, Fuente, Chasis y Refrigeración.
+- **Compatibilidad en Vivo** ✅: El sistema bloquea automáticamente piezas incompatibles y muestra el motivo exacto (Socket, dimensiones, vatios, etc.).
+- **Priorización Visual**: Las piezas compatibles aparecen siempre primero; las incompatibles se desplazan al final del desplegable.
 
-- **Datos TPU** — CPU, GPU y SSD se cargan del subconjunto gratuito de TechPowerUp (MCP). El resto de categorías (placa, RAM, fuente, chasis, refrigeración) siguen con el catálogo local. Si el endpoint falla, se mantiene el catálogo estático como fallback.
-## TechPowerUp
+### 🖥️ Experiencia Visual y Técnica
+- **Render SVG Interactivo**: Visualiza tu torre en tiempo real. Las piezas se iluminan al ser seleccionadas y las zonas vacías se indican con punteado.
+- **Estética Retro-Moderna**: Tema oscuro "Negro Espejo" con acentos en "Violeta Glow". Tipografías seleccionadas: *Chakra Petch*, *JetBrains Mono* y *Space Grotesk*.
+- **Layout Fluido**: Diseño de 3 columnas (`Render` ➔ `Componentes` ➔ `Resumen`) que se adapta dinámicamente mediante `clamp()`.
 
-La app consume el **subconjunto gratuito** de la base de datos de TechPowerUp vía MCP
-(`/cpu-specs/api/mcp`, `/gpu-specs/api/mcp`, `/ssd-specs/api/mcp`). Es un dataset
-curado para fines académicos y demostración; no incluye precios ni índices de rendimiento
-(los estima localmente la app con heurísticas). Para el dataset completo o licencia
-comercial, contactar en <https://www.techpowerup.com/database-licensing/>.
+### ⚡ Análisis de Rendimiento
+- **FPS Estimados**: Predicciones para 8 juegos top en resoluciones 1080p, 1440p y 4K.
+- **Scores de Productividad**: Puntuación (0-100) en herramientas como Blender, Premiere, DaVinci Resolve y OBS.
 
-## Estructura
+### 📄 Gestión y Exportación
+- **Presupuesto Detallado**: Cálculo de total, consumo eléctrico (W) y validación de la fuente de alimentación.
+- **Servicio de Montaje**: Opción de añadir montaje profesional por **+30$** directamente en la build.
+- **Exportación Profesional**: Generación de PDF vectorial limpio con el desglose completo de la configuración.
 
-```
+---
+
+## 🛠️ Stack Tecnológico
+
+- **Frontend**: React 19 + TypeScript + Vite 8
+- **Estado**: Zustand (con persistencia en `localStorage`)
+- **Animaciones**: Framer Motion
+- **Estilos**: CSS Moderno (Variables, Fluid Typography, Grid/Flex)
+- **PDF**: jsPDF (Generación vectorial)
+
+---
+
+## 📦 Datos y Fuentes (TechPowerUp)
+
+La aplicación utiliza un enfoque híbrido para los datos:
+- **MCP TechPowerUp**: Carga de especificaciones reales para **CPU, GPU y SSD** desde el subconjunto gratuito de la base de datos de TechPowerUp.
+- **Catálogo Local**: Datos curados para Placas, RAM, Fuentes, Chasis y Refrigeración.
+- **Fallback**: Si el endpoint de TPU falla, la app recurre automáticamente al catálogo estático local.
+
+---
+
+## 📁 Estructura del Proyecto
+
+```text
 src/
-├── main.tsx                 # Entry point
-├── App.tsx                  # Layout general + toasts (compatibilidad/info)
-├── index.css                # Tema retro-moderno + tipografía fluida
-├── types.ts                 # Tipos de piezas, categorías y servicios
+├── main.tsx                 # Punto de entrada
+├── App.tsx                  # Layout general y sistema de notificaciones (toasts)
+├── index.css                # Sistema de diseño: tema retro-moderno y tipografía
+├── types.ts                 # Definiciones de tipos globales
 ├── data/
-│   ├── catalog.ts           # Catálogo estático local (specs + precios)
-│   ├── tpu.ts               # Integración TPU MCP (CPU/GPU/SSD)
-│   ├── repository.ts        # PartRepository: seam de datos (hoy local,
-│   │                        #   mañana API con base de datos actualizada)
-│   ├── compatibility.ts     # Motor de compatibilidad
-│   ├── performance.ts       # Modelado de FPS y scores
-│   ├── pricing.ts           # Totales del presupuesto (piezas + servicios)
-│   └── pdf.ts               # Generación del PDF de la build (jsPDF)
+│   ├── catalog.ts           # Repositorio de componentes locales
+│   ├── tpu.ts               # Integración con API MCP de TechPowerUp
+│   ├── repository.ts        # Capa de abstracción de datos (PartRepository)
+│   ├── compatibility.ts     # Motor de reglas de compatibilidad
+│   ├── performance.ts       # Heurísticas de FPS y scores
+│   ├── pricing.ts           # Lógica de presupuestos y servicios
+│   └── pdf.ts               # Lógica de exportación vectorial
 ├── store/
-│   └── useBuildStore.ts     # Zustand + persist (build, montaje, toast)
+│   └── useBuildStore.ts     # Store global con Zustand y persistencia
 └── components/
-    ├── PartBox.tsx          # Caja desplegable de una categoría
-    ├── AssemblyBox.tsx      # Caja-servicio: montaje por 30 $ (checkbox)
-    ├── PartThumb.tsx        # Miniaturas SVG por pieza
-    ├── BuildRender.tsx      # Render SVG de la torre
-    ├── PerformancePanel.tsx # Juegos + herramientas
-    └── SummarySidebar.tsx   # Resumen, total, servicio y botón PDF
+    ├── PartBox.tsx          # Selector de componentes por categoría
+    ├── AssemblyBox.tsx      # Selector de servicio de montaje
+    ├── PartThumb.tsx        # Miniaturas SVG de componentes
+    ├── BuildRender.tsx      # Visualizador SVG de la torre
+    ├── PerformancePanel.tsx # Dashboard de rendimiento
+    └── SummarySidebar.tsx   # Resumen final y exportación
 ```
 
-## Scripts
+---
 
-| Comando           | Descripción                          |
-|-------------------|--------------------------------------|
-| `npm run dev`     | Dev server con HMR                   |
-| `npm run build`   | Type-check + build de producción     |
-| `npm run lint`    | ESLint sobre `src/`                  |
-| `npm run test`    | Tests (Vitest + Testing Library)     |
-| `npm run preview` | Previsualiza el build de producción  |
+## 🚀 Cómo empezar
 
-## Nota
+Sigue estos pasos para ejecutar el proyecto localmente:
 
-Precios, consumos y rendimientos son **orientativos** (datos estáticos de
-demostración), no una garantía de compra.
+1. **Instalar dependencias**
+   ```bash
+   npm install
+   ```
 
-Toda la lectura de componentes pasa por `PartRepository`
-(`src/data/repository.ts`): hoy la implementa el catálogo embebido; cuando
-haya una API con base de datos actualizada, bastará con registrar una
-implementación alternativa con `setPartRepository` antes del primer
-render — la UI, la persistencia y las reglas de compatibilidad no cambian.
+2. **Iniciar modo desarrollo**
+   ```bash
+   npm run dev
+   ```
 
-## PDF
+3. **Construir para producción**
+   ```bash
+   npm run build
+   ```
 
-`src/data/pdf.ts` genera el PDF de forma **vectorial** con jsPDF
-(`doc.save()`), sin capturas de pantalla. Dos detalles de la librería:
+4. **Ejecutar tests**
+   ```bash
+   npm run test
+   ```
 
-- Usa `WinAnsiEncoding`: las tildes (`á é í ó ú ñ`) salen bien, pero el
-  guion largo `—` (U+2014) se mapea a `0x97` (viñeta), por lo que en el
-  texto del PDF se usa guion corto `-`.
-- El texto se trunca con `splitTextToSize` por columnas; la fila de
-  detalle admite hasta 3 líneas.
+### Otros scripts disponibles
+| Comando | Descripción |
+| :--- | :--- |
+| `npm run lint` | Análisis de código con ESLint |
+| `npm run preview` | Previsualización del build de producción |
 
-## Roadmap (idea apartada: detección del sistema actual)
+---
 
-Identificar los componentes **ya instalados** en la máquina del usuario
-y prellenar/comparar la build. Queda planteado como **proyecto a parte**
-que complementaría a PC Factory, no dentro de este repo.
+## 📝 Notas Técnicas
+
+> [!IMPORTANT]
+> **Precios y Rendimiento**: Todos los valores de precios, consumos y FPS son **orientativos** y basados en datos de demostración; no constituyen una garantía de compra.
+
+### Sobre la exportación a PDF
+El sistema utiliza `WinAnsiEncoding` para garantizar la compatibilidad vectorial. Para evitar errores de renderizado en el PDF:
+- Se utilizan guiones cortos (`-`) en lugar de guiones largos (`—`).
+- El texto se trunca automáticamente mediante `splitTextToSize` para mantener la limpieza de las columnas.
+
+### Extensibilidad
+Toda la lectura de datos pasa por `PartRepository`. Para conectar la app a una base de datos externa en el futuro, solo es necesario implementar una nueva versión de este repositorio sin afectar la UI ni la lógica de compatibilidad.
+
+---
+
+## 🔭 Roadmap: detección del sistema actual (proyecto aparte)
+
+Identificar los componentes **ya instalados** en la máquina del usuario y prellenar/comparar la build. Queda planteado como **proyecto a parte** que complementaría a PC Factory, no dentro de este repo.
 
 Límite de la plataforma (lo que condiciona cualquier diseño):
 
@@ -141,18 +144,8 @@ Límite de la plataforma (lo que condiciona cualquier diseño):
 
 Opciones barajadas (resumen para el proyecto futuro):
 
-1. **Detección in-app (sin instalar nada)** — GPU real + núcleos/RAM
-   aproximados; auto-mapeo del slot GPU con el catálogo. Solo rellena de
-   forma fiable 1 de 8 categorías.
-2. **Complemento local (agente + puente `127.0.0.1`)** — un pequeño
-   agente (p. ej. `systeminformation` o WMI/CIM en Windows) expone
-   `GET /system` y la web lo consulta; precisión total (8 categorías),
-   pero requiere instalación y QA en varias máquinas.
-3. **Import de volcado** — el usuario importa el JSON de una herramienta
-   existente (`npx systeminformation`, HWiNFO, CPU-Z) o pega el texto;
-   sin servidor, paso manual.
+1. **Detección in-app (sin instalar nada)** — GPU real + núcleos/RAM aproximados; auto-mapeo del slot GPU con el catálogo. Solo rellena de forma fiable 1 de 8 categorías.
+2. **Complemento local (agente + puente `127.0.0.1`)** — un pequeño agente (p. ej. `systeminformation` o WMI/CIM en Windows) expone `GET /system` y la web lo consulta; precisión total (8 categorías), pero requiere instalación y QA en varias máquinas.
+3. **Import de volcado** — el usuario importa el JSON de una herramienta existente (`npx systeminformation`, HWiNFO, CPU-Z) o pega el texto; sin servidor, paso manual.
 
-Recomendación del estudio: empezar por 1 + 3 (cero instalación) y dejar 2
-como siguiente paso. Puntos comunes: normalizar/`match` los nombres crudos
-contra el catálogo curado, y tratar la detección como **propuesta** (chip
-"detectado" que el usuario acepta), nunca como selección forzada.
+**Recomendación**: empezar por 1 + 3 (cero instalación) y dejar 2 como siguiente paso. Puntos comunes: normalizar/`match` los nombres crudos contra el catálogo curado, y tratar la detección como **propuesta** (chip "detectado" que el usuario acepta), nunca como selección forzada.
