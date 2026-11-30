@@ -89,7 +89,11 @@ judge_review_json() {
     catch (e) { console.error("pre-push: " + path + " no es JSON valido: " + e.message); process.exit(1); }
     if (!j || typeof j !== "object" || !j.summary) { console.error("pre-push: " + path + " sin summary; push abortado."); process.exit(1); }
     const n = j.summary.comments || 0;
-    if (j.status !== "complete") { console.error("pre-push: OCR status=" + j.status + " - push abortado."); process.exit(1); }
+    // "complete" = revisión hecha; "skipped" = no había archivos que
+    // revisar (todos filtrados por reglas de path/extension), sin
+    // hallazgos posibles: ambos permiten el push. Cualquier otro estado
+    // (p. ej. "failed" por timeout/error) aborta.
+    if (j.status !== "complete" && j.status !== "skipped") { console.error("pre-push: OCR status=" + j.status + " - push abortado."); process.exit(1); }
     if (n > 0) {
       console.error("pre-push: OCR reporto " + n + " hallazgo(s) - push ABORTADO:");
       for (const c of (j.comments || [])) {
