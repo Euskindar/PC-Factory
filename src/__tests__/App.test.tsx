@@ -8,7 +8,7 @@ import { useBuildStore } from "../store/useBuildStore";
  * Abre la caja de una categoría si está cerrada.
  * El clic va al botón de cabecera, no a la section.
  */
-function ensureCategoryOpen(label) {
+function ensureCategoryOpen(label: string) {
   const section = screen.getByLabelText(label);
   const button = within(section).getByRole("button", {
     name: new RegExp(label, "i"),
@@ -19,7 +19,7 @@ function ensureCategoryOpen(label) {
   return button;
 }
 
-function openCategory(label) {
+function openCategory(label: string) {
   return ensureCategoryOpen(label);
 }
 
@@ -117,8 +117,9 @@ test("para cambiar de plataforma hay que quitar antes la pieza en conflicto", ()
 
   // Ahora la CPU AM5 se puede seleccionar (la caja sigue abierta).
   const am5Again = screen.getByText("AMD Ryzen 9 9950X").closest("button");
+  expect(am5Again).not.toBeNull();
   expect(am5Again).not.toBeDisabled();
-  fireEvent.click(am5Again);
+  fireEvent.click(am5Again!);
   expect(
     within(screen.getByLabelText("Procesador")).getByText("AMD Ryzen 9 9950X"),
   ).toBeInTheDocument();
@@ -149,4 +150,39 @@ test("muestra las estimaciones de rendimiento con CPU y GPU seleccionadas", () =
   expect(screen.getByText("Cyberpunk 2077")).toBeInTheDocument();
   expect(screen.getByText("Blender")).toBeInTheDocument();
   expect(screen.queryByText(/Selecciona al menos una/)).not.toBeInTheDocument();
+});
+
+test("el servicio de montaje puede añadirse al presupuesto con checkbox", () => {
+  render(<App />);
+
+  // Sin montaje el total no incluye los 30 $.
+  const total = () =>
+    screen.getByText("$0", { selector: ".pf-total-price" });
+  expect(total()).toBeInTheDocument();
+
+  const assemblySection = screen.getByLabelText("Servicios adicionales");
+  const assembly = assemblySection.querySelector(
+    "input[type='checkbox']",
+  );
+  expect(assembly).not.toBeNull();
+  fireEvent.click(assembly!);
+
+  expect(screen.getByText("$30", { selector: ".pf-total-price" }))
+    .toBeInTheDocument();
+  expect(useBuildStore.getState().assemblyService).toBe(true);
+});
+
+test("descargar PDF con build incompleta avisa en toast", () => {
+  render(<App />);
+
+  openCategory("Procesador");
+  fireEvent.click(screen.getByText("AMD Ryzen 7 9800X3D"));
+
+  const pdfButton = screen.getByText("⤓ Descargar PDF");
+  expect(pdfButton).toHaveClass("pf-summary-pdf-off");
+  fireEvent.click(pdfButton);
+
+  expect(
+    screen.getByText(/Completa la build primero: faltan 7 piezas/),
+  ).toBeInTheDocument();
 });

@@ -245,20 +245,36 @@ function CoolerShape({ accent }: { accent: string }) {
       {/* Heatpipes */}
       <path d="M26 46 C 26 14, 38 14, 38 46" fill="none" stroke="#8a8aa3" strokeWidth={2.4} />
       <path d="M32 46 C 32 18, 44 18, 44 46" fill="none" stroke="#8a8aa3" strokeWidth={2.4} />
-      {/* Ventilador frontal */}
-      <circle cx={32} cy={32} r={10} fill="#0d1117" stroke={accent} strokeWidth={1.4} />
-      <circle cx={32} cy={32} r={3.2} fill={accent} />
-      {[30, 150, 270].map((a) => (
-        <line
+      {/* Ventilador frontal: anillo + 5 palas curvas (estilo fan) */}
+      <circle cx={32} cy={31} r={11.5} fill="#0d1117" stroke={accent} strokeWidth={1.4} />
+      <circle cx={32} cy={31} r={10.6} fill="none" stroke={accent} strokeWidth={0.5} opacity={0.35} />
+      {[0, 72, 144, 216, 288].map((a) => (
+        <g key={a} transform={`rotate(${a} 32 31)`}>
+          <path
+            d="M32 31 L32.5 21.2 Q34.5 23.5 33.8 27.5 Q33.2 30.5 32 31 Z"
+            fill={accent}
+            opacity={0.8}
+          />
+          <path
+            d="M32 31 L32.5 21.2 Q34.5 23.5 33.8 27.5 Q33.2 30.5 32 31 Z"
+            fill="none"
+            stroke="#ffffff"
+            strokeWidth={0.35}
+            opacity={0.35}
+          />
+        </g>
+      ))}
+      {/* Hub con pines */}
+      <circle cx={32} cy={31} r={3.4} fill="#17171f" stroke={accent} strokeWidth={1.1} />
+      <circle cx={32} cy={31} r={1.4} fill={accent} />
+      {[45, 135, 225, 315].map((a) => (
+        <circle
           key={a}
-          x1={32}
-          y1={32}
-          x2={32 + 6.5 * Math.cos((a * Math.PI) / 180)}
-          y2={32 + 6.5 * Math.sin((a * Math.PI) / 180)}
-          stroke={accent}
-          strokeWidth={2}
-          strokeLinecap="round"
-          opacity={0.9}
+          cx={32 + 2.4 * Math.cos((a * Math.PI) / 180)}
+          cy={31 + 2.4 * Math.sin((a * Math.PI) / 180)}
+          r={0.45}
+          fill={accent}
+          opacity={0.8}
         />
       ))}
       {/* Base + clips */}

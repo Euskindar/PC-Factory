@@ -1,0 +1,303 @@
+import type { Part, PartCategory } from "../types";
+import { getPartRepository, setPartRepository } from "./repository";
+import { getPartsByCategory as getLocalParts } from "./catalog";
+
+/**
+ * Integración con la API MCP gratuita de TechPowerUp (subconjunto curado,
+ * fines académicos/demostración). Cubre CPU, GPU y SSD; el resto de
+ * categorías se mantienen con el catálogo local.
+ *
+ * Fuente: https://www.techpowerup.com/database-licensing/
+ * Atribución mostrada en el footer de la app.
+ */
+
+const MCP_ENDPOINTS: Partial<Record<PartCategory, string>> = {
+  cpu: "https://www.techpowerup.com/cpu-specs/api/mcp",
+  gpu: "https://www.techpowerup.com/gpu-specs/api/mcp",
+  storage: "https://www.techpowerup.com/ssd-specs/api/mcp",
+};
+
+type McpResult = {
+  result?: { content?: Array<{ type: string; text: string }> };
+  error?: { message?: string };
+};
+
+async function mcpCall<T>(
+  category: "cpu" | "gpu" | "storage",
+  tool: string,
+  args: Record<string, unknown>,
+): Promise<T | null> {
+  const url = MCP_ENDPOINTS[category];
+  if (!url) return null;
+  const res = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json, text/event-stream",
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: { name: tool, arguments: args },
+    }),
+  });
+  if (!res.ok) throw new Error(`TPU MCP ${category} ${res.status}`);
+  const json = (await res.json()) as McpResult;
+  if (json.error) throw new Error(json.error.message ?? "MCP error");
+  const text = json.result?.content?.find((c) => c.type === "text")?.text;
+  if (!text) return null;
+  return JSON.parse(text) as T;
+}
+
+function normalizeSocket(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  const s = raw.trim();
+  // "Intel Socket 1700" -> "LGA1700", "AMD Socket AM5" -> "AM5", "AMD Socket AM4" -> "AM4"
+  const intel = s.match(/Intel Socket\s*(\d+)/i);
+  if (intel) return `LGA${intel[1]}`;
+  const amd = s.match(/AMD Socket\s*(AM\d+|s?TRX?\d*|SP\d+)/i);
+  if (amd) return amd[1].toUpperCase();
+  return s;
+}
+
+function clamp(n: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, n));
+}
+
+function cpuPerfIndices(cores: number, threads: number, baseClockMhz: number, tdpW: number) {
+  // Heurística simple para el subconjunto gratuito (demo). No sustituye benchmarks reales.
+  const multi = cores * 2 + threads * 0.8 + baseClockMhz / 500 + tdpW / 30;
+  const single = baseClockMhz / 60 + Math.min(cores, 8) * 1.5;
+  const cpuIndex = clamp(Math.round((multi / 120) * 100), 25, 100);
+  const cpuGameIndex = clamp(Math.round((single / 95) * 100), 25, 100);
+  return { cpuIndex, cpuGameIndex };
+}
+
+function gpuPerfIndex(relativePerformance?: { score: number; isEstimated: boolean } | null): number {
+  if (!relativePerformance || typeof relativePerformance.score !== "number") return 50;
+  // TPU: RTX 3080 = 100. Normalizamos a escala 0-100 usada por la app (4090 ~195 -> 100).
+  return clamp(Math.round((relativePerformance.score / 195) * 100), 20, 100);
+}
+
+function estimateCpuPrice(cores: number, threads: number): number {
+  // Estimación orientativa demo; TPU no expone precios.
+  const base = 120 + cores * 18 + threads * 4;
+  return Math.round(base / 10) * 10;
+}
+
+function estimateGpuPrice(tdp: number, vram: number, perf: number): number {
+  const base = 150 + perf * 8 + vram * 6 + tdp * 0.4;
+  return Math.round(base / 10) * 10;
+}
+
+function estimateSsdPrice(capacityGB: number, seqReadMbs: number): number {
+  const base = 40 + (capacityGB / 1000) * 55 + seqReadMbs / 200;
+  return Math.round(base / 5) * 5;
+}
+
+function brandAccent(brand: string, category: PartCategory): string {
+  const b = brand.toLowerCase();
+  if (b.includes("intel")) return "#2e7df6";
+  if (b.includes("amd") || b.includes("radeon")) return "#e0523a";
+  if (b.includes("nvidia") || b.includes("geforce")) return "#76b900";
+  if (b.includes("samsung")) return "#2d7ff9";
+  if (b.includes("western") || b.includes("wd")) return "#1a73e8";
+  if (b.includes("crucial") || b.includes("micron")) return "#4f8cff";
+  if (category === "storage") return "#7c3aed";
+  if (category === "gpu") return "#8b5cf6";
+  return "#a78bfa";
+}
+
+type TpuCpu = {
+  id: number; url?: string; manufacturer: string; name: string;
+  codename?: string; socket?: string; cores: number; threads: number;
+  baseClockMhz: number; tdpW: number; processNm?: number;
+  cacheL1Kb?: number; cacheL2Kb?: number; cacheL3Kb?: number;
+  memChannels?: number; memSpeedMhz?: number; mobile?: boolean; server?: boolean;
+  released?: string; _type?: string;
+};
+type TpuGpu = {
+  id: number; url?: string; manufacturer: string; name: string;
+  released?: string; mobile?: boolean; workstation?: boolean; igp?: boolean;
+  chip?: { name: string; architecture?: string };
+  shaders?: number; tmus?: number; rops?: number; memSize?: number;
+  memType?: string; memBusWidth?: number; tdp?: number;
+  interface?: string; slots?: string; length?: number; powerPlugs?: string;
+  outputs?: string; relativePerformance?: { score: number; isEstimated: boolean };
+  _type?: string;
+};
+type TpuSsd = {
+  id: number; url?: string; manufacturer: string; name: string;
+  capacityGB: number; interface?: string; protocol?: string; formFactor?: string;
+  seqReadMbs?: number; seqWriteMbs?: number; enduranceTbw?: number;
+  warrantyYears?: number; dram?: string; hmb?: boolean; _type?: string;
+};
+
+function mapCpu(c: TpuCpu): Part | null {
+  if (c._type === "withheld") return null;
+  if (c.mobile || c.server) return null; // PC de escritorio
+  const socket = normalizeSocket(c.socket);
+  if (!socket) return null;
+  const { cpuIndex, cpuGameIndex } = cpuPerfIndices(c.cores, c.threads, c.baseClockMhz, c.tdpW);
+  return {
+    id: `tpu-cpu-${c.id}`,
+    name: `${c.manufacturer} ${c.name}`.replace(/\s+/g, " ").trim(),
+    category: "cpu",
+    brand: c.manufacturer,
+    price: estimateCpuPrice(c.cores, c.threads),
+    image: c.manufacturer.toLowerCase().includes("intel") ? "intel" : "amd",
+    accent: brandAccent(c.manufacturer, "cpu"),
+    highlights: [
+      `${c.cores} núcleos · ${c.threads} hilos`,
+      `${socket} · ${c.tdpW}W`,
+    ],
+    socket,
+    cores: c.cores,
+    threads: c.threads,
+    tdp: c.tdpW,
+    cpuIndex,
+    cpuGameIndex,
+  };
+}
+
+function mapGpu(g: TpuGpu): Part | null {
+  if (g._type === "withheld") return null;
+  if (g.mobile || g.workstation || g.igp) return null;
+  const vramGb = g.memSize ? Math.round(g.memSize / 1024) : undefined;
+  const gpuIndex = gpuPerfIndex(g.relativePerformance);
+  const tdp = g.tdp ?? 200;
+  const name = `${g.manufacturer} ${g.name}`.replace(/\s+/g, " ").trim();
+  const brandKey = /nvidia|geforce/i.test(name)
+    ? "nvidia"
+    : /amd|radeon/i.test(name)
+      ? "amd"
+      : /intel|arc/i.test(name)
+        ? "intel"
+        : g.manufacturer.toLowerCase();
+  return {
+    id: `tpu-gpu-${g.id}`,
+    name,
+    category: "gpu",
+    brand: g.manufacturer,
+    price: estimateGpuPrice(tdp, vramGb ?? 8, gpuIndex),
+    image: brandKey,
+    accent: brandAccent(g.manufacturer, "gpu"),
+    highlights: [
+      `${vramGb ?? "?"} GB ${g.memType ?? ""}`.trim(),
+      `${g.length ? `${g.length} mm · ` : ""}${tdp}W TDP`,
+    ],
+    vram: vramGb,
+    length: g.length,
+    tdp,
+    gpuIndex,
+  };
+}
+
+function mapSsd(s: TpuSsd): Part | null {
+  if (s._type === "withheld") return null;
+  const capGb = s.capacityGB;
+  const capacity = capGb >= 1000 ? `${capGb / 1000} TB` : `${capGb} GB`;
+  const iface = /NVMe|PCIe/i.test(`${s.protocol ?? ""} ${s.interface ?? ""}`) ? "NVMe" : "SATA";
+  const name = `${s.manufacturer} ${s.name} ${capacity}`.replace(/\s+/g, " ").trim();
+  return {
+    id: `tpu-ssd-${s.id}`,
+    name,
+    category: "storage",
+    brand: s.manufacturer,
+    price: estimateSsdPrice(capGb, s.seqReadMbs ?? 3000),
+    image: s.manufacturer.toLowerCase().includes("samsung")
+      ? "samsung"
+      : /wd|western/i.test(s.manufacturer)
+        ? "wd"
+        : /crucial|micron/i.test(s.manufacturer)
+          ? "crucial"
+          : s.manufacturer.toLowerCase().replace(/\s+/g, ""),
+    accent: brandAccent(s.manufacturer, "storage"),
+    highlights: [
+      `${iface} · ${capacity}`,
+      s.seqReadMbs ? `Lectura ${s.seqReadMbs} MB/s` : (s.formFactor ?? "SSD"),
+    ],
+    storageCapacity: capacity,
+    storageInterface: iface,
+  };
+}
+
+async function fetchTpuCategory<K extends "cpu" | "gpu" | "storage">(
+  category: K,
+): Promise<Part[]> {
+  const tool = category === "cpu" ? "search_cpus" : category === "gpu" ? "search_gpu_cards" : "search_ssds";
+  const data = await mcpCall<{ results?: Array<TpuCpu | TpuGpu | TpuSsd> }>(category, tool, { query: "" });
+  const results = data?.results ?? [];
+  const mapped = results
+    .map((r) => (category === "cpu" ? mapCpu(r as TpuCpu) : category === "gpu" ? mapGpu(r as TpuGpu) : mapSsd(r as TpuSsd)))
+    .filter((p): p is Part => p !== null);
+  return mapped;
+}
+
+export interface TpuLoadResult {
+  ok: boolean;
+  categories: PartCategory[];
+  counts: Partial<Record<PartCategory, number>>;
+  error?: string;
+}
+
+/**
+ * Carga el subconjunto gratuito de TPU para CPU/GPU/SSD y registra un
+ * repositorio híbrido: TPU para esas categorías, catálogo local para el resto.
+ * Debe llamarse antes del primer render para que el store rehidrate con estos datos.
+ */
+export async function initTpuRepository(): Promise<TpuLoadResult> {
+  const categories: Array<"cpu" | "gpu" | "storage"> = ["cpu", "gpu", "storage"];
+  const fetched: Partial<Record<PartCategory, Part[]>> = {};
+  const counts: Partial<Record<PartCategory, number>> = {};
+
+  const results = await Promise.allSettled(categories.map((c) => fetchTpuCategory(c)));
+  const errors: string[] = [];
+  results.forEach((r, i) => {
+    const cat = categories[i];
+    if (r.status === "fulfilled" && r.value.length > 0) {
+      fetched[cat] = r.value;
+      counts[cat] = r.value.length;
+    } else {
+      errors.push(cat);
+      // Fallback por categoría: mantener catálogo local
+    }
+  });
+
+  const byId = new Map<string, Part>();
+  for (const cat of Object.keys(fetched) as PartCategory[]) {
+    for (const p of fetched[cat] ?? []) byId.set(p.id, p);
+  }
+  // Las categorías no cubiertas por TPU siguen viniendo del catálogo local.
+  for (const cat of (["motherboard", "ram", "psu", "case", "cooler"] as PartCategory[])) {
+    for (const p of getLocalParts(cat)) byId.set(p.id, p);
+  }
+
+  const prev = getPartRepository();
+  setPartRepository({
+    getPartsByCategory(category: PartCategory): Part[] {
+      const tpu = fetched[category];
+      if (tpu && tpu.length > 0) return tpu;
+      return prev.getPartsByCategory(category);
+    },
+    getPartById(id: string): Part | undefined {
+      return byId.get(id) ?? prev.getPartById(id);
+    },
+  });
+
+  return {
+    ok: errors.length < categories.length,
+    categories: Object.keys(fetched) as PartCategory[],
+    counts,
+    error: errors.length ? `Fallback local en: ${errors.join(", ")}` : undefined,
+  };
+}
+
+export function isTpuPart(part: Part): boolean {
+  return part.id.startsWith("tpu-");
+}
+
+export function tpuAttribution(): string {
+  return "Datos de CPU/GPU/SSD: TechPowerUp (subconjunto gratuito, fines académicos/demostración).";
+}

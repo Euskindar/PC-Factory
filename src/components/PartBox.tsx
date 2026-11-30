@@ -1,7 +1,8 @@
+import { Fragment } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { BuildSelection, Part, PartCategory } from "../types";
 import { CATEGORY_LABELS } from "../types";
-import { getPartsByCategory } from "../data/catalog";
+import { getPartRepository } from "../data/repository";
 import { getCompatibilityIssues } from "../data/compatibility";
 import { useBuildStore } from "../store/useBuildStore";
 import { PartThumb } from "./PartThumb";
@@ -16,7 +17,18 @@ export function PartBox({ category }: PartBoxProps) {
 
   const selected = build[category];
   const open = openCategory === category;
-  const options = getPartsByCategory(category);
+  const options = getPartRepository().getPartsByCategory(category);
+
+  // Ordena las opciones: compatibles primero, incompatibles al final.
+  // `getCompatibilityIssues` recibe la build SIN la pieza en cuestión.
+  const rest: BuildSelection = { ...build };
+  delete rest[category];
+  const sortedOptions = options
+    .map((part) => ({ part, issues: getCompatibilityIssues(part, rest) }))
+    .sort(
+      (a, b) =>
+        Number(a.issues.length > 0) - Number(b.issues.length > 0),
+    );
 
   return (
     <section
@@ -109,14 +121,28 @@ export function PartBox({ category }: PartBoxProps) {
             className="pf-box-panel"
           >
             <ul className="pf-option-list">
-              {options.map((part) => (
-                <OptionRow
-                  key={part.id}
-                  part={part}
-                  selectedId={selected?.id}
-                  build={build}
-                  onPick={selectPart}
-                />
+              {sortedOptions.map(({ part, issues }, i) => (
+                <Fragment key={part.id}>
+                  {i > 0 &&
+                    issues.length > 0 &&
+                    sortedOptions[i - 1].issues.length === 0 && (
+                      <li
+                        className="pf-option-divider"
+                        role="separator"
+                        aria-hidden="true"
+                      >
+                        Incompatibles con tu build
+                      </li>
+                    )}
+                  <li>
+                    <OptionRow
+                      part={part}
+                      selectedId={selected?.id}
+                      issues={issues}
+                      onPick={selectPart}
+                    />
+                  </li>
+                </Fragment>
               ))}
             </ul>
           </motion.div>
@@ -129,14 +155,12 @@ export function PartBox({ category }: PartBoxProps) {
 interface OptionRowProps {
   part: Part;
   selectedId?: string;
-  build: BuildSelection;
+  /** Motivos de incompatibilidad ya calculados por la lista ordenada. */
+  issues: string[];
   onPick: (part: Part) => void;
 }
 
-function OptionRow({ part, selectedId, build, onPick }: OptionRowProps) {
-  const rest: typeof build = { ...build };
-  delete rest[part.category];
-  const issues = getCompatibilityIssues(part, rest);
+function OptionRow({ part, selectedId, issues, onPick }: OptionRowProps) {
   const incompatible = issues.length > 0;
   const isSelected = selectedId === part.id;
 

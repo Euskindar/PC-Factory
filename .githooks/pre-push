@@ -1,9 +1,11 @@
 #!/bin/sh
-# Gate pre-push DURO: OCR review obligatorio antes de push a main.
+# Gate pre-push DURO: OCR review obligatorio antes de push a develop o main.
+# Flujo: feature/* -> develop (integración) -> main (release).
 # - Con TTY: prompt interactivo (S = ejecutar OCR; n u otra respuesta = aborta).
 # - Sin TTY (agentes/CI): exige OCR_PUSH_CONFIRM=1; el agente debe pedir
 #   permiso al usuario antes de fijarlo.
 # - Si OCR falla, excede el timeout o reporta hallazgos: push ABORTADO.
+# - Las ramas feature/* quedan SIN gate (iteración rápida).
 # Activación: git config core.hooksPath .githooks
 # Escape: git push --no-verify (omite este gate)
 # Dry-run (no ejecuta OCR ni prompt): OCR_HOOK_DRY_RUN=1
@@ -102,23 +104,25 @@ judge_review_json() {
   ' review.json || return 1
 }
 
-# Solo actúa si algún ref remoto destino es refs/heads/main
+# Gate OCR sobre develop y main (flujo: feature/* -> develop -> main).
+# Las ramas feature quedan SIN gate para iterar rápido; develop y main
+# son las de integración/release y exigen revisión OCR.
 gate=0
 while read -r _local_ref local_sha remote_ref remote_sha; do
   case "$remote_ref" in
-    refs/heads/main) gate=1; to_sha="$local_sha"; from_sha="$remote_sha" ;;
+    refs/heads/main|refs/heads/develop) gate=1; to_sha="$local_sha"; from_sha="$remote_sha" ;;
   esac
 done
 
 [ "$gate" -eq 1 ] || exit 0
 
-# Borrado de main o primer push sin ref base: no hay rango que revisar
+# Borrado de la rama destino o primer push sin ref base: no hay rango que revisar
 if [ "$to_sha" = "$zero" ]; then
-  echo "pre-push: borrado de main; gate OCR omitido." >&2
+  echo "pre-push: borrado de la rama destino; gate OCR omitido." >&2
   exit 0
 fi
 if [ "$from_sha" = "$zero" ]; then
-  echo "pre-push: primer push a main (sin base remota); gate OCR omitido." >&2
+  echo "pre-push: primer push (sin base remota); gate OCR omitido." >&2
   exit 0
 fi
 
@@ -131,10 +135,10 @@ runner_ok
 
 # Confirmación del uso de OCR (gate duro: solo S explícito ejecuta)
 answer=""
-if { printf 'Push a main (gate duro): ejecutar OCR review del rango a subir? [S/n] ' && read answer; } < /dev/tty > /dev/tty 2>/dev/null; then
+if { printf 'Push a develop/main (gate duro): ejecutar OCR review del rango a subir? [S/n] ' && read answer; } < /dev/tty > /dev/tty 2>/dev/null; then
   case "$answer" in
     s*|S*|y*|Y*) : ;;
-    n*|N*) abort "revision OCR obligatoria para push a main (respondiste '$answer'); usa --no-verify para forzar." ;;
+    n*|N*) abort "revision OCR obligatoria para push a develop/main (respondiste '$answer'); usa --no-verify para forzar." ;;
     *) abort "respuesta vacia o no reconocida ('$answer'): responde S (ejecutar) o n (forzar luego con --no-verify)." ;;
   esac
 elif [ "${OCR_PUSH_CONFIRM:-0}" != "1" ]; then
@@ -146,12 +150,12 @@ if run_ocr_review --from "$from_sha" --to "$to_sha" --format json --output revie
   :
 else
   ocr_status=$?
-  abort "OCR fallo (codigo $ocr_status; 124 = timeout de ${OCR_TIMEOUT}s) - push a main bloqueado. Detalles en review.json; escape: --no-verify."
+  abort "OCR fallo (codigo $ocr_status; 124 = timeout de ${OCR_TIMEOUT}s) - push a develop/main bloqueado. Detalles en review.json; escape: --no-verify."
 fi
 
 if judge_review_json; then
   :
 else
   judge_status=$?
-  abort "revision OCR con hallazgos o errores (codigo $judge_status) - push a main bloqueado."
+  abort "revision OCR con hallazgos o errores (codigo $judge_status) - push a develop/main bloqueado."
 fi
