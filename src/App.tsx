@@ -137,6 +137,17 @@ export default function App() {
           PC Factory · Proyecto de demostración — los precios y rendimientos
           son orientativos.
         </p>
+        <p className="pf-footer-attr">
+          Datos de CPU, GPU y SSD proporcionados por{" "}
+          <a
+            href="https://www.techpowerup.com/"
+            target="_blank"
+            rel="noreferrer noopener"
+          >
+            TechPowerUp
+          </a>{" "}
+          (subconjunto gratuito con fines académicos/demostración).
+        </p>
       </footer>
 
       {/* Aviso de piezas eliminadas por incompatibilidad */}

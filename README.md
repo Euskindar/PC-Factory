@@ -55,6 +55,15 @@ el rendimiento en juegos actuales y herramientas de trabajo.
   cargar, los datos se resuelven siempre del repositorio activo, así los
   cambios de catálogo (precios/specs) se reflejan sin datos obsoletos.
 
+- **Datos TPU** — CPU, GPU y SSD se cargan del subconjunto gratuito de TechPowerUp (MCP). El resto de categorías (placa, RAM, fuente, chasis, refrigeración) siguen con el catálogo local. Si el endpoint falla, se mantiene el catálogo estático como fallback.
+## TechPowerUp
+
+La app consume el **subconjunto gratuito** de la base de datos de TechPowerUp vía MCP
+(`/cpu-specs/api/mcp`, `/gpu-specs/api/mcp`, `/ssd-specs/api/mcp`). Es un dataset
+curado para fines académicos y demostración; no incluye precios ni índices de rendimiento
+(los estima localmente la app con heurísticas). Para el dataset completo o licencia
+comercial, contactar en <https://www.techpowerup.com/database-licensing/>.
+
 ## Estructura
 
 ```
@@ -65,6 +74,7 @@ src/
 ├── types.ts                 # Tipos de piezas, categorías y servicios
 ├── data/
 │   ├── catalog.ts           # Catálogo estático local (specs + precios)
+│   ├── tpu.ts               # Integración TPU MCP (CPU/GPU/SSD)
 │   ├── repository.ts        # PartRepository: seam de datos (hoy local,
 │   │                        #   mañana API con base de datos actualizada)
 │   ├── compatibility.ts     # Motor de compatibilidad

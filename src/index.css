@@ -1460,6 +1460,21 @@ html {
   color: var(--text-faint);
 }
 
+.pf-footer-attr {
+  margin-top: 6px !important;
+}
+
+.pf-footer-attr a {
+  color: var(--violet-2);
+  text-decoration: none;
+}
+
+.pf-footer-attr a:hover,
+.pf-footer-attr a:focus-visible {
+  color: var(--text);
+  text-decoration: underline;
+}
+
 /* ────────────────────────── Toast ────────────────────────── */
 
 .pf-toast {

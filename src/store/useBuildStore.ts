@@ -33,6 +33,8 @@ interface BuildState {
   setAssemblyService: (enabled: boolean) => void;
   dismissCleared: () => void;
   setToast: (toast: ToastState | null) => void;
+  /** Re-resuelve la selección actual contra el repositorio activo (tras cargar TPU/API). */
+  refreshFromRepository: () => void;
 }
 
 /** Resuelve una selección a partir de ids, siempre con datos del repositorio. */
@@ -142,6 +144,13 @@ export const useBuildStore = create<BuildState>()(
       dismissCleared: () => set({ clearedParts: [] }),
 
       setToast: (toast) => set({ toast }),
+
+      refreshFromRepository: () =>
+        set((state) => {
+          const ids = idsFromBuild(state.build);
+          const { build, clearedParts } = buildFromIds(ids, state.clearedParts);
+          return { build, clearedParts };
+        }),
     }),
     {
       name: "pc-factory-build",
