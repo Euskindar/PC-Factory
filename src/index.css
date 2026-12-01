@@ -590,6 +590,105 @@ html {
   overflow: hidden;
 }
 
+/* ── Búsqueda y filtros dentro del desplegable ── */
+.pf-box-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 10px 0;
+  padding: 6px 10px;
+  background: #14141f;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r-md);
+}
+
+.pf-box-search-icon {
+  font-size: 13px;
+  opacity: 0.7;
+}
+
+.pf-box-search input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+}
+
+.pf-box-search input::placeholder {
+  color: var(--text-faint);
+}
+
+.pf-box-search input:focus-visible {
+  outline: 1px solid var(--violet-2);
+  border-radius: 6px;
+}
+
+.pf-box-search-clear {
+  background: none;
+  border: none;
+  color: var(--text-faint);
+  font-size: 1rem;
+  cursor: pointer;
+  line-height: 1;
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+
+.pf-box-search-clear:hover,
+.pf-box-search-clear:focus-visible {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.pf-box-filters {
+  display: flex;
+  gap: 8px;
+  margin: 8px 10px 0;
+  flex-wrap: wrap;
+}
+
+.pf-box-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1 1 0;
+  min-width: 90px;
+}
+
+.pf-box-filter-label {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-faint);
+}
+
+.pf-box-filter select {
+  background: #14141f;
+  color: var(--text);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r-md);
+  padding: 5px 8px;
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.pf-box-filter select:focus-visible {
+  outline: 1px solid var(--violet-2);
+}
+
+.pf-option-empty {
+  padding: 14px 12px;
+  text-align: center;
+  color: var(--text-faint);
+  font-size: 0.82rem;
+}
+
 .pf-option-list {
   list-style: none;
   margin: 0;
@@ -941,7 +1040,7 @@ html {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 6px;
 }
 
 .pf-sum-row {

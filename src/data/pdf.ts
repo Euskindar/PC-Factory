@@ -99,7 +99,10 @@ export async function exportBuildPdf(
   ) => {
     const lineH = 4.6;
     const detailLines = doc.splitTextToSize(detail, textW) as string[];
-    const rowH = Math.max(2 * lineH, detailLines.length * lineH) + 4.4;
+    const nameLines = doc.splitTextToSize(name, textW) as string[];
+    const nameMax = Math.min(nameLines.length, 2);
+    const detailMax = Math.min(detailLines.length, 3);
+    const rowH = Math.max(2 * lineH, detailMax * lineH, nameMax * lineH) + 4.4;
 
     if (zebra) {
       doc.setFillColor(...hexToRgb(C.zebra));
@@ -119,8 +122,7 @@ export async function exportBuildPdf(
     doc.setFont("helvetica", strong ? "bold" : "normal");
     doc.setFontSize(9.5);
     doc.setTextColor(...hexToRgb(C.ink));
-    const nameLines = doc.splitTextToSize(name, textW) as string[];
-    doc.text(nameLines.slice(0, 2).join(" "), colName, y + 5.5);
+    doc.text(nameLines.slice(0, 2), colName, y + 5.5);
 
     doc.setFont("helvetica", "normal");
     doc.setFontSize(7.5);

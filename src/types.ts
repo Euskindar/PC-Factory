@@ -49,6 +49,8 @@ export interface Part {
   accent: string;
   /** 1–2 características más relevantes, visibles en la caja cerrada. */
   highlights: string[];
+  /** Fecha de salida (ISO "YYYY-MM-DD"), para ordenar el listado. */
+  released?: string;
 
   // ── CPU ──────────────────────────────
   socket?: string;

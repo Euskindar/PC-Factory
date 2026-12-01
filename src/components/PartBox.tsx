@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { BuildSelection, Part, PartCategory } from "../types";
 import { CATEGORY_LABELS } from "../types";
@@ -11,24 +11,107 @@ interface PartBoxProps {
   category: PartCategory;
 }
 
+/** 2-3 filtros por categoría para acotar las opciones del desplegable. */
+const FILTERS: Partial<
+  Record<PartCategory, Array<{ key: string; label: string; get: (p: Part) => string | undefined }>>
+> = {
+  cpu: [
+    { key: "brand", label: "Marca", get: (p) => p.brand },
+    { key: "socket", label: "Socket", get: (p) => p.socket },
+  ],
+  motherboard: [
+    { key: "chipset", label: "Chipset", get: (p) => p.chipset },
+    { key: "formFactor", label: "Formato", get: (p) => p.formFactor },
+    { key: "ramType", label: "RAM", get: (p) => p.ramType },
+  ],
+  gpu: [
+    { key: "brand", label: "Marca", get: (p) => p.brand },
+    { key: "vram", label: "VRAM", get: (p) => (p.vram ? `${p.vram} GB` : undefined) },
+  ],
+  ram: [
+    { key: "ramType", label: "Tipo", get: (p) => p.ramType },
+    { key: "ramCapacity", label: "Capacidad", get: (p) => p.ramCapacity },
+  ],
+  storage: [
+    { key: "brand", label: "Marca", get: (p) => p.brand },
+    { key: "storageInterface", label: "Interfaz", get: (p) => p.storageInterface },
+  ],
+  psu: [
+    { key: "brand", label: "Marca", get: (p) => p.brand },
+    { key: "wattage", label: "Potencia", get: (p) => (p.wattage ? `${Math.round(p.wattage / 100) * 100}W` : undefined) },
+  ],
+  case: [
+    { key: "brand", label: "Marca", get: (p) => p.brand },
+    { key: "formFactor", label: "Formato", get: (p) => p.caseFormFactors?.[0] },
+  ],
+  cooler: [
+    { key: "coolerType", label: "Tipo", get: (p) => (p.coolerType === "aio" ? "AIO" : "Aire") },
+    { key: "brand", label: "Marca", get: (p) => p.brand },
+  ],
+};
+
+/** Extrae los valores únicos (para los selects de filtro) de una lista. */
+function uniqueValues(list: Part[], get: (p: Part) => string | undefined): string[] {
+  const seen = new Set<string>();
+  for (const p of list) {
+    const v = get(p);
+    if (v) seen.add(v);
+  }
+  return [...seen].sort();
+}
+
 export function PartBox({ category }: PartBoxProps) {
   const { build, openCategory, selectPart, removePart, setOpenCategory } =
     useBuildStore();
+
+  const [query, setQuery] = useState("");
+  const [filters, setFilters] = useState<Record<string, string>>({});
 
   const selected = build[category];
   const open = openCategory === category;
   const options = getPartRepository().getPartsByCategory(category);
 
-  // Ordena las opciones: compatibles primero, incompatibles al final.
-  // `getCompatibilityIssues` recibe la build SIN la pieza en cuestión.
+  // Ordena: compatibles primero, incompatibles al final; dentro de cada
+  // grupo, por fecha de salida (más reciente primero).
   const rest: BuildSelection = { ...build };
   delete rest[category];
   const sortedOptions = options
     .map((part) => ({ part, issues: getCompatibilityIssues(part, rest) }))
-    .sort(
-      (a, b) =>
-        Number(a.issues.length > 0) - Number(b.issues.length > 0),
-    );
+    .sort((a, b) => {
+      const incompat = Number(a.issues.length > 0) - Number(b.issues.length > 0);
+      if (incompat !== 0) return incompat;
+      const da = a.part.released ?? "";
+      const db = b.part.released ?? "";
+      return db.localeCompare(da);
+    });
+
+  // Aplica búsqueda y filtros.
+  const filtersDef = FILTERS[category] ?? [];
+  const q = query.trim().toLowerCase();
+  const visibleOptions = sortedOptions.filter(({ part }) => {
+    if (q) {
+      const haystack = `${part.name} ${part.brand}`.toLowerCase();
+      if (!haystack.includes(q)) return false;
+    }
+    for (const f of filtersDef) {
+      const fv = filters[f.key];
+      if (!fv) continue;
+      const actual = f.get(part);
+      if (actual !== fv) return false;
+    }
+    return true;
+  });
+
+  // Valores disponibles para cada filtro (basados en TODAS las opciones).
+  const filterOptions = filtersDef.map((f) => ({
+    ...f,
+    values: uniqueValues(options, f.get),
+  }));
+
+  const resetQuery = () => {
+    setQuery("");
+    setFilters({});
+  };
 
   return (
     <section
@@ -42,7 +125,10 @@ export function PartBox({ category }: PartBoxProps) {
           className="pf-box-toggle"
           aria-expanded={open}
           aria-controls={`panel-${category}`}
-          onClick={() => setOpenCategory(category)}
+          onClick={() => {
+            if (!open) resetQuery();
+            setOpenCategory(category);
+          }}
         >
           <div className="pf-box-thumb">
             {selected ? (
@@ -120,12 +206,62 @@ export function PartBox({ category }: PartBoxProps) {
             transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
             className="pf-box-panel"
           >
+            {/* Barra de búsqueda */}
+            <div className="pf-box-search">
+              <span className="pf-box-search-icon" aria-hidden="true">🔍</span>
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={`Buscar ${CATEGORY_LABELS[category].toLowerCase()}...`}
+                aria-label={`Buscar ${CATEGORY_LABELS[category].toLowerCase()}`}
+              />
+              {query && (
+                <button
+                  type="button"
+                  className="pf-box-search-clear"
+                  aria-label="Limpiar búsqueda"
+                  onClick={() => setQuery("")}
+                >
+                  ×
+                </button>
+              )}
+            </div>
+
+            {/* Filtros */}
+            {filterOptions.length > 0 && (
+              <div className="pf-box-filters">
+                {filterOptions.map((f) => (
+                  <label key={f.key} className="pf-box-filter">
+                    <span className="pf-box-filter-label">{f.label}</span>
+                    <select
+                      value={filters[f.key] ?? ""}
+                      onChange={(e) =>
+                        setFilters((prev) => ({
+                          ...prev,
+                          [f.key]: e.target.value,
+                        }))
+                      }
+                      aria-label={`Filtrar por ${f.label}`}
+                    >
+                      <option value="">Todos</option>
+                      {f.values.map((v) => (
+                        <option key={v} value={v}>
+                          {v}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+              </div>
+            )}
+
             <ul className="pf-option-list">
-              {sortedOptions.map(({ part, issues }, i) => (
+              {visibleOptions.map(({ part, issues }, i) => (
                 <Fragment key={part.id}>
                   {i > 0 &&
                     issues.length > 0 &&
-                    sortedOptions[i - 1].issues.length === 0 && (
+                    visibleOptions[i - 1].issues.length === 0 && (
                       <li
                         className="pf-option-divider"
                         role="separator"
@@ -144,6 +280,11 @@ export function PartBox({ category }: PartBoxProps) {
                   </li>
                 </Fragment>
               ))}
+              {visibleOptions.length === 0 && (
+                <li className="pf-option-empty">
+                  <span role="alert">Sin resultados para esta búsqueda/filtros.</span>
+                </li>
+              )}
             </ul>
           </motion.div>
         )}

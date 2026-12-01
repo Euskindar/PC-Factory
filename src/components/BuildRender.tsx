@@ -150,10 +150,12 @@ function Motherboard({ x, y, present, accent }: PresentProps & { x: number; y: n
             fill="none"
           />
           <rect x={x + 170} y={y + 120} width="26" height="26" rx="3" fill="#1b2331" stroke="#2a3448" strokeWidth="1" />
-          <text x={x + 8} y={y + 16} className="pf-render-hint">
-            Placa
-          </text>
         </>
+      )}
+      {!present && (
+        <text x={x + 8} y={y + 16} className="pf-render-hint">
+          Placa
+        </text>
       )}
     </g>
   );
