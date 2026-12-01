@@ -270,14 +270,12 @@ export function PartBox({ category }: PartBoxProps) {
                         Incompatibles con tu build
                       </li>
                     )}
-                  <li>
-                    <OptionRow
-                      part={part}
-                      selectedId={selected?.id}
-                      issues={issues}
-                      onPick={selectPart}
-                    />
-                  </li>
+                  <OptionRow
+                    part={part}
+                    selectedId={selected?.id}
+                    issues={issues}
+                    onPick={selectPart}
+                  />
                 </Fragment>
               ))}
               {visibleOptions.length === 0 && (
