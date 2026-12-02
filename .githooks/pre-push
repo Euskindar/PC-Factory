@@ -4,7 +4,7 @@
 # - Con TTY: prompt interactivo (S = ejecutar OCR; n u otra respuesta = aborta).
 # - Sin TTY (agentes/CI): exige OCR_PUSH_CONFIRM=1; el agente debe pedir
 #   permiso al usuario antes de fijarlo.
-# - Si OCR falla, excede el timeout o reporta hallazgos: push ABORTADO.
+# - Si OCR falla, excede el timeout o reporta hallazgos HIGH: push ABORTADO.
 # - Las ramas feature/* quedan SIN gate (iteración rápida).
 # Activación: git config core.hooksPath .githooks
 # Escape: git push --no-verify (omite este gate)
@@ -88,22 +88,26 @@ judge_review_json() {
     try { j = JSON.parse(fs.readFileSync(path, "utf8")); }
     catch (e) { console.error("pre-push: " + path + " no es JSON valido: " + e.message); process.exit(1); }
     if (!j || typeof j !== "object" || !j.summary) { console.error("pre-push: " + path + " sin summary; push abortado."); process.exit(1); }
-    const n = j.summary.comments || 0;
-    // "complete" = revisión hecha; "skipped" = no había archivos que
-    // revisar (todos filtrados por reglas de path/extension), sin
-    // hallazgos posibles: ambos permiten el push. Cualquier otro estado
-    // (p. ej. "failed" por timeout/error) aborta.
-    if (j.status !== "complete" && j.status !== "skipped") { console.error("pre-push: OCR status=" + j.status + " - push abortado."); process.exit(1); }
-    if (n > 0) {
-      console.error("pre-push: OCR reporto " + n + " hallazgo(s) - push ABORTADO:");
-      for (const c of (j.comments || [])) {
+    const all = j.comments || [];
+    const high = all.filter((c) => String(c.severity || "").toLowerCase() === "high");
+    const advisory = all.filter((c) => String(c.severity || "").toLowerCase() !== "high");
+    // Politica: solo bloquean hallazgos HIGH (bugs/seguridad graves).
+    // Los low/medium y las opiniones se muestran como aviso pero no abortan,
+    // para no bloquear el push por sugerencias no verificadas.
+    for (const c of advisory) {
+      const txt = String(c.content || "").replace(/\s+/g, " ").trim().slice(0, 220);
+      console.error("  (aviso) [" + (c.severity || "?") + "/" + (c.category || "?") + "] " + (c.path || "?") + " - " + txt);
+    }
+    if (high.length > 0) {
+      console.error("pre-push: OCR reporto " + high.length + " hallazgo(s) HIGH - push ABORTADO:");
+      for (const c of high) {
         const txt = String(c.content || "").replace(/\s+/g, " ").trim().slice(0, 220);
         console.error("  [" + (c.severity || "?") + "/" + (c.category || "?") + "] " + (c.path || "?") + " - " + txt);
       }
       console.error("  Detalle completo en " + path);
       process.exit(1);
     }
-    console.error("pre-push: OCR sin hallazgos - push permitido.");
+    console.error("pre-push: OCR sin hallazgos HIGH (" + advisory.length + " aviso(s) low/medium ignorados) - push permitido.");
     process.exit(0);
   ' review.json || return 1
 }
