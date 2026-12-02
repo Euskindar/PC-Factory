@@ -122,12 +122,12 @@ export async function exportBuildPdf(
     doc.setFont("helvetica", strong ? "bold" : "normal");
     doc.setFontSize(9.5);
     doc.setTextColor(...hexToRgb(C.ink));
-    doc.text(nameLines.slice(0, 2).join("\n"), colName, y + 5.5);
+    doc.text(nameLines.slice(0, 2), colName, y + 5.5);
 
     doc.setFont("helvetica", "normal");
     doc.setFontSize(7.5);
     doc.setTextColor(...hexToRgb(C.dim));
-    doc.text(detailLines.slice(0, 3).join("\n"), colSpecs, y + 5.5);
+    doc.text(detailLines.slice(0, 3), colSpecs, y + 5.5);
 
     doc.setFont("helvetica", strong ? "bold" : "normal");
     doc.setFontSize(9.5);
