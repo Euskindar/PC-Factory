@@ -1,5 +1,5 @@
 import { Fragment, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, LazyMotion, domAnimation, m } from "framer-motion";
 import type { BuildSelection, Part, PartCategory } from "../types";
 import { CATEGORY_LABELS } from "../types";
 import { getPartRepository } from "../data/repository";
@@ -171,14 +171,14 @@ export function PartBox({ category }: PartBoxProps) {
             ) : (
               <span className="pf-box-price pf-box-price-empty">—</span>
             )}
-            <motion.span
+            <m.span
               className="pf-box-chevron"
               animate={{ rotate: open ? 180 : 0 }}
               transition={{ duration: 0.25 }}
               aria-hidden="true"
             >
               ▾
-            </motion.span>
+            </m.span>
           </div>
         </button>
 
@@ -196,9 +196,10 @@ export function PartBox({ category }: PartBoxProps) {
       </div>
 
       {/* Desplegable */}
+      <LazyMotion features={domAnimation}>
       <AnimatePresence initial={false}>
         {open && (
-          <motion.div
+          <m.div
             id={`panel-${category}`}
             key="panel"
             initial={{ opacity: 0, scaleY: 0.95 }}
@@ -285,9 +286,10 @@ export function PartBox({ category }: PartBoxProps) {
                 </li>
               )}
             </ul>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
+      </LazyMotion>
     </section>
   );
 }

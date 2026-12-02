@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, LazyMotion, domAnimation, m } from "framer-motion";
 import { CATEGORY_ORDER } from "./types";
 import { budgetTotal } from "./data/pricing";
 import { useBuildStore } from "./store/useBuildStore";
@@ -153,9 +153,10 @@ export default function App() {
       </footer>
 
       {/* Aviso de piezas eliminadas por incompatibilidad */}
-      <AnimatePresence>
-        {clearedParts.length > 0 && (
-          <motion.div
+      <LazyMotion features={domAnimation}>
+        <AnimatePresence>
+          {clearedParts.length > 0 && (
+            <m.div
             key="cleared-toast"
             className="pf-toast"
             role="status"
@@ -184,12 +185,12 @@ export default function App() {
             >
               ×
             </button>
-          </motion.div>
+          </m.div>
         )}
 
         {/* Toast genérico (info) */}
         {toast && (
-          <motion.div
+          <m.div
             key="toast-info"
             className={`pf-toast pf-toast-info ${toast.kind}`}
             role="status"
@@ -215,9 +216,10 @@ export default function App() {
             >
               ×
             </button>
-          </motion.div>
+          </m.div>
         )}
-      </AnimatePresence>
+        </AnimatePresence>
+      </LazyMotion>
     </div>
   );
 }
