@@ -126,6 +126,12 @@ function normalizeReleased(raw: string | undefined): string | undefined {
     };
     const month = months[m[1].toLowerCase().slice(0, 3)];
     if (month) {
+    if (month) {
+      const day = m[2].padStart(2, "0");
+      return `${m[3]}-${month}-${day}`;
+    }
+    // Formato no reconocido: devolver original para no perder datos
+    return s;
       const day = m[2].padStart(2, "0");
       return `${m[3]}-${month}-${day}`;
     }

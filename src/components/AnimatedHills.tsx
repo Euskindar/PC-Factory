@@ -10,6 +10,10 @@ export function AnimatedHills() {
     if (!ctx) return;
 
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const mql = window.matchMedia("(prefers-reduced-motion: reduce)");
+    mql.addEventListener("change", (e) => {
+      if (e.matches) cancelAnimationFrame(raf);
+    });
     const layers = [
       { amp: 0.09, freq: 2.0, speed: 0.6, base: 0.80, color: "20,16,42", alpha: 0.60 },
       { amp: 0.07, freq: 3.2, speed: 1.0, base: 0.84, color: "76,48,155", alpha: 0.30 },

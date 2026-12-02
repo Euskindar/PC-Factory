@@ -153,7 +153,7 @@ function Motherboard({ x, y, present, accent }: PresentProps & { x: number; y: n
         </>
       )}
       {!present && (
-        <text x={x + 8} y={y + 16} className="pf-render-hint">
+        <text x={x + 8} y={y + 16} className="pf-render-hint" textAnchor="middle">
           Placa
         </text>
       )}
