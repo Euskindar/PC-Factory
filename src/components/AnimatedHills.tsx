@@ -44,6 +44,7 @@ export function AnimatedHills() {
     };
 
     const draw = () => {
+      if (width === 0 || height === 0) return;
       ctx.clearRect(0, 0, width, height);
       for (const L of layers) {
         ctx.beginPath();
