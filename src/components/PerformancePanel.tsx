@@ -92,7 +92,7 @@ export function PerformancePanel({ build }: PerformancePanelProps) {
 
 function GameRow({ estimate }: { estimate: GameEstimate }) {
   const { game, fps } = estimate;
-  const tagLabel = game.tag === "Gaming" ? "FPS" : game.tag;
+  const tagLabel = game.tag === "Gaming" ? "FPS" : (game.tag ?? "");
   return (
     <div className="pf-games-row">
       <div className="pf-games-name">

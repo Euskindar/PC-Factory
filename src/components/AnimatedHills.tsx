@@ -9,11 +9,8 @@ export function AnimatedHills() {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const mql = window.matchMedia("(prefers-reduced-motion: reduce)");
-    mql.addEventListener("change", (e) => {
-      if (e.matches) cancelAnimationFrame(raf);
-    });
+    const reducedQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let reduced = reducedQuery.matches;
     const layers = [
       { amp: 0.09, freq: 2.0, speed: 0.6, base: 0.80, color: "20,16,42", alpha: 0.60 },
       { amp: 0.07, freq: 3.2, speed: 1.0, base: 0.84, color: "76,48,155", alpha: 0.30 },
@@ -26,6 +23,14 @@ export function AnimatedHills() {
     let rafId = 0;
     let t = 0;
     let running = true;
+
+    const onReducedChange = (e: MediaQueryListEvent) => {
+      reduced = e.matches;
+      running = !reduced;
+      cancelAnimationFrame(rafId);
+      if (reduced) draw();
+      else rafId = requestAnimationFrame(loop);
+    };
 
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
@@ -80,11 +85,13 @@ export function AnimatedHills() {
     }
     window.addEventListener("resize", resize);
     document.addEventListener("visibilitychange", onVisibility);
+    reducedQuery.addEventListener("change", onReducedChange);
 
     return () => {
       cancelAnimationFrame(rafId);
       window.removeEventListener("resize", resize);
       document.removeEventListener("visibilitychange", onVisibility);
+      reducedQuery.removeEventListener("change", onReducedChange);
     };
   }, []);
 

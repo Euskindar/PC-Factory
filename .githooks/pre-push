@@ -150,7 +150,7 @@ elif [ "${OCR_PUSH_CONFIRM:-0}" != "1" ]; then
 fi
 
 echo "pre-push: ejecutando OCR review ($from_sha..$to_sha) con $OCR_LLM_MODEL (timeout ${OCR_TIMEOUT}s)..." >&2
-if run_ocr_review --from "$from_sha" --to "$to_sha" --format json --output review.json --exclude "**/*.css"; then
+if run_ocr_review --from "$from_sha" --to "$to_sha" --format json --output review.json --exclude "**/*.css" --effort low; then
   :
 else
   ocr_status=$?

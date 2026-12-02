@@ -15,10 +15,11 @@ __pycache__/
 *.pyc
 
 
-# Skills y scripts internos de agentes/diseño (no forman parte del producto;
-# se mantienen localmente y se excluyen del repo público)
+# Skills y scripts internos de agentes/diseï¿½o (no forman parte del producto;
+# se mantienen localmente y se excluyen del repo pï¿½blico)
 .opencode/
 design-system/
 
 
+# Scratch: diagnÃ³stico generado por react-doctor
 react-doctor-final/
