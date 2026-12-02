@@ -6,6 +6,7 @@ import { useBuildStore } from "./store/useBuildStore";
 import { PartBox } from "./components/PartBox";
 import { AssemblyBox } from "./components/AssemblyBox";
 import { BuildRender } from "./components/BuildRender";
+import { AnimatedHills } from "./components/AnimatedHills";
 import { PerformancePanel } from "./components/PerformancePanel";
 import { SummarySidebar } from "./components/SummarySidebar";
 import heroLogo from "./assets/hero.png";
@@ -51,6 +52,7 @@ export default function App() {
 
   return (
     <div className="pf-app">
+      <AnimatedHills />
       <header className="pf-header">
         <div className="pf-header-inner">
           <div className="pf-logo">

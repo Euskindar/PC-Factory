@@ -109,6 +109,30 @@ function brandAccent(brand: string, category: PartCategory): string {
   return "#a78bfa";
 }
 
+/**
+ * Normaliza la fecha de salida a ISO "YYYY-MM-DD" para poder ordenar
+ * de forma consistente. TPU devuelve CPU en ISO y GPU/SSD en texto
+ * ("Oct 12th, 2022"); se unifica a ISO (las que ya lo son se dejan igual).
+ */
+function normalizeReleased(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  const s = raw.trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  const m = s.match(/^([A-Za-z]{3,9})\s+(\d{1,2})(?:st|nd|rd|th)?,\s*(\d{4})/);
+  if (m) {
+    const months: Record<string, string> = {
+      jan: "01", feb: "02", mar: "03", apr: "04", may: "05", jun: "06",
+      jul: "07", aug: "08", sep: "09", oct: "10", nov: "11", dec: "12",
+    };
+    const month = months[m[1].toLowerCase().slice(0, 3)];
+    if (month) {
+      const day = m[2].padStart(2, "0");
+      return `${m[3]}-${month}-${day}`;
+    }
+  }
+  return undefined;
+}
+
 type TpuCpu = {
   id: number; url?: string; manufacturer: string; name: string;
   codename?: string; socket?: string; cores: number; threads: number;
@@ -131,7 +155,7 @@ type TpuSsd = {
   id: number; url?: string; manufacturer: string; name: string;
   capacityGB: number; interface?: string; protocol?: string; formFactor?: string;
   seqReadMbs?: number; seqWriteMbs?: number; enduranceTbw?: number;
-  warrantyYears?: number; dram?: string; hmb?: boolean; _type?: string;
+  warrantyYears?: number; dram?: string; hmb?: boolean; released?: string; _type?: string;
 };
 
 function mapCpu(c: TpuCpu): Part | null {
@@ -156,6 +180,7 @@ function mapCpu(c: TpuCpu): Part | null {
     cores: c.cores,
     threads: c.threads,
     tdp: c.tdpW,
+    released: normalizeReleased(c.released),
     cpuIndex,
     cpuGameIndex,
   };
@@ -190,6 +215,7 @@ function mapGpu(g: TpuGpu): Part | null {
     vram: vramGb,
     length: g.length,
     tdp,
+    released: normalizeReleased(g.released),
     gpuIndex,
   };
 }
@@ -220,6 +246,7 @@ function mapSsd(s: TpuSsd): Part | null {
     ],
     storageCapacity: capacity,
     storageInterface: iface,
+    released: normalizeReleased(s.released),
   };
 }
 

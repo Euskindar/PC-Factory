@@ -1,13 +1,122 @@
 import { render, screen, within, fireEvent } from "@testing-library/react";
-import "@testing-library/jest-dom";
-import { test, expect, beforeEach } from "vitest";
+import "@testing-library/jest-dom/vitest";
+import { test, expect, beforeEach, vi } from "vitest";
 import App from "../App";
 import { useBuildStore } from "../store/useBuildStore";
+import type { Part, PartCategory } from "../types";
+import type { PartRepository } from "../data/repository";
+import * as catalog from "../data/catalog";
 
-/**
- * Abre la caja de una categoría si está cerrada.
- * El clic va al botón de cabecera, no a la section.
- */
+const TEST_CPU: Part[] = [
+  {
+    id: "tpu-cpu-ryzen7-9800x3d",
+    name: "AMD Ryzen 7 9800X3D",
+    category: "cpu",
+    brand: "AMD",
+    price: 479,
+    image: "amd",
+    accent: "#ff5c35",
+    highlights: ["8 núcleos · 16 hilos · 3D V-Cache", "AM5 · 120W"],
+    socket: "AM5",
+    cores: 8,
+    threads: 16,
+    tdp: 120,
+    released: "2024-11-07",
+    cpuIndex: 78,
+    cpuGameIndex: 100,
+  },
+  {
+    id: "tpu-cpu-i9-14900k",
+    name: "Intel Core i9-14900K",
+    category: "cpu",
+    brand: "Intel",
+    price: 589,
+    image: "intel",
+    accent: "#2e7df6",
+    highlights: ["24 núcleos · 32 hilos", "LGA1700 · 125W"],
+    socket: "LGA1700",
+    cores: 24,
+    threads: 32,
+    tdp: 125,
+    released: "2023-10-16",
+    cpuIndex: 92,
+    cpuGameIndex: 90,
+  },
+  {
+    id: "tpu-cpu-ryzen9-9950x",
+    name: "AMD Ryzen 9 9950X",
+    category: "cpu",
+    brand: "AMD",
+    price: 649,
+    image: "amd",
+    accent: "#ff5c35",
+    highlights: ["16 núcleos · 32 hilos", "AM5 · 170W"],
+    socket: "AM5",
+    cores: 16,
+    threads: 32,
+    tdp: 170,
+    released: "2024-08-15",
+    cpuIndex: 98,
+    cpuGameIndex: 82,
+  },
+];
+
+const TEST_GPU: Part[] = [
+  {
+    id: "tpu-gpu-rtx4090",
+    name: "NVIDIA GeForce RTX 4090",
+    category: "gpu",
+    brand: "NVIDIA",
+    price: 1599,
+    image: "nvidia",
+    accent: "#76b900",
+    highlights: ["24 GB GDDR6X · 357 mm", "450W · DLSS 3"],
+    vram: 24,
+    length: 357,
+    tdp: 450,
+    gpuIndex: 100,
+    released: "2022-10-12",
+  },
+];
+
+const TEST_SSD: Part[] = [
+  {
+    id: "tpu-ssd-990pro-1tb",
+    name: "Samsung 990 Pro 1TB",
+    category: "storage",
+    brand: "Samsung",
+    price: 139,
+    image: "samsung",
+    accent: "#5ea8ff",
+    highlights: ["1 TB · NVMe Gen4", "7450 MB/s lectura"],
+    storageCapacity: "1 TB",
+    storageInterface: "NVMe",
+    released: "2022-08-26",
+  },
+];
+
+function buildTestRepo(): PartRepository {
+  const byId = new Map<string, Part>();
+  for (const p of [...TEST_CPU, ...TEST_GPU, ...TEST_SSD]) byId.set(p.id, p);
+
+  return {
+    getPartsByCategory(category: PartCategory): Part[] {
+      if (category === "cpu") return TEST_CPU;
+      if (category === "gpu") return TEST_GPU;
+      if (category === "storage") return TEST_SSD;
+      return catalog.CATALOG.filter((p) => p.category === category);
+    },
+    getPartById(id: string): Part | undefined {
+      return byId.get(id) ?? catalog.CATALOG.find((p) => p.id === id);
+    },
+  };
+}
+
+vi.mock("../data/repository", () => ({
+  getPartRepository: () => buildTestRepo(),
+  setPartRepository: vi.fn(),
+}));
+
 function ensureCategoryOpen(label: string) {
   const section = screen.getByLabelText(label);
   const button = within(section).getByRole("button", {
@@ -61,7 +170,6 @@ test("abre el desplegable y al seleccionar una CPU muestra su nombre y precio", 
 
   fireEvent.click(option);
 
-  // La caja cerrada muestra la imagen, el nombre y el precio seleccionados.
   expect(within(cpuBox).getByText("AMD Ryzen 7 9800X3D")).toBeInTheDocument();
   expect(within(cpuBox).getByText("$479")).toBeInTheDocument();
   expect(within(cpuBox).queryByText("Selecciona procesador")).not.toBeInTheDocument();
@@ -70,11 +178,9 @@ test("abre el desplegable y al seleccionar una CPU muestra su nombre y precio", 
 test("bloquea las opciones incompatibles con la build actual", () => {
   render(<App />);
 
-  // CPU AM5 seleccionada.
   openCategory("Procesador");
   fireEvent.click(screen.getByText("AMD Ryzen 7 9800X3D"));
 
-  // Abre la placa base: las placas LGA1700 deben estar bloqueadas.
   openCategory("Placa base");
 
   const lgaOption = screen.getByText("ASUS ROG Strix Z790-E").closest("button");
@@ -93,7 +199,6 @@ test("bloquea las opciones incompatibles con la build actual", () => {
 test("para cambiar de plataforma hay que quitar antes la pieza en conflicto", () => {
   render(<App />);
 
-  // Build coherente LGA1700: CPU + placa.
   openCategory("Procesador");
   fireEvent.click(screen.getByText("Intel Core i9-14900K"));
 
@@ -103,19 +208,16 @@ test("para cambiar de plataforma hay que quitar antes la pieza en conflicto", ()
     within(screen.getByLabelText("Placa base")).getByText("ASUS ROG Strix Z790-E"),
   ).toBeInTheDocument();
 
-  // Con la placa LGA1700 montada, una CPU AM5 queda bloqueada.
   openCategory("Procesador");
   const am5 = screen.getByText("AMD Ryzen 9 9950X").closest("button");
   expect(am5).toBeDisabled();
 
-  // Se quita la placa con su botón "Quitar".
   const mbBox = screen.getByLabelText("Placa base");
   fireEvent.click(within(mbBox).getByRole("button", { name: /Quitar/i }));
   expect(
     within(mbBox).queryByText("ASUS ROG Strix Z790-E"),
   ).not.toBeInTheDocument();
 
-  // Ahora la CPU AM5 se puede seleccionar (la caja sigue abierta).
   const am5Again = screen.getByText("AMD Ryzen 9 9950X").closest("button");
   expect(am5Again).not.toBeNull();
   expect(am5Again).not.toBeDisabled();
@@ -129,10 +231,10 @@ test("calcula el total de la build", () => {
   render(<App />);
 
   openCategory("Procesador");
-  fireEvent.click(screen.getByText("AMD Ryzen 7 9800X3D")); // $479
+  fireEvent.click(screen.getByText("AMD Ryzen 7 9800X3D"));
 
   openCategory("Memoria RAM");
-  fireEvent.click(screen.getByText("Corsair Vengeance 16GB")); // $79
+  fireEvent.click(screen.getByText("Corsair Vengeance 16GB"));
 
   const summary = screen.getByLabelText("Resumen de la build");
   expect(within(summary).getByText("$558")).toBeInTheDocument();
@@ -155,7 +257,6 @@ test("muestra las estimaciones de rendimiento con CPU y GPU seleccionadas", () =
 test("el servicio de montaje puede añadirse al presupuesto con checkbox", () => {
   render(<App />);
 
-  // Sin montaje el total no incluye los 30 $.
   const total = () =>
     screen.getByText("$0", { selector: ".pf-total-price" });
   expect(total()).toBeInTheDocument();
@@ -185,4 +286,88 @@ test("descargar PDF con build incompleta avisa en toast", () => {
   expect(
     screen.getByText(/Completa la build primero: faltan 7 piezas/),
   ).toBeInTheDocument();
+});
+
+test("búsqueda filtra opciones por texto", () => {
+  render(<App />);
+  openCategory("Placa base");
+
+  const input = screen.getByRole("searchbox", { name: /Buscar/i });
+  fireEvent.change(input, { target: { value: "ASUS" } });
+
+  expect(screen.getByText("ASUS ROG STRIX B650E-F")).toBeInTheDocument();
+  expect(screen.getByText("ASUS ROG Strix Z790-E")).toBeInTheDocument();
+  expect(screen.queryByText("MSI B650 Tomahawk WiFi")).not.toBeInTheDocument();
+  expect(screen.queryByText("Gigabyte B650M Aorus Elite")).not.toBeInTheDocument();
+});
+
+test("búsqueda con término sin resultados muestra 'Sin resultados'", () => {
+  render(<App />);
+  openCategory("Placa base");
+
+  const input = screen.getByRole("searchbox", { name: /Buscar/i });
+  fireEvent.change(input, { target: { value: "zzz" } });
+
+  expect(screen.getByText("Sin resultados para esta búsqueda/filtros.")).toBeInTheDocument();
+});
+
+test("filtro por formato mATX en placa base", () => {
+  render(<App />);
+  openCategory("Placa base");
+
+  const formatSelect = screen.getByRole("combobox", { name: /Formato/i });
+  fireEvent.change(formatSelect, { target: { value: "mATX" } });
+
+  expect(screen.getByText("Gigabyte B650M Aorus Elite")).toBeInTheDocument();
+  expect(screen.getByText("ASRock B760M Steel Legend")).toBeInTheDocument();
+  expect(screen.queryByText("ASUS ROG STRIX B650E-F")).not.toBeInTheDocument();
+  expect(screen.queryByText("ASUS ROG Strix Z790-E")).not.toBeInTheDocument();
+});
+
+test("orden por fecha: las placas más recientes aparecen primero", () => {
+  render(<App />);
+  openCategory("Placa base");
+
+  const options = screen.getAllByRole("button", { name: /ASUS|MSI|Gigabyte|ASRock/i });
+  const z790Idx = options.findIndex((b) => b.textContent?.includes("Z790"));
+  const b650Idx = options.findIndex((b) => b.textContent?.includes("B650E"));
+  expect(z790Idx).toBeLessThan(b650Idx);
+});
+
+test("getPartsByCategory('cpu') del catálogo local devuelve []", () => {
+  expect(catalog.getPartsByCategory("cpu")).toEqual([]);
+  expect(catalog.getPartsByCategory("gpu")).toEqual([]);
+  expect(catalog.getPartsByCategory("storage")).toEqual([]);
+  const mbs = catalog.getPartsByCategory("motherboard");
+  expect(mbs.length).toBeGreaterThan(0);
+});
+
+test("panel de rendimiento: con CPU+GPU de prueba muestra 'FPS' para Gaming", () => {
+  render(<App />);
+
+  openCategory("Procesador");
+  fireEvent.click(screen.getByText("AMD Ryzen 7 9800X3D"));
+
+  openCategory("Tarjeta gráfica");
+  fireEvent.click(screen.getByText("NVIDIA GeForce RTX 4090"));
+
+  const perf = screen.getByLabelText("Rendimiento esperado");
+  expect(perf).toBeInTheDocument();
+
+  expect(screen.getByText("Fortnite")).toBeInTheDocument();
+  const fnRow = screen.getByText("Fortnite").closest(".pf-games-row");
+  expect(fnRow).toHaveTextContent("FPS");
+
+  const gameRows = document.querySelectorAll(".pf-games-row");
+  const hasBottleneck = Array.from(gameRows).some((row) =>
+    row.textContent?.includes("limitado por"),
+  );
+  expect(hasBottleneck).toBe(false);
+});
+
+test("AnimatedHills renderiza un canvas con clase pf-hills", () => {
+  render(<App />);
+  const canvas = document.querySelector("canvas.pf-hills");
+  expect(canvas).not.toBeNull();
+  expect(canvas).toHaveClass("pf-hills");
 });

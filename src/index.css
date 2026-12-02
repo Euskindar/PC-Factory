@@ -76,9 +76,22 @@ button:focus-visible,
 /* ────────────────────────── App shell ────────────────────────── */
 
 .pf-app {
+  position: relative;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  z-index: 1;
+}
+
+/* Fondo dinámico ligero (canvas 2D) fijo detrás del contenido. */
+.pf-hills {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: -1;
+  pointer-events: none;
 }
 
 /* ────────────────────────── Header ────────────────────────── */
