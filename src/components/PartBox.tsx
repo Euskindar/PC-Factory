@@ -146,7 +146,7 @@ export function PartBox({ category }: PartBoxProps) {
           aria-expanded={open}
           aria-controls={`panel-${category}`}
           onClick={() => {
-            if (!open) resetQuery();
+            resetQuery();
             setOpenCategory(category);
           }}
         >
