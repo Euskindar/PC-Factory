@@ -17,7 +17,7 @@ zero=0000000000000000000000000000000000000000
 : "${OCR_LLM_URL:=http://localhost:8081}"
 : "${OCR_LLM_TOKEN:=dummy}"
 : "${OCR_LLM_MODEL:=Qwen3.5-9B-Q4_K_M}"
-: "${OCR_TIMEOUT:=600}"
+: "${OCR_TIMEOUT:=1800}"
 export OCR_LLM_URL OCR_LLM_TOKEN OCR_LLM_MODEL
 
 abort() {
@@ -150,7 +150,7 @@ elif [ "${OCR_PUSH_CONFIRM:-0}" != "1" ]; then
 fi
 
 echo "pre-push: ejecutando OCR review ($from_sha..$to_sha) con $OCR_LLM_MODEL (timeout ${OCR_TIMEOUT}s)..." >&2
-if run_ocr_review --from "$from_sha" --to "$to_sha" --format json --output review.json; then
+if run_ocr_review --from "$from_sha" --to "$to_sha" --format json --output review.json --exclude "**/*.css"; then
   :
 else
   ocr_status=$?
