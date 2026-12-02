@@ -92,6 +92,7 @@ export function PerformancePanel({ build }: PerformancePanelProps) {
 
 function GameRow({ estimate }: { estimate: GameEstimate }) {
   const { game, fps } = estimate;
+  // "Gaming" se muestra como "FPS": etiqueta corta para la columna lateral.
   const tagLabel = game.tag === "Gaming" ? "FPS" : (game.tag ?? "");
   return (
     <div className="pf-games-row">

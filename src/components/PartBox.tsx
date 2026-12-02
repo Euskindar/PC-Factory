@@ -1,4 +1,4 @@
-import { Fragment, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { AnimatePresence, LazyMotion, domAnimation, m } from "framer-motion";
 import type { BuildSelection, Part, PartCategory } from "../types";
 import { CATEGORY_LABELS } from "../types";
@@ -69,44 +69,64 @@ export function PartBox({ category }: PartBoxProps) {
 
   const selected = build[category];
   const open = openCategory === category;
-  const options = getPartRepository().getPartsByCategory(category);
+
+  const options = useMemo(
+    () => getPartRepository().getPartsByCategory(category),
+    [category],
+  );
 
   // Ordena: compatibles primero, incompatibles al final; dentro de cada
   // grupo, por fecha de salida (más reciente primero).
-  const rest: BuildSelection = { ...build };
-  delete rest[category];
-  const sortedOptions = options
-    .map((part) => ({ part, issues: getCompatibilityIssues(part, rest) }))
-    .sort((a, b) => {
-      const incompat = Number(a.issues.length > 0) - Number(b.issues.length > 0);
-      if (incompat !== 0) return incompat;
-      const da = a.part.released ?? "";
-      const db = b.part.released ?? "";
-      return db.localeCompare(da);
-    });
+  const rest = useMemo<BuildSelection>(() => {
+    const r: BuildSelection = { ...build };
+    delete r[category];
+    return r;
+  }, [build, category]);
+  const sortedOptions = useMemo(
+    () =>
+      options
+        .map((part) => ({ part, issues: getCompatibilityIssues(part, rest) }))
+        .sort((a, b) => {
+          const incompat =
+            Number(a.issues.length > 0) - Number(b.issues.length > 0);
+          if (incompat !== 0) return incompat;
+          const da = a.part.released ?? "";
+          const db = b.part.released ?? "";
+          return db.localeCompare(da);
+        }),
+    [options, rest],
+  );
 
   // Aplica búsqueda y filtros.
-  const filtersDef = FILTERS[category] ?? [];
+  const filtersDef = useMemo(() => FILTERS[category] ?? [], [category]);
   const q = query.trim().toLowerCase();
-  const visibleOptions = sortedOptions.filter(({ part }) => {
-    if (q) {
-      const haystack = `${part.name} ${part.brand}`.toLowerCase();
-      if (!haystack.includes(q)) return false;
-    }
-    for (const f of filtersDef) {
-      const fv = filters[f.key];
-      if (!fv) continue;
-      const actual = f.get(part);
-      if (actual !== fv) return false;
-    }
-    return true;
-  });
+  const visibleOptions = useMemo(
+    () =>
+      sortedOptions.filter(({ part }) => {
+        if (q) {
+          const haystack = `${part.name} ${part.brand}`.toLowerCase();
+          if (!haystack.includes(q)) return false;
+        }
+        for (const f of filtersDef) {
+          const fv = filters[f.key];
+          if (!fv) continue;
+          const actual = f.get(part);
+          if (actual !== fv) return false;
+        }
+        return true;
+      }),
+    [sortedOptions, q, filters, filtersDef],
+  );
 
   // Valores disponibles para cada filtro (basados en TODAS las opciones).
-  const filterOptions = filtersDef.map((f) => ({
-    ...f,
-    values: uniqueValues(options, f.get),
-  }));
+  const filterOptions = useMemo(
+    () =>
+      filtersDef.map((f) => ({
+        ...f,
+        values: uniqueValues(options, f.get),
+      })),
+    [filtersDef, options],
+  );
 
   const resetQuery = () => {
     setQuery("");

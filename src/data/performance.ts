@@ -24,8 +24,6 @@ export interface GameDef {
 export interface GameEstimate {
   game: GameDef;
   fps: Record<Resolution, number>;
-  /** "gpu" | "cpu" — componente limitante. */
-  bottleneck: "GPU" | "CPU";
 }
 
 export interface ToolDef {
@@ -85,13 +83,7 @@ export function estimateGames(build: BuildSelection): GameEstimate[] | null {
       "4K": Math.round(gpuPart * RES_SCALE["4K"] + cpuPart),
     };
 
-    // Cuello de botella: el componente con más margen de mejora respecto
-    // a una CPU/GPU de referencia (índice 100).
-    const gpuHeadroom = (1 - gpuIndex / 100) * game.gpuGain;
-    const cpuHeadroom = (1 - cpuGameIndex / 100) * game.cpuGain;
-    const bottleneck: "GPU" | "CPU" = gpuHeadroom >= cpuHeadroom ? "GPU" : "CPU";
-
-    return { game, fps, bottleneck };
+    return { game, fps };
   });
 }
 

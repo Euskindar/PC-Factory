@@ -22,6 +22,7 @@ export function AnimatedHills() {
     let height = 0;
     let rafId = 0;
     let t = 0;
+    let lastTime = 0;
     let running = true;
 
     const onReducedChange = (e: MediaQueryListEvent) => {
@@ -39,6 +40,7 @@ export function AnimatedHills() {
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      draw();
     };
 
     const draw = () => {
@@ -60,9 +62,12 @@ export function AnimatedHills() {
       }
     };
 
-    const loop = () => {
+    const loop = (now: number) => {
       if (!running) return;
-      t += 0.008;
+      if (!lastTime) lastTime = now;
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+      t += dt * 0.48;
       draw();
       rafId = requestAnimationFrame(loop);
     };

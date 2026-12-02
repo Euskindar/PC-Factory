@@ -25,6 +25,6 @@ vi.mock("framer-motion", async () => {
       React.createElement(React.Fragment, null, children),
     LazyMotion: ({ children }: { children?: React.ReactNode }) =>
       React.createElement(React.Fragment, null, children),
-    domAnimation: {},
+    domAnimation: () => {},
   };
 });
