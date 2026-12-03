@@ -92,6 +92,7 @@ button:focus-visible,
   height: 100vh;
   z-index: -1;
   pointer-events: none;
+  opacity: 0.55;
 }
 
 /* ────────────────────────── Header ────────────────────────── */
@@ -1505,6 +1506,8 @@ html {
   border-top: 1px solid var(--border-soft);
   padding: 20px 24px;
   text-align: center;
+  backdrop-filter: blur(14px);
+  background: rgba(4, 4, 8, 0.78);
 }
 
 .pf-footer p {
