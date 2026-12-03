@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useCallback, useMemo, useRef, useState } from "react";
 import { AnimatePresence, LazyMotion, domAnimation, m } from "framer-motion";
 import type { BuildSelection, Part, PartCategory } from "../types";
 import { CATEGORY_LABELS } from "../types";
@@ -66,6 +66,22 @@ export function PartBox({ category }: PartBoxProps) {
 
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<Record<string, string>>({});
+
+  // Altura real del contenido: el panel anima height, así al filtrar no
+  // quedan opciones recortadas ni hueco vacío bajo la lista.
+  const [panelHeight, setPanelHeight] = useState(0);
+  const panelObserver = useRef<ResizeObserver | null>(null);
+  const measurePanel = useCallback((node: HTMLDivElement | null) => {
+    panelObserver.current?.disconnect();
+    panelObserver.current = null;
+    if (!node) return;
+    const measure = () => setPanelHeight(node.offsetHeight);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    panelObserver.current = observer;
+  }, []);
 
   const selected = build[category];
   const open = openCategory === category;
@@ -146,7 +162,9 @@ export function PartBox({ category }: PartBoxProps) {
           aria-expanded={open}
           aria-controls={`panel-${category}`}
           onClick={() => {
-            resetQuery();
+            // Solo limpia al abrir: al cerrar, cambiar los filtros mientras
+            // el panel sale hace que la lista parpadee antes de plegarse.
+            if (!open) resetQuery();
             setOpenCategory(category);
           }}
         >
@@ -222,12 +240,13 @@ export function PartBox({ category }: PartBoxProps) {
           <m.div
             id={`panel-${category}`}
             key="panel"
-            initial={{ opacity: 0, scaleY: 0.95 }}
-            animate={{ opacity: 1, scaleY: 1 }}
-            exit={{ opacity: 0, scaleY: 0.95 }}
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: panelHeight }}
+            exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
             className="pf-box-panel"
           >
+          <div ref={measurePanel}>
             {/* Barra de búsqueda */}
             <div className="pf-box-search">
               <span className="pf-box-search-icon" aria-hidden="true">🔍</span>
@@ -306,6 +325,7 @@ export function PartBox({ category }: PartBoxProps) {
                 </li>
               )}
             </ul>
+          </div>
           </m.div>
         )}
       </AnimatePresence>
