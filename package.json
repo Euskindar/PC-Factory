@@ -11,7 +11,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "audit:a11y": "axe dist/index.html --save audit.json",
-    "review": "ocr review --format json --output review.json"
+    "review": "ocr review --model Qwen3.8-35B-A3B-Q3_K_M --concurrency 1 --format json --output review.json"
   },
   "dependencies": {
     "framer-motion": "^13.4.0",
