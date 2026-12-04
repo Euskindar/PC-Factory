@@ -4,7 +4,7 @@
 ![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.0-3178C6?style=for-the-badge&logo=typescript)
 ![Vite](https://img.shields.io/badge/Vite-8.0-646CFF?style=for-the-badge&logo=vite)
-![Status](https://img.shields.io/badge/Status-v0.5--Beta-8A2BE2?style=for-the-badge)
+![Status](https://img.shields.io/badge/Status-v0.8--Beta-8A2BE2?style=for-the-badge)
 ![PRs](https://img.shields.io/badge/PRs-Welcome-8A2BE2?style=for-the-badge)
 
 PC Factory es una experiencia web de alta gama diseñada para entusiastas del hardware. Inspirada en herramientas como **PCPartPicker** y **BuildCores**, permite configurar builds equilibradas con un motor de compatibilidad en tiempo real y estimaciones de rendimiento basadas en datos reales.

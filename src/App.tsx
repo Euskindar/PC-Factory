@@ -87,7 +87,7 @@ export default function App() {
         </div>
 
         <div className="pf-header-actions">
-          <span className="pf-version">v0.5 · hacia 1.0</span>
+          <span className="pf-version">v0.8 · hacia 1.0</span>
         </div>
       </header>
 

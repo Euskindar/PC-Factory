@@ -1,0 +1,76 @@
+import { test, expect } from "vitest";
+import type { jsPDF } from "jspdf";
+import { buildBudgetDocument } from "../data/pdf";
+import { CATALOG } from "../data/catalog";
+import { budgetTotal } from "../data/pricing";
+import {
+  ASSEMBLY_SERVICE,
+  CATEGORY_LABELS,
+  CATEGORY_ORDER,
+} from "../types";
+import type { BuildSelection, Part, PartCategory } from "../types";
+
+/** Operaciones de texto de una pagina del PDF generado. */
+function pageOps(doc: jsPDF, page: number): string {
+  const pages = (
+    doc.internal as unknown as { pages: Record<number, string[]> }
+  ).pages;
+  return (pages[page] ?? []).join("\n");
+}
+
+function fullBuild(mutate?: (cat: PartCategory, part: Part) => Part): BuildSelection {
+  const build: BuildSelection = {};
+  for (const cat of CATEGORY_ORDER) {
+    const part = CATALOG.find((p) => p.category === cat);
+    expect(part, "falta una pieza de " + cat + " en el catalogo").toBeDefined();
+    build[cat] = mutate ? mutate(cat, part!) : part!;
+  }
+  return build;
+}
+
+test("el presupuesto es A4, incluye todas las categorias y el total", () => {
+  const build = fullBuild();
+  const doc = buildBudgetDocument(build, true);
+
+  expect(doc.internal.pageSize.getWidth()).toBeCloseTo(210);
+  expect(doc.internal.pageSize.getHeight()).toBeCloseTo(297);
+  expect(doc.getNumberOfPages()).toBe(1);
+
+  const page = pageOps(doc, 1);
+  expect(page).toContain("PC FACTORY");
+  expect(page).toContain("CATEGOR");
+  expect(page).toContain("COMPONENTE");
+  expect(page).toContain("PRECIO");
+  for (const cat of CATEGORY_ORDER) {
+    expect(page).toContain(CATEGORY_LABELS[cat]);
+  }
+  expect(page).toContain(ASSEMBLY_SERVICE.name);
+  expect(page).toContain("Subtotal componentes");
+  expect(page).toContain("TOTAL");
+  expect(page).toContain("$" + budgetTotal(build, true).toLocaleString("en-US"));
+});
+
+test("sin servicio de montaje no aparece la fila ni el cargo", () => {
+  const build = fullBuild();
+  const doc = buildBudgetDocument(build, false);
+  const page = pageOps(doc, 1);
+
+  expect(page).not.toContain(ASSEMBLY_SERVICE.name);
+  expect(page).not.toContain("Montaje de componentes");
+  expect(page).toContain("$" + budgetTotal(build, false).toLocaleString("en-US"));
+});
+
+test("pagina multiples repiten cabecera y pie, y el total queda en la ultima", () => {
+  const longName = "Componente con un nombre deliberadamente largo ".repeat(12);
+  const build = fullBuild((_cat, part) => ({ ...part, name: longName }));
+  const doc = buildBudgetDocument(build, true);
+
+  expect(doc.getNumberOfPages()).toBeGreaterThan(1);
+  for (let page = 1; page <= doc.getNumberOfPages(); page++) {
+    expect(pageOps(doc, page)).toContain("PC FACTORY");
+    expect(pageOps(doc, page)).toContain("CATEGOR");
+    expect(pageOps(doc, page)).toContain("COMPONENTE");
+    expect(pageOps(doc, page)).toContain("Proyecto de demostracion");
+  }
+  expect(pageOps(doc, doc.getNumberOfPages())).toContain("TOTAL");
+});
