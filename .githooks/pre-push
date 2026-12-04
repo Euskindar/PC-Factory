@@ -16,9 +16,12 @@ zero=0000000000000000000000000000000000000000
 # si cambias la config, ajusta también OCR_LLM_URL.
 : "${OCR_LLM_URL:=http://localhost:8081}"
 : "${OCR_LLM_TOKEN:=dummy}"
-: "${OCR_LLM_MODEL:=Qwen3.5-9B-Q4_K_M}"
-: "${OCR_TIMEOUT:=1800}"
-export OCR_LLM_URL OCR_LLM_TOKEN OCR_LLM_MODEL
+: "${OCR_LLM_MODEL:=Qwen3.8-35B-A3B-Q3_K_M}"
+: "${OCR_TIMEOUT:=4500}"
+: "${OCR_LLM_TIMEOUT:=900}"
+: "${OCR_REVIEW_TIMEOUT:=35}"
+: "${OCR_EFFORT:=medium}"
+export OCR_LLM_URL OCR_LLM_TOKEN OCR_LLM_MODEL OCR_LLM_TIMEOUT
 
 abort() {
   echo "pre-push: $*" >&2
@@ -153,8 +156,8 @@ elif [ "${OCR_PUSH_CONFIRM:-0}" != "1" ]; then
   abort "sin terminal y sin OCR_PUSH_CONFIRM=1. Para agentes: pide confirmacion al usuario y exporta OCR_PUSH_CONFIRM=1; o ejecuta el push desde un terminal interactivo."
 fi
 
-echo "pre-push: ejecutando OCR review ($from_sha..$to_sha) con $OCR_LLM_MODEL (timeout ${OCR_TIMEOUT}s)..." >&2
-if run_ocr_review --from "$from_sha" --to "$to_sha" --format json --output review.json --exclude "**/*.css" --effort low; then
+echo "pre-push: ejecutando OCR review ($from_sha..$to_sha) con $OCR_LLM_MODEL (timeout shell ${OCR_TIMEOUT}s, presupuesto OCR ${OCR_REVIEW_TIMEOUT}m x $OCR_EFFORT, timeout por petición ${OCR_LLM_TIMEOUT}s)..." >&2
+if run_ocr_review --from "$from_sha" --to "$to_sha" --timeout "$OCR_REVIEW_TIMEOUT" --effort "$OCR_EFFORT" --format json --output review.json --exclude "**/*.css" --model "$OCR_LLM_MODEL" --concurrency 1; then
   :
 else
   ocr_status=$?
