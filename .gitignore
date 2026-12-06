@@ -3,6 +3,7 @@ dist/
 
 # Open Code Review output
 review.json
+.opencodereview/
 
 # Auditoría de accesibilidad (se genera con npm run audit:a11y)
 audit.json
