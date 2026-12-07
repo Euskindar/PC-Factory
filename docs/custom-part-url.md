@@ -1,7 +1,7 @@
 # Plan — Añadir componentes propios desde un enlace de tienda
 
 > Rama: `feature/custom-part-url` (creada desde `develop`)
-> Estado: **planificación**. No hay código de la feature todavía.
+> Estado: **F0–F4 implementados**. Push a `develop` pendiente (exige OCR).
 > Fecha: 2026-12-07
 
 ---
@@ -373,7 +373,7 @@ el resumen muestra «consumo estimado con valores por defecto» en vez de un nú
 | **F1 · Extractor** ✅ (hecho) | `extractProduct`, parseo de precios, inferencia de categoría, tipos, extractor de Amazon | `src/data/productUrl/{types,price,category,extract,index}.ts`, `src/types.ts`, `src/__tests__/productUrl.test.ts`, `src/__tests__/fixtures/*` | **34 tests** en verde con fixtures reales de Coolmod, MediaMarkt y Amazon; 0 red |
 | **F2 · UI + store** ✅ (hecho) | `PartUrlInput` (barra + tarjeta editable + formulario manual), `addCustomPart`/`deleteCustomPart`, persistencia v2, **multi-moneda** | `components/PartUrlInput.tsx`, `data/money.ts`, `store/useBuildStore.ts`, `App.tsx`, `components/{PartBox,AssemblyBox,SummarySidebar,PartThumb}.tsx`, `index.css` | Hecho: cascada de transporte probada (5 tests), pieza custom persistida y rehidratada (test), totales agrupados por moneda |
 | **F3 · PDF** ✅ (hecho) | Columna TIENDA + `doc.link`, `buildBudgetRows` puro, subtotales por moneda | `data/pdf.ts`, `__tests__/pdf.test.ts` | Hecho: el PDF pinta el dominio, la celda es clicable y hay test de filas con y sin enlace |
-| **F4 · Reutilización** (½ d) | Grupo «Añadidos por enlace» en `PartBox`, borrar custom, caché 24 h | `PartBox.tsx`, store | Una pieza custom aparece en builds nuevas y se puede borrar |
+| **F4 · Reutilización** ✅ (hecho) | Grupo «Añadidos por enlace» en `PartBox`, borrar custom, caché 24 h | `PartBox.tsx`, store | Una pieza custom aparece en builds nuevas y se puede borrar |
 | **F5 · Opcional** | `ownProxy`, moneda multidivisa, specs manuales | — | — |
 
 #### Notas de implementación de F1
