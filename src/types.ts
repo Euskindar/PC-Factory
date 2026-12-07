@@ -37,12 +37,27 @@ export const CATEGORY_LABELS: Record<PartCategory, string> = {
   cooler: "Refrigeración",
 };
 
+/** De dónde salió una pieza añadida por enlace de tienda. */
+export interface PartSource {
+  url: string;
+  /** Hostname sin "www." ("coolmod.com"). */
+  store: string;
+  /** ISO 8601 del momento de la extracción. */
+  fetchedAt: string;
+  /** Qué extractor encontró el precio. */
+  confidence: "json-ld" | "open-graph" | "microdata" | "amazon" | "heuristic" | "manual";
+  /** Texto original del precio ("1.699,95 €"), para poder auditarlo. */
+  priceText?: string;
+}
+
 export interface Part {
   id: string;
   name: string;
   category: PartCategory;
   brand: string;
   price: number;
+  /** Moneda ISO 4217 del precio. El catálogo trabaja en "USD". */
+  currency?: string;
   /** Clave del render SVG de miniatura (marca/variante). */
   image: string;
   /** Color de acento para la miniatura y detalles. */
@@ -97,6 +112,14 @@ export interface Part {
   tdpRating?: number;
   /** Altura del disipador en mm (solo aire). */
   height?: number;
+
+  // ── Piezas añadidas por enlace ───────
+  /** Pieza añadida por URL, fuera del catálogo. */
+  isCustom?: boolean;
+  /** Miniatura remota; si falta o falla se usa el SVG de la categoría. */
+  imageUrl?: string;
+  /** Origen de la pieza (solo en `isCustom`). */
+  source?: PartSource;
 }
 
 /** Servicio opcional que se añade al presupuesto (no es una pieza). */

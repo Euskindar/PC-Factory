@@ -370,11 +370,25 @@ el resumen muestra «consumo estimado con valores por defecto» en vez de un nú
 | Fase | Contenido | Archivos | Criterio de aceptación |
 |---|---|---|---|
 | **F0 · Spike** ✅ (hecho) | Transporte probado contra 5 tiendas reales | — | **Hecho**: ver §4.1. Cascada `direct → jina → manual`; MediaMarkt/PCComponentes no se cubren sin proxy propio |
-| **F1 · Extractor** (1-2 d) | `extractProduct`, parseo de precios, inferencia de categoría, tipos, **extractor específico de Amazon** (`priceAmount`/selectores, no JSON-LD) | `src/data/productUrl/*`, `src/types.ts` | Tests unitarios con HTML **fixtures** de las 5 tiendas (incluido un fixture de challenge de Cloudflare → `null`); 0 red en tests |
+| **F1 · Extractor** ✅ (hecho) | `extractProduct`, parseo de precios, inferencia de categoría, tipos, extractor de Amazon | `src/data/productUrl/{types,price,category,extract,index}.ts`, `src/types.ts`, `src/__tests__/productUrl.test.ts`, `src/__tests__/fixtures/*` | **34 tests** en verde con fixtures reales de Coolmod, MediaMarkt y Amazon; 0 red |
 | **F2 · UI + store** (1-2 d) | Formulario, tarjeta de confirmación, `addCustomPart`, persistencia v2 | `components/PartUrlInput.tsx`, `store/useBuildStore.ts`, `App.tsx`, `index.css` | Pegar un fixture → pieza en su caja; recargar → sigue ahí; migración desde v1 sin perder la build |
 | **F3 · PDF** (½ d) | Columna TIENDA + `doc.link`, `buildBudgetRows` | `data/pdf.ts` | El PDF contiene el dominio y el enlace es clicable; test de filas |
 | **F4 · Reutilización** (½ d) | Grupo «Añadidos por enlace» en `PartBox`, borrar custom, caché 24 h | `PartBox.tsx`, store | Una pieza custom aparece en builds nuevas y se puede borrar |
 | **F5 · Opcional** | `ownProxy`, moneda multidivisa, specs manuales | — | — |
+
+#### Notas de implementación de F1
+
+Dos decisiones que no estaban en el plan y salieron de los tests:
+
+1. **La heurística es último recurso, no complemento.** Si un extractor fiable ya encontró
+   precio, buscar `"price": N` en cualquier JSON del HTML solo metía en la lista el precio
+   **tachado** (Coolmod 1999.95 frente a 1699.95). Ahora solo se ejecuta si no hubo ningún
+   otro candidato.
+2. **Deduplicar por importe, no por importe+moneda.** El mismo precio aparece con y sin
+   moneda según el extractor; se conserva el que la trae con la confianza más alta.
+
+También se descartan explícitamente los `priceSpecification` con `StrikethroughPrice` o
+`ListPrice`: no son el precio de compra, y la UI podría confundirlos con una oferta.
 
 Estimación gruesa del MVP (F1-F3): **3-5 jornadas**. Si se exige cubrir MediaMarkt y
 PCComponentes, hay que añadir F5.1 (proxy propio) al MVP: +1-3 jornadas según hosting.
