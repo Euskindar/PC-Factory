@@ -16,8 +16,13 @@ export interface ToastState {
   message: string;
 }
 
+/** Piezas añadidas por enlace, indexadas por id. */
+export type CustomParts = Record<string, Part>;
+
 interface BuildState {
   build: BuildSelection;
+  /** Piezas añadidas por enlace, fuera del catálogo. */
+  customParts: CustomParts;
   /** Servicio de montaje añadido al presupuesto. */
   assemblyService: boolean;
   /** Categoría cuya caja está desplegada. */
@@ -33,13 +38,21 @@ interface BuildState {
   setAssemblyService: (enabled: boolean) => void;
   dismissCleared: () => void;
   setToast: (toast: ToastState | null) => void;
+  /** Añade (o reemplaza) una pieza traída por enlace y la selecciona. */
+  addCustomPart: (part: Part) => void;
+  /** Borra una pieza custom del catálogo personal y de la build. */
+  deleteCustomPart: (partId: string) => void;
   /** Re-resuelve la selección actual contra el repositorio activo (tras cargar TPU/API). */
   refreshFromRepository: () => void;
 }
 
-/** Resuelve una selección a partir de ids, siempre con datos del repositorio. */
+/**
+ * Resuelve una selección a partir de ids: primero busca en las piezas
+ * custom persistidas y, si no, en el repositorio activo.
+ */
 function buildFromIds(
   ids: BuildIds,
+  customParts: CustomParts,
   clearedParts: Part[] = [],
 ): Pick<BuildState, "build" | "clearedParts"> {
   const repo = getPartRepository();
@@ -47,7 +60,7 @@ function buildFromIds(
   for (const category of CATEGORY_ORDER) {
     const id = ids[category];
     if (!id) continue;
-    const part = repo.getPartById(id);
+    const part = customParts[id] ?? repo.getPartById(id);
     // Id desconocido (pieza retirada del catálogo): slot vacío, sin crash.
     if (part) build[category] = part;
   }
@@ -71,25 +84,39 @@ function idsFromBuild(build: BuildSelection): BuildIds {
   return ids;
 }
 
+/** Selecciona una pieza aplicando la compatibilidad de la build actual. */
+function selectWithCompatibility(
+  build: BuildSelection,
+  part: Part,
+): Pick<BuildState, "build" | "clearedParts" | "openCategory"> {
+  const withPart: BuildSelection = { ...build, [part.category]: part };
+  const { cleaned, cleared } = cleanseSelection(withPart);
+  return { build: cleaned, clearedParts: cleared, openCategory: null };
+}
+
 /**
- * Migración de payloads versionados (p. ej. v1 → v2 cuando el formato
- * evolucione). Nótese que zustand solo la invoca cuando el estado
- * guardado TIENE un campo `version` numérico distinto; el formato
- * legado v0 (sin `version`) se convierte en `merge`.
+ * Migración de payloads versionados.
+ *
+ * - v0 (sin `version`): guardaba objetos completos en `build`.
+ * - v1: `buildIds`, sin piezas custom.
+ * - v2: añade `customParts`.
  */
-function migratePersistedState(persisted: unknown): unknown {
-  if (
-    persisted &&
-    typeof persisted === "object" &&
-    "build" in persisted &&
-    !("buildIds" in persisted)
-  ) {
-    const legacy = persisted as Record<string, unknown>;
+function migratePersistedState(persisted: unknown, version: number): unknown {
+  if (!persisted || typeof persisted !== "object") return persisted;
+  const legacy = persisted as Record<string, unknown>;
+
+  if (version < 1) {
     return {
       ...legacy,
       build: undefined,
       buildIds: idsFromBuild(legacy.build as BuildSelection),
+      customParts: {},
     };
+  }
+  if (version < 2) {
+    // Las piezas custom no existían: nada que recuperar, pero el campo
+    // debe existir para que `merge` no lo reciba undefined.
+    return { ...legacy, customParts: {} };
   }
   return persisted;
 }
@@ -98,24 +125,14 @@ export const useBuildStore = create<BuildState>()(
   persist(
     (set) => ({
       build: {},
+      customParts: {},
       assemblyService: false,
       openCategory: null,
       clearedParts: [],
       toast: null,
 
       selectPart: (part) =>
-        set((state) => {
-          const withPart: BuildSelection = {
-            ...state.build,
-            [part.category]: part,
-          };
-          const { cleaned, cleared } = cleanseSelection(withPart);
-          return {
-            build: cleaned,
-            openCategory: null,
-            clearedParts: cleared,
-          };
-        }),
+        set((state) => selectWithCompatibility(state.build, part)),
 
       removePart: (category) =>
         set((state) => {
@@ -145,21 +162,44 @@ export const useBuildStore = create<BuildState>()(
 
       setToast: (toast) => set({ toast }),
 
+      addCustomPart: (part) =>
+        set((state) => ({
+          ...selectWithCompatibility(state.build, part),
+          customParts: { ...state.customParts, [part.id]: part },
+        })),
+
+      deleteCustomPart: (partId) =>
+        set((state) => {
+          const customParts = { ...state.customParts };
+          delete customParts[partId];
+
+          const build: BuildSelection = { ...state.build };
+          for (const category of CATEGORY_ORDER) {
+            if (build[category]?.id === partId) delete build[category];
+          }
+          return { customParts, build };
+        }),
+
       refreshFromRepository: () =>
         set((state) => {
           const ids = idsFromBuild(state.build);
-          const { build, clearedParts } = buildFromIds(ids, state.clearedParts);
+          const { build, clearedParts } = buildFromIds(
+            ids,
+            state.customParts,
+            state.clearedParts,
+          );
           return { build, clearedParts };
         }),
     }),
     {
       name: "pc-factory-build",
-      version: 1,
+      version: 2,
       migrate: migratePersistedState,
       partialize: (state) => ({
-        // Solo se persisten los ids; los objetos los resuelve
-        // `merge` a partir del repositorio activo.
+        // Solo se persisten los ids y las piezas custom (que no están en
+        // el catálogo, así que no se pueden rehidratar de otro modo).
         buildIds: idsFromBuild(state.build),
+        customParts: state.customParts,
         assemblyService: state.assemblyService,
       }),
       merge: (persisted, current) => {
@@ -171,17 +211,24 @@ export const useBuildStore = create<BuildState>()(
           buildIds?: BuildIds;
           /** Shape legado v0: objetos completos. */
           build?: BuildSelection;
+          customParts?: CustomParts;
           assemblyService?: boolean;
         };
-        // v1 usa `buildIds`; el v0 (sin `version` guardado) se convierte
+        // v2 usa `buildIds`; el v0 (sin `version` guardado) se convierte
         // aquí: solo importan los ids, los datos vivos vienen del repo.
+        const customParts = saved.customParts ?? {};
         const ids =
           saved.buildIds ??
           (saved.build ? idsFromBuild(saved.build) : {});
-        const { build, clearedParts } = buildFromIds(ids, current.clearedParts);
+        const { build, clearedParts } = buildFromIds(
+          ids,
+          customParts,
+          current.clearedParts,
+        );
         return {
           ...current,
           build,
+          customParts,
           assemblyService: saved.assemblyService ?? false,
           // La caja desplegada no se persiste; se conserva el valor
           // por defecto (null) salvo que algo la abriera tras cargar.

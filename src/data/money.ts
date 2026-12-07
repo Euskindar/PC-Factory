@@ -1,0 +1,90 @@
+import type { BuildSelection } from "../types";
+import { ASSEMBLY_SERVICE, CATEGORY_ORDER } from "../types";
+
+/**
+ * La app trabaja en euros. Las piezas del catálogo no llevan `currency`
+ * para no repetir el mismo valor en 200 objetos; se asume esta.
+ */
+export const DEFAULT_CURRENCY = "EUR";
+
+// En español Intl no agrupa los números de 4 cifras por defecto
+// (1699,95); en una tienda se escribe 1.699,95. "always" lo fuerza.
+const NUMBER_ES = new Intl.NumberFormat("es-ES", {
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
+  useGrouping: "always",
+});
+
+/**
+ * Formatea un importe en su moneda.
+ *
+ * - EUR (el caso normal): `1.699,95 €` con espacio normal, no NBSP, para
+ *   que jsPDF y los tests no tengan sorpresas.
+ * - Cualquier otra divisa detectada en una tienda extranjera se pinta con
+ *   su código (`338,76 US$`) porque **no se convierte nada**: inventar un
+ *   tipo de cambio sería peor que mostrar la moneda real.
+ */
+export function formatMoney(amount: number, currency: string = DEFAULT_CURRENCY): string {
+  if (currency === DEFAULT_CURRENCY) return NUMBER_ES.format(amount) + " €";
+  try {
+    return new Intl.NumberFormat("es-ES", {
+      style: "currency",
+      currency,
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2,
+      useGrouping: "always",
+    }).format(amount);
+  } catch {
+    // Código ISO desconocido: mejor mostrar el número con su código que fallar.
+    return NUMBER_ES.format(amount) + " " + currency;
+  }
+}
+
+export interface CurrencyTotal {
+  currency: string;
+  total: number;
+}
+
+/**
+ * Totales agrupados por moneda. Con todo en € devuelve una sola línea;
+ * existe para que una pieza de una tienda extranjera no se sume a ciegas.
+ */
+export function totalsByCurrency(
+  build: BuildSelection,
+  assemblyService: boolean,
+): CurrencyTotal[] {
+  const byCurrency = new Map<string, number>();
+
+  const add = (amount: number, currency?: string) => {
+    const key = currency ?? DEFAULT_CURRENCY;
+    byCurrency.set(key, (byCurrency.get(key) ?? 0) + amount);
+  };
+
+  for (const category of CATEGORY_ORDER) {
+    const part = build[category];
+    if (part) add(part.price, part.currency);
+  }
+  if (assemblyService) add(ASSEMBLY_SERVICE.price, DEFAULT_CURRENCY);
+
+  // La build vacía muestra "0 €", no una línea vacía.
+  if (byCurrency.size === 0) byCurrency.set(DEFAULT_CURRENCY, 0);
+
+  // Primero la moneda de la app (la dominante), luego el resto por importe.
+  return [...byCurrency.entries()]
+    .map(([currency, total]) => ({ currency, total }))
+    .sort((a, b) => {
+      if (a.currency === DEFAULT_CURRENCY) return -1;
+      if (b.currency === DEFAULT_CURRENCY) return 1;
+      return b.total - a.total;
+    });
+}
+
+/** ¿La build mezcla más de una moneda? */
+export function hasMixedCurrencies(build: BuildSelection): boolean {
+  const currencies = new Set<string>();
+  for (const category of CATEGORY_ORDER) {
+    const part = build[category];
+    if (part) currencies.add(part.currency ?? DEFAULT_CURRENCY);
+  }
+  return currencies.size > 1;
+}

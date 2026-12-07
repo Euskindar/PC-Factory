@@ -371,8 +371,8 @@ el resumen muestra «consumo estimado con valores por defecto» en vez de un nú
 |---|---|---|---|
 | **F0 · Spike** ✅ (hecho) | Transporte probado contra 5 tiendas reales | — | **Hecho**: ver §4.1. Cascada `direct → jina → manual`; MediaMarkt/PCComponentes no se cubren sin proxy propio |
 | **F1 · Extractor** ✅ (hecho) | `extractProduct`, parseo de precios, inferencia de categoría, tipos, extractor de Amazon | `src/data/productUrl/{types,price,category,extract,index}.ts`, `src/types.ts`, `src/__tests__/productUrl.test.ts`, `src/__tests__/fixtures/*` | **34 tests** en verde con fixtures reales de Coolmod, MediaMarkt y Amazon; 0 red |
-| **F2 · UI + store** (1-2 d) | Formulario, tarjeta de confirmación, `addCustomPart`, persistencia v2 | `components/PartUrlInput.tsx`, `store/useBuildStore.ts`, `App.tsx`, `index.css` | Pegar un fixture → pieza en su caja; recargar → sigue ahí; migración desde v1 sin perder la build |
-| **F3 · PDF** (½ d) | Columna TIENDA + `doc.link`, `buildBudgetRows` | `data/pdf.ts` | El PDF contiene el dominio y el enlace es clicable; test de filas |
+| **F2 · UI + store** ✅ (hecho) | `PartUrlInput` (barra + tarjeta editable + formulario manual), `addCustomPart`/`deleteCustomPart`, persistencia v2, **multi-moneda** | `components/PartUrlInput.tsx`, `data/money.ts`, `store/useBuildStore.ts`, `App.tsx`, `components/{PartBox,AssemblyBox,SummarySidebar,PartThumb}.tsx`, `index.css` | Hecho: cascada de transporte probada (5 tests), pieza custom persistida y rehidratada (test), totales agrupados por moneda |
+| **F3 · PDF** ✅ (hecho) | Columna TIENDA + `doc.link`, `buildBudgetRows` puro, subtotales por moneda | `data/pdf.ts`, `__tests__/pdf.test.ts` | Hecho: el PDF pinta el dominio, la celda es clicable y hay test de filas con y sin enlace |
 | **F4 · Reutilización** (½ d) | Grupo «Añadidos por enlace» en `PartBox`, borrar custom, caché 24 h | `PartBox.tsx`, store | Una pieza custom aparece en builds nuevas y se puede borrar |
 | **F5 · Opcional** | `ownProxy`, moneda multidivisa, specs manuales | — | — |
 
@@ -389,6 +389,21 @@ Dos decisiones que no estaban en el plan y salieron de los tests:
 
 También se descartan explícitamente los `priceSpecification` con `StrikethroughPrice` o
 `ListPrice`: no son el precio de compra, y la UI podría confundirlos con una oferta.
+
+#### Notas de implementación de F2 y F3
+
+1. **La moneda vacía no imprime nada.** `totalsByCurrency` devuelve siempre al menos la
+   moneda del catálogo, aunque la build esté vacía: sin eso, la cabecera y el resumen
+   mostraban una cadena vacía en vez de `$0`.
+2. **Una fila por moneda, nunca una conversión.** Cabecera, resumen y PDF pintan
+   `$1.234 + 1699,95 €`; el PDF imprime un subtotal y un TOTAL por moneda.
+3. **El PDF reserva 60 mm al pie de la tabla.** Con 5 columnas las filas crecen; sin esa
+   reserva el bloque de totales se iba solo a una página nueva sin cabecera de tabla.
+4. **La pieza custom se resuelve antes que el catálogo** en `buildFromIds`: el id
+   `custom-<hash de la URL>` no existe en el repositorio, así que se busca primero en
+   `customParts` persistidas. Dos veces la misma URL = la misma pieza, no un duplicado.
+5. **Rellenar a mano reutiliza el mismo camino**: se construye un `ProductDraft` vacío y se
+   pasa por `draftToPart`, así que una pieza manual y una extraída tienen la misma forma.
 
 Estimación gruesa del MVP (F1-F3): **3-5 jornadas**. Si se exige cubrir MediaMarkt y
 PCComponentes, hay que añadir F5.1 (proxy propio) al MVP: +1-3 jornadas según hosting.

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { PartCategory } from "../types";
 
 interface PartThumbProps {
@@ -5,14 +6,43 @@ interface PartThumbProps {
   image: string;
   accent: string;
   size?: number;
+  /** Foto remota de una pieza traída por enlace. Si falla, se usa el SVG. */
+  imageUrl?: string;
 }
 
 /**
  * Miniatura generada en SVG para cada componente.
  * Se dibuja una silueta por categoría teñida con el color de acento
  * de la marca — evita dependencias de imágenes externas y siempre carga.
+ *
+ * Si la pieza trae `imageUrl` (piezas añadidas por enlace) se intenta la
+ * foto real; si no carga o la tienda la bloquea, se cae al SVG.
  */
-export function PartThumb({ category, image, accent, size = 56 }: PartThumbProps) {
+export function PartThumb({
+  category,
+  image,
+  accent,
+  size = 56,
+  imageUrl,
+}: PartThumbProps) {
+  const [failed, setFailed] = useState(false);
+
+  if (imageUrl && !failed) {
+    return (
+      <img
+        src={imageUrl}
+        alt=""
+        aria-hidden="true"
+        width={size}
+        height={size}
+        loading="lazy"
+        className="part-thumb part-thumb-img"
+        onError={() => setFailed(true)}
+        style={{ objectFit: "contain", borderRadius: 6 }}
+      />
+    );
+  }
+
   return (
     <svg
       viewBox="0 0 64 64"

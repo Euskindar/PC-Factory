@@ -1,6 +1,7 @@
 import { test, expect } from "vitest";
 import type { jsPDF } from "jspdf";
-import { buildBudgetDocument } from "../data/pdf";
+import { buildBudgetDocument, buildBudgetRows } from "../data/pdf";
+import { formatMoney } from "../data/money";
 import { CATALOG } from "../data/catalog";
 import { budgetTotal } from "../data/pricing";
 import {
@@ -47,7 +48,9 @@ test("el presupuesto es A4, incluye todas las categorias y el total", () => {
   expect(page).toContain(ASSEMBLY_SERVICE.name);
   expect(page).toContain("Subtotal componentes");
   expect(page).toContain("TOTAL");
-  expect(page).toContain("$" + budgetTotal(build, true).toLocaleString("en-US"));
+  // El símbolo € viaja como `\200` en el flujo WinAnsi de jsPDF: se
+  // comprueba el importe y el formato en `money.test.ts`.
+  expect(page).toContain(formatMoney(budgetTotal(build, true)).replace(" €", ""));
 });
 
 test("sin servicio de montaje no aparece la fila ni el cargo", () => {
@@ -57,7 +60,48 @@ test("sin servicio de montaje no aparece la fila ni el cargo", () => {
 
   expect(page).not.toContain(ASSEMBLY_SERVICE.name);
   expect(page).not.toContain("Montaje de componentes");
-  expect(page).toContain("$" + budgetTotal(build, false).toLocaleString("en-US"));
+  expect(page).toContain(formatMoney(budgetTotal(build, false)).replace(" €", ""));
+});
+
+test("las filas llevan tienda y enlace solo en piezas custom", () => {
+  const build = fullBuild();
+  build.gpu = {
+    ...build.gpu!,
+    name: "GPU de tienda",
+    price: 1699.95,
+    currency: "EUR",
+    isCustom: true,
+    source: {
+      url: "https://www.coolmod.com/msi-rtx-5070-ti",
+      store: "coolmod.com",
+      fetchedAt: "2026-12-07T00:00:00.000Z",
+      confidence: "json-ld",
+      priceText: "1.699,95 €",
+    },
+  };
+
+  const rows = buildBudgetRows(build, true);
+  const gpuRow = rows.find((r) => r.category === CATEGORY_LABELS.gpu);
+  const cpuRow = rows.find((r) => r.category === CATEGORY_LABELS.cpu);
+
+  expect(gpuRow?.store).toBe("coolmod.com");
+  expect(gpuRow?.url).toBe("https://www.coolmod.com/msi-rtx-5070-ti");
+  expect(gpuRow?.price).toBe("1.699,95 €");
+
+  // El catálogo no tiene enlace de compra: se imprime un guion.
+  expect(cpuRow?.store).toBe("—");
+  expect(cpuRow?.url).toBeUndefined();
+
+  // La fila de servicios tampoco.
+  const service = rows[rows.length - 1];
+  expect(service?.category).toBe("Servicios");
+  expect(service?.url).toBeUndefined();
+
+  // Y el PDF lo pinta.
+  const page = pageOps(buildBudgetDocument(build, true), 1);
+  expect(page).toContain("TIENDA");
+  expect(page).toContain("coolmod.com");
+  expect(page).toContain("1.699,95");
 });
 
 test("pagina multiples repiten cabecera y pie, y el total queda en la ultima", () => {

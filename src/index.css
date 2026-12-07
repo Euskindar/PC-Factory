@@ -1654,3 +1654,447 @@ html {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ═══════════════════════════════════════════════════════════
+   PartUrlInput — añadir componente por enlace
+   ═══════════════════════════════════════════════════════════ */
+
+.pf-url {
+  margin-bottom: 20px;
+}
+
+/* ── Barra de URL ── */
+
+.pf-url-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  background: var(--panel);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r-md);
+  padding: 10px 14px;
+}
+
+.pf-url-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 100%;
+}
+
+.pf-url-icon {
+  font-size: 1.1rem;
+  flex-shrink: 0;
+  margin-right: 2px;
+}
+
+.pf-url-label {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--text-dim);
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.pf-url-input {
+  flex: 1 1 180px;
+  min-width: 0;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  padding: 8px 12px;
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.pf-url-input::placeholder {
+  color: var(--text-faint);
+}
+
+.pf-url-input:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-glow);
+}
+
+.pf-url-input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pf-url-submit {
+  flex: 0 0 auto;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: var(--r-sm);
+  padding: 8px 18px;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: opacity 0.2s, box-shadow 0.2s;
+}
+
+.pf-url-submit:hover:not(:disabled) {
+  box-shadow: 0 0 16px var(--accent-glow);
+}
+
+.pf-url-submit:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* ── Hint ── */
+
+.pf-url-hint {
+  margin: 8px 0 0;
+  font-size: 0.75rem;
+  color: var(--text-faint);
+  min-height: 1.4em;
+  line-height: 1.4;
+}
+
+/* ── Tarjeta de confirmación ── */
+
+.pf-url-card {
+  margin-top: 14px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  padding: 16px;
+  animation: pf-url-card-in 180ms ease-out;
+}
+
+@keyframes pf-url-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.pf-url-card-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.pf-url-thumb {
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.pf-url-card-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pf-url-store {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pf-url-badge {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  color: var(--warn);
+  background: rgba(251, 146, 60, 0.08);
+  border: 1px solid rgba(251, 146, 60, 0.25);
+  border-radius: 999px;
+  padding: 2px 8px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.pf-url-close {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-faint);
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.2s, border-color 0.2s;
+}
+
+.pf-url-close:hover {
+  color: var(--text);
+  border-color: var(--text-dim);
+}
+
+/* ── Error ── */
+
+.pf-url-error {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  background: rgba(248, 113, 113, 0.08);
+  border-left: 2px solid var(--err);
+  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+  font-size: 0.8rem;
+  color: var(--err);
+}
+
+/* ── Campos ── */
+
+.pf-url-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.pf-url-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.pf-url-field-wide {
+  grid-column: 1 / -1;
+}
+
+.pf-url-field span {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-dim);
+}
+
+.pf-url-field input,
+.pf-url-field select {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  padding: 8px 10px;
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.pf-url-field input::placeholder {
+  color: var(--text-faint);
+}
+
+.pf-url-field input:focus-visible,
+.pf-url-field select:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-glow);
+}
+
+.pf-url-field select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%235f5f78' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  padding-right: 28px;
+}
+
+/* ── Chips de candidatos ── */
+
+.pf-url-note {
+  margin: 0 0 14px;
+  padding: 8px 12px;
+  background: rgba(251, 146, 60, 0.08);
+  border-left: 2px solid var(--warn);
+  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+  font-size: 0.78rem;
+  color: var(--text-dim);
+}
+
+.pf-url-candidates {
+  margin-bottom: 14px;
+}
+
+.pf-url-candidates-label {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-faint);
+  margin-bottom: 6px;
+}
+
+.pf-url-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pf-url-chip {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  padding: 6px 10px;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.pf-url-chip:hover {
+  border-color: var(--accent);
+}
+
+.pf-url-chip.on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--panel));
+}
+
+.pf-url-chip-source {
+  display: block;
+  font-size: 0.6rem;
+  color: var(--text-faint);
+  margin-top: 2px;
+}
+
+/* ── Pie de tarjeta ── */
+
+.pf-url-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.pf-url-preview {
+  font-size: 0.78rem;
+  color: var(--text-dim);
+}
+
+.pf-url-preview strong {
+  color: var(--accent-soft);
+  font-family: var(--font-mono);
+}
+
+.pf-url-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pf-url-warn {
+  font-size: 0.7rem;
+  color: var(--warn);
+  font-family: var(--font-mono);
+}
+
+.pf-url-cancel {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  border-radius: var(--r-sm);
+  padding: 7px 14px;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  cursor: pointer;
+  transition: border-color 0.2s, color 0.2s;
+}
+
+.pf-url-cancel:hover {
+  border-color: var(--text-dim);
+  color: var(--text);
+}
+
+.pf-url-confirm {
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: var(--r-sm);
+  padding: 7px 18px;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: box-shadow 0.2s, opacity 0.2s;
+}
+
+.pf-url-confirm:hover:not(:disabled) {
+  box-shadow: 0 0 16px var(--accent-glow);
+}
+
+.pf-url-confirm:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* ── Responsive ── */
+
+@media (max-width: 760px) {
+  .pf-url-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .pf-url-input {
+    flex: 1 1 auto;
+    width: 100%;
+  }
+
+  .pf-url-submit {
+    width: 100%;
+    text-align: center;
+  }
+
+  .pf-url-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .pf-url-field-wide {
+    grid-column: auto;
+  }
+
+  .pf-url-card-foot {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .pf-url-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .pf-url-cancel,
+  .pf-url-confirm {
+    flex: 1;
+    text-align: center;
+  }
+}
+
+/* ── Reducción de movimiento (bloque propio) ── */
+
+@media (prefers-reduced-motion: reduce) {
+  .pf-url-card {
+    animation: none;
+  }
+}

@@ -1,6 +1,7 @@
 import type { BuildSelection, PartCategory } from "../types";
 import { ASSEMBLY_SERVICE, CATEGORY_LABELS, CATEGORY_ORDER } from "../types";
 import { buildProgress, estimateTotalDraw, requiredPsuWatts } from "../data/compatibility";
+import { formatMoney, totalsByCurrency } from "../data/money";
 import { useBuildStore } from "../store/useBuildStore";
 import { PartThumb } from "./PartThumb";
 import { exportBuildPdf } from "../data/pdf";
@@ -20,12 +21,8 @@ export function SummarySidebar({ build }: SummarySidebarProps) {
   const { filled, total } = buildProgress(build);
   const complete = filled === total;
 
-  const partsTotal = CATEGORY_ORDER.reduce(
-    (sum, cat) => sum + (build[cat]?.price ?? 0),
-    0,
-  );
-  const totalPrice =
-    partsTotal + (assemblyService ? ASSEMBLY_SERVICE.price : 0);
+  // Una línea por moneda: una build con piezas en € y $ no inventa cambio.
+  const totals = totalsByCurrency(build, assemblyService);
 
   const draw = estimateTotalDraw(build);
   const psu = build.psu;
@@ -92,7 +89,13 @@ export function SummarySidebar({ build }: SummarySidebarProps) {
             <li key={cat} className={`pf-sum-row ${part ? "on" : "off"}`}>
               <div className="pf-sum-thumb">
                 {part ? (
-                  <PartThumb category={cat} image={part.image} accent={part.accent} size={30} />
+                  <PartThumb
+                    category={cat}
+                    image={part.image}
+                    accent={part.accent}
+                    size={30}
+                    imageUrl={part.imageUrl}
+                  />
                 ) : (
                   <span className="pf-sum-dot" aria-hidden="true" />
                 )}
@@ -103,7 +106,7 @@ export function SummarySidebar({ build }: SummarySidebarProps) {
               </div>
               <div className="pf-sum-right">
                 <span className="pf-sum-price">
-                  {part ? `$${part.price.toLocaleString("en-US")}` : "—"}
+                  {part ? formatMoney(part.price, part.currency) : "—"}
                 </span>
                 {part && (
                   <button
@@ -142,7 +145,7 @@ export function SummarySidebar({ build }: SummarySidebarProps) {
           <div className="pf-sum-right">
             <span className="pf-sum-price">
               {assemblyService
-                ? `$${ASSEMBLY_SERVICE.price.toLocaleString("en-US")}`
+                ? formatMoney(ASSEMBLY_SERVICE.price)
                 : "—"}
             </span>
           </div>
@@ -152,7 +155,9 @@ export function SummarySidebar({ build }: SummarySidebarProps) {
       <div className="pf-summary-foot">
         <div className="pf-sum-total">
           <span>Total</span>
-          <span className="pf-total-price">${totalPrice.toLocaleString("en-US")}</span>
+          <span className="pf-total-price">
+            {totals.map((t) => formatMoney(t.total, t.currency)).join(" + ")}
+          </span>
         </div>
 
         <button

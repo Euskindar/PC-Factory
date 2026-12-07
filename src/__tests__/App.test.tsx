@@ -171,7 +171,7 @@ test("abre el desplegable y al seleccionar una CPU muestra su nombre y precio", 
   fireEvent.click(option);
 
   expect(within(cpuBox).getByText("AMD Ryzen 7 9800X3D")).toBeInTheDocument();
-  expect(within(cpuBox).getByText("$479")).toBeInTheDocument();
+  expect(within(cpuBox).getByText("479 €")).toBeInTheDocument();
   expect(within(cpuBox).queryByText("Selecciona procesador")).not.toBeInTheDocument();
 });
 
@@ -237,7 +237,7 @@ test("calcula el total de la build", () => {
   fireEvent.click(screen.getByText("Corsair Vengeance 16GB"));
 
   const summary = screen.getByLabelText("Resumen de la build");
-  expect(within(summary).getByText("$558")).toBeInTheDocument();
+  expect(within(summary).getByText("558 €")).toBeInTheDocument();
 });
 
 test("muestra las estimaciones de rendimiento con CPU y GPU seleccionadas", () => {
@@ -258,7 +258,7 @@ test("el servicio de montaje puede añadirse al presupuesto con checkbox", () =>
   render(<App />);
 
   const total = () =>
-    screen.getByText("$0", { selector: ".pf-total-price" });
+    screen.getByText("0 €", { selector: ".pf-total-price" });
   expect(total()).toBeInTheDocument();
 
   const assemblySection = screen.getByLabelText("Servicios adicionales");
@@ -268,7 +268,7 @@ test("el servicio de montaje puede añadirse al presupuesto con checkbox", () =>
   expect(assembly).not.toBeNull();
   fireEvent.click(assembly!);
 
-  expect(screen.getByText("$30", { selector: ".pf-total-price" }))
+  expect(screen.getByText("30 €", { selector: ".pf-total-price" }))
     .toBeInTheDocument();
   expect(useBuildStore.getState().assemblyService).toBe(true);
 });

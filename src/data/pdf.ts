@@ -1,12 +1,12 @@
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
-import type { BuildSelection } from "../types";
+import type { BuildSelection, Part } from "../types";
 import {
   ASSEMBLY_SERVICE,
   CATEGORY_LABELS,
   CATEGORY_ORDER,
 } from "../types";
-import { budgetTotal, partsTotal } from "./pricing";
+import { formatMoney, totalsByCurrency } from "./money";
 import { getPdfTokens } from "./pdfTokens";
 
 /**
@@ -22,6 +22,76 @@ import { getPdfTokens } from "./pdfTokens";
 type BudgetDoc = jsPDF & { lastAutoTable?: { finalY: number } };
 
 const VERSION = "v0.8";
+
+/** Fila del presupuesto, ya formateada y con su enlace de compra. */
+export interface BudgetRow {
+  category: string;
+  name: string;
+  /** Dominio de la tienda; "—" en piezas del catálogo. */
+  store: string;
+  detail: string;
+  /** Precio ya formateado en su moneda. */
+  price: string;
+  /** Enlace de compra; solo en piezas añadidas por enlace. */
+  url?: string;
+}
+
+/** Detalle compacto de una pieza; cae a sus highlights si no hay specs. */
+function partSpec(part: Part): string {
+  const bits: string[] = [];
+  if (part.socket) bits.push(part.socket);
+  if (part.cores) bits.push(part.cores + "C/" + part.threads + "T");
+  if (part.tdp) bits.push(part.tdp + "W TDP");
+  if (part.vram) bits.push(part.vram + " GB VRAM");
+  if (part.length) bits.push(part.length + " mm");
+  if (part.ramType) bits.push(part.ramType);
+  if (part.ramSpeed) bits.push(part.ramSpeed);
+  if (part.ramCapacity) bits.push(part.ramCapacity);
+  if (part.storageCapacity) bits.push(part.storageCapacity);
+  if (part.storageInterface) bits.push(part.storageInterface);
+  if (part.wattage) bits.push(part.wattage + "W");
+  if (part.formFactor) bits.push(part.formFactor);
+  if (part.chipset) bits.push(part.chipset);
+  if (part.coolerType) bits.push(part.coolerType === "aio" ? "AIO liquido" : "Aire");
+  if (part.tdpRating) bits.push("hasta " + part.tdpRating + "W");
+  return bits.length ? bits.join(" · ") : part.highlights.join(" · ");
+}
+
+/**
+ * Filas del presupuesto, sin tocar jsPDF. Permite testear nombres,
+ * tiendas, precios y enlaces sin renderizar el documento.
+ */
+export function buildBudgetRows(
+  build: BuildSelection,
+  assemblyService: boolean,
+): BudgetRow[] {
+  const rows: BudgetRow[] = [];
+
+  for (const cat of CATEGORY_ORDER) {
+    const part = build[cat];
+    if (!part) continue; // La exportacion solo ocurre con build completa.
+    rows.push({
+      category: CATEGORY_LABELS[cat],
+      name: part.name,
+      store: part.source?.store ?? "—",
+      detail: partSpec(part),
+      price: formatMoney(part.price, part.currency),
+      url: part.source?.url,
+    });
+  }
+
+  if (assemblyService) {
+    rows.push({
+      category: "Servicios",
+      name: ASSEMBLY_SERVICE.name,
+      store: "—",
+      detail: ASSEMBLY_SERVICE.description,
+      price: formatMoney(ASSEMBLY_SERVICE.price),
+    });
+  }
+
+  return rows;
+}
 
 /** Documento listo para inspeccionar en tests; sin descarga ni efectos. */
 export function buildBudgetDocument(
@@ -46,7 +116,7 @@ export function buildBudgetDocument(
   const margin = 16;
   const contentW = pageW - margin * 2;
   const tableTop = margin + 26 + 12;
-  const money = (n: number) => "$" + n.toLocaleString("en-US");
+  const money = (n: number, currency?: string) => formatMoney(n, currency);
 
   /** Cabecera y pie: se repiten en todas las paginas del presupuesto. */
   const drawChrome = (page: number) => {
@@ -93,48 +163,22 @@ export function buildBudgetDocument(
     );
   };
 
-  const spec = (cat: (typeof CATEGORY_ORDER)[number]) => {
-    const p = build[cat];
-    if (!p) return "—";
-    const bits: string[] = [];
-    if (p.socket) bits.push(p.socket);
-    if (p.cores) bits.push(p.cores + "C/" + p.threads + "T");
-    if (p.tdp) bits.push(p.tdp + "W TDP");
-    if (p.vram) bits.push(p.vram + " GB VRAM");
-    if (p.length) bits.push(p.length + " mm");
-    if (p.ramType) bits.push(p.ramType);
-    if (p.ramSpeed) bits.push(p.ramSpeed);
-    if (p.ramCapacity) bits.push(p.ramCapacity);
-    if (p.storageCapacity) bits.push(p.storageCapacity);
-    if (p.storageInterface) bits.push(p.storageInterface);
-    if (p.wattage) bits.push(p.wattage + "W");
-    if (p.formFactor) bits.push(p.formFactor);
-    if (p.chipset) bits.push(p.chipset);
-    if (p.coolerType) bits.push(p.coolerType === "aio" ? "AIO liquido" : "Aire");
-    if (p.tdpRating) bits.push("hasta " + p.tdpRating + "W");
-    return bits.length ? bits.join(" · ") : p.highlights.join(" · ");
-  };
-
-  const body: string[][] = [];
-  for (const cat of CATEGORY_ORDER) {
-    const part = build[cat];
-    if (!part) continue; // La exportacion solo ocurre con build completa.
-    body.push([CATEGORY_LABELS[cat], part.name, spec(cat), money(part.price)]);
-  }
-  if (assemblyService) {
-    body.push([
-      "Servicios",
-      ASSEMBLY_SERVICE.name,
-      ASSEMBLY_SERVICE.description,
-      money(ASSEMBLY_SERVICE.price),
-    ]);
-  }
+  const rows = buildBudgetRows(build, assemblyService);
+  const body = rows.map((row) => [
+    row.category,
+    row.name,
+    row.store,
+    row.detail,
+    row.price,
+  ]);
 
   autoTable(doc, {
-    head: [["CATEGORÍA", "COMPONENTE", "DETALLE", "PRECIO"]],
+    head: [["CATEGORÍA", "COMPONENTE", "TIENDA", "DETALLE", "PRECIO"]],
     body,
     startY: tableTop,
-    margin: { top: tableTop, left: margin, right: margin, bottom: 22 },
+    // Reserva sitio para el bloque de totales: sin esto, una tabla larga
+    // termina al pie y los totales se van solos a una página nueva.
+    margin: { top: tableTop, left: margin, right: margin, bottom: 60 },
     theme: "plain",
     tableWidth: contentW,
     showHead: "everyPage",
@@ -159,15 +203,33 @@ export function buildBudgetDocument(
       cellPadding: { top: 4, right: 4, bottom: 4, left: 4 },
     },
     columnStyles: {
-      0: { cellWidth: 40, fontSize: 7, textColor: rgb.dim },
-      1: { cellWidth: 66, fontStyle: "bold" },
-      2: { cellWidth: "auto" },
-      3: { cellWidth: 28, halign: "right", fontStyle: "bold" },
+      0: { cellWidth: 34, fontSize: 7, textColor: rgb.dim },
+      1: { cellWidth: 54, fontStyle: "bold" },
+      2: { cellWidth: 30, fontSize: 7, textColor: rgb.dim },
+      3: { cellWidth: "auto" },
+      4: { cellWidth: 26, halign: "right", fontStyle: "bold" },
     },
     willDrawCell: (data) => {
       if (data.section === "body" && data.row.index % 2 === 1) {
         data.cell.styles.fillColor = rgb.zebra;
       }
+      // La tienda de una pieza custom se pinta como enlace.
+      if (data.section === "body" && data.column.index === 2) {
+        if (rows[data.row.index]?.url) {
+          data.cell.styles.textColor = rgb.accent;
+          data.cell.styles.fontStyle = "bold";
+        }
+      }
+    },
+    didDrawCell: (data) => {
+      // Toda la celda TIENDA es clicable: el PDF imprimible sigue
+      // mostrando el dominio, así que el dato no se pierde al imprimir.
+      if (data.section !== "body" || data.column.index !== 2) return;
+      const url = rows[data.row.index]?.url;
+      if (!url) return;
+      doc.link(data.cell.x, data.cell.y, data.cell.width, data.cell.height, {
+        url,
+      });
     },
     didDrawPage: (data) => drawChrome(data.pageNumber),
   });
@@ -191,28 +253,46 @@ export function buildBudgetDocument(
 
   const labelX = margin + 50;
   const valX = margin + contentW - 8;
-  const totalRow = (label: string, value: number, strong: boolean) => {
+  const totalRow = (
+    label: string,
+    value: number,
+    strong: boolean,
+    currency?: string,
+  ) => {
     doc.setFont("helvetica", strong ? "bold" : "normal");
     doc.setFontSize(strong ? 11 : 9);
     doc.setTextColor(...(strong ? rgb.ink : rgb.dim));
     doc.text(label, labelX, y);
-    doc.text(money(value), valX, y, { align: "right" });
+    doc.text(money(value, currency), valX, y, { align: "right" });
     y += strong ? 7 : 5.5;
   };
 
-  totalRow("Subtotal componentes", partsTotal(build), false);
+  // Un subtotal por moneda: si la build mezcla € y $, se imprimen dos
+  // líneas en vez de sumarlos con un tipo de cambio inventado.
+  const componentTotals = totalsByCurrency(build, false);
+  for (const t of componentTotals) {
+    totalRow("Subtotal componentes", t.total, false, t.currency);
+  }
   if (assemblyService) {
     totalRow("Montaje de componentes", ASSEMBLY_SERVICE.price, false);
   }
 
-  ensureRoom(14);
+  const grandTotals = totalsByCurrency(build, assemblyService);
+  ensureRoom(14 + Math.max(0, grandTotals.length - 1) * 7);
   doc.setFillColor(...rgb.accentSoft);
   doc.roundedRect(margin, y - 4.5, contentW, 10, 2, 2, "F");
   doc.setDrawColor(...rgb.accent);
   doc.setLineWidth(0.6);
   doc.line(margin, y - 4.5, margin, y + 5.5);
   y += 0.5;
-  totalRow("TOTAL", budgetTotal(build, assemblyService), true);
+  for (const t of grandTotals) {
+    totalRow(
+      grandTotals.length > 1 ? "TOTAL (" + t.currency + ")" : "TOTAL",
+      t.total,
+      true,
+      t.currency,
+    );
+  }
 
   return doc;
 }

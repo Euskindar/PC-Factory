@@ -56,7 +56,7 @@ export interface Part {
   category: PartCategory;
   brand: string;
   price: number;
-  /** Moneda ISO 4217 del precio. El catálogo trabaja en "USD". */
+  /** Moneda ISO 4217 del precio. La app trabaja en "EUR". */
   currency?: string;
   /** Clave del render SVG de miniatura (marca/variante). */
   image: string;

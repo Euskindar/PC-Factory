@@ -1,4 +1,5 @@
 import { ASSEMBLY_SERVICE } from "../types";
+import { formatMoney } from "../data/money";
 import { useBuildStore } from "../store/useBuildStore";
 
 /**
@@ -60,7 +61,7 @@ export function AssemblyBox() {
 
         <span className="pf-box-meta">
           <span className="pf-box-price">
-            ${ASSEMBLY_SERVICE.price.toLocaleString("en-US")}
+            {formatMoney(ASSEMBLY_SERVICE.price)}
           </span>
           <span
             className={`pf-service-state ${assemblyService ? "on" : ""}`}

@@ -4,6 +4,7 @@ import type { BuildSelection, Part, PartCategory } from "../types";
 import { CATEGORY_LABELS } from "../types";
 import { getPartRepository } from "../data/repository";
 import { getCompatibilityIssues } from "../data/compatibility";
+import { formatMoney } from "../data/money";
 import { useBuildStore } from "../store/useBuildStore";
 import { PartThumb } from "./PartThumb";
 
@@ -174,6 +175,7 @@ export function PartBox({ category }: PartBoxProps) {
                 category={category}
                 image={selected.image}
                 accent={selected.accent}
+                imageUrl={selected.imageUrl}
               />
             ) : (
               <div className="pf-box-thumb-empty" aria-hidden="true">
@@ -204,7 +206,7 @@ export function PartBox({ category }: PartBoxProps) {
           <div className="pf-box-meta">
             {selected ? (
               <span className="pf-box-price">
-                ${selected.price.toLocaleString("en-US")}
+                {formatMoney(selected.price, selected.currency)}
               </span>
             ) : (
               <span className="pf-box-price pf-box-price-empty">—</span>
@@ -364,6 +366,7 @@ function OptionRow({ part, selectedId, issues, onPick }: OptionRowProps) {
             image={part.image}
             accent={part.accent}
             size={40}
+            imageUrl={part.imageUrl}
           />
         </div>
 
@@ -371,7 +374,7 @@ function OptionRow({ part, selectedId, issues, onPick }: OptionRowProps) {
           <div className="pf-option-top">
             <span className="pf-option-name">{part.name}</span>
             <span className="pf-option-price">
-              ${part.price.toLocaleString("en-US")}
+              {formatMoney(part.price, part.currency)}
             </span>
           </div>
           <div className="pf-option-specs">

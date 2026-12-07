@@ -133,9 +133,50 @@ test("solo persiste ids, nunca objetos completos", async () => {
     version: number;
     state: { buildIds: Record<string, string>; build?: unknown };
   };
-  expect(stored.version).toBe(1);
+  expect(stored.version).toBe(2);
   expect(stored.state.buildIds).toEqual({ cpu: "cpu-ryzen5-7600" });
   expect(stored.state).not.toHaveProperty("build");
+});
+
+test("una pieza custom se persiste completa y se rehidrata", async () => {
+  const { useBuildStore } = await freshStore();
+
+  const custom: Part = {
+    id: "custom-demo",
+    name: "GPU de tienda",
+    category: "gpu",
+    brand: "coolmod.com",
+    price: 1699.95,
+    currency: "EUR",
+    image: "",
+    accent: "#76b900",
+    highlights: ["coolmod.com", "specs sin verificar"],
+    isCustom: true,
+    source: {
+      url: "https://www.coolmod.com/msi-rtx-5070-ti",
+      store: "coolmod.com",
+      fetchedAt: "2026-12-07T00:00:00.000Z",
+      confidence: "json-ld",
+    },
+  };
+
+  useBuildStore.getState().addCustomPart(custom);
+
+  const stored = JSON.parse(localStorage.getItem(STORAGE_KEY)!) as {
+    version: number;
+    state: { customParts: Record<string, Part>; buildIds: Record<string, string> };
+  };
+  // Una pieza que no está en el catálogo no se puede rehidratar por id:
+  // se guarda entera.
+  expect(stored.state.customParts["custom-demo"]?.name).toBe("GPU de tienda");
+  expect(stored.state.buildIds.gpu).toBe("custom-demo");
+
+  // Al recargar, el id se resuelve contra las custom antes que el catálogo.
+  const reloaded = await freshStore(stored);
+  const { build } = reloaded.useBuildStore.getState();
+  expect(build.gpu?.id).toBe("custom-demo");
+  expect(build.gpu?.price).toBe(1699.95);
+  expect(build.gpu?.currency).toBe("EUR");
 });
 
 test("una build guardada que queda incompatible se limpia y avisa", async () => {

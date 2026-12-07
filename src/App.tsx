@@ -1,9 +1,10 @@
 import { useEffect, useRef } from "react";
 import { AnimatePresence, LazyMotion, domAnimation, m } from "framer-motion";
 import { CATEGORY_ORDER } from "./types";
-import { budgetTotal } from "./data/pricing";
+import { formatMoney, totalsByCurrency } from "./data/money";
 import { useBuildStore } from "./store/useBuildStore";
 import { PartBox } from "./components/PartBox";
+import { PartUrlInput } from "./components/PartUrlInput";
 import { AssemblyBox } from "./components/AssemblyBox";
 import { BuildRender } from "./components/BuildRender";
 import { AnimatedHills } from "./components/AnimatedHills";
@@ -48,7 +49,8 @@ export default function App() {
   }, [toast, setToast]);
 
   const filled = CATEGORY_ORDER.filter((c) => build[c]).length;
-  const totalPrice = budgetTotal(build, assemblyService);
+  // Agrupado por moneda: una build con piezas en € y en $ no se suma.
+  const totals = totalsByCurrency(build, assemblyService);
 
   return (
     <div className="pf-app">
@@ -80,7 +82,7 @@ export default function App() {
             <div className="pf-stat pf-stat-total">
               <span className="pf-stat-label">Total</span>
               <span className="pf-stat-num pf-stat-price">
-                ${totalPrice.toLocaleString("en-US")}
+                {totals.map((t) => formatMoney(t.total, t.currency)).join(" + ")}
               </span>
             </div>
           </div>
@@ -116,6 +118,8 @@ export default function App() {
                 </button>
               )}
             </div>
+
+            <PartUrlInput />
 
             <div className="pf-boxes">
               {CATEGORY_ORDER.map((cat) => (
