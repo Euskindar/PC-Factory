@@ -76,7 +76,7 @@ funciona" fracasa en producción.
 
 El motor de compatibilidad (`compatibility.ts`) usa `socket`, `wattage`, `formFactor`,
 `maxGpuLength`… Un producto scrapeado normalmente **no** trae esos campos. Una pieza custom
-será, para el motor, un desconocido. Hay que decidir el comportamiento (ver §5.7).
+será, para el motor, un desconocido. Hay que decidir el comportamiento (ver §5.8).
 
 ---
 
@@ -97,6 +97,32 @@ será, para el motor, un desconocido. Hay que decidir el comportamiento (ver §5
 | **Jina Reader** (`r.jina.ai`) | Proxy que devuelve la página como markdown o HTML | Servicio (no OSS) | — | **Transporte CORS sin backend**. Free: 100 RPM / 100K TPM; `x-respond-with: html` para HTML. |
 | **allorigins / corsproxy.io** | Proxies CORS genéricos | Servicio | — | Alternativa de transporte; best-effort, sin SLA. |
 | **AmzPy, google-shopping-scraper, etc.** | Scrapers por tienda/plataforma | Python + requests/Playwright | Varias | Confirman el patrón: **por tienda curada** no escala a "cualquier tienda". |
+
+### 4.1 F0 — Resultados medidos (2026-12-07)
+
+Probado contra 5 URLs reales, con `fetch` desde Node (sin CORS) y con `r.jina.ai`.
+
+| Tienda | Directo | Jina Reader | Veredicto |
+|---|---|---|---|
+| **MediaMarkt ES** | **200**, 788 KB, 1 bloques JSON-LD `Product`, precios `1599.99 / 1799.99` | 200 pero devuelve una página de error alemana (13 KB) | Funciona **solo** con fetch directo → exige proxy propio |
+| **Coolmod** | `fetch failed` (TLS/HTTP2 desde Node) | **200**, 1,59 MB, 1 `Product`, **1699.95 EUR** | Funciona con Jina, pero **23,6 s** de latencia |
+| **Amazon ES** | 200 pero **3,8 KB** (muro anti-bot, sin datos) | **200**, 1,5 MB, **sin JSON-LD**, `priceAmount: 338.76`, título correcto | Funciona con Jina + extractor específico de Amazon |
+| **PCComponentes** | **403** Cloudflare («Just a moment...») | 200 pero **es el mismo challenge** (6 KB, sin datos) | **Ninguno de los dos** sirve hoy |
+| **Shopify (control)** | **429** | **200**, 3,1 MB, precios `110.0` | Funciona con Jina (o con `/products/<handle>.json`) |
+
+**Tres hechos que cambian el diseño:**
+
+1. **Ninguna tienda manda `Access-Control-Allow-Origin`.** Confirmado en las 5: el navegador
+   no puede leerlas directamente. Sin proxy, no hay feature.
+2. **Jina sí soporta CORS**: con cabecera `Origin` responde `access-control-allow-origin: <origen>`
+   y el preflight `OPTIONS` devuelve `GET,POST,OPTIONS,HEAD,PUT,DELETE,PATCH,TRACE`.
+   **Pero el límite real es 20 req/min** (`x-ratelimit-limit: 20;w=60`), no los 100 RPM
+   de la documentación.
+3. **Ningún transporte gana en todas las tiendas.** MediaMarkt funciona en directo y falla en
+   Jina; Coolmod y Amazon funcionan en Jina y fallan en directo; PCComponentes falla en ambos.
+
+**Conclusión operativa:** el transporte tiene que ser una **cascada** `direct → jina → manual`,
+no un único adaptador. Y aun así hay tiendas que no se podrán leer desde una SPA estática.
 
 ### Conclusiones
 
@@ -216,7 +242,7 @@ Extra:
 - **Saneado**: el título se inserta como texto (React escapa), nunca `dangerouslySetInnerHTML`;
   `imageUrl` solo se usa en `<img src>` y debe ser `http(s)`.
 
-### 5.4 Transporte (la decisión que hay que tomar)
+### 5.4 Transporte (decidido tras F0)
 
 Interfaz propia, para no atarse a un proveedor:
 
@@ -229,13 +255,19 @@ export interface ProductFetcher {
 | Adaptador | Cuándo | Pros | Contras |
 |---|---|---|---|
 | **`directFetch`** | Tiendas con CORS / APIs | Sin terceros | Falla en la mayoría de tiendas |
-| **`readerProxy`** (`r.jina.ai`) | **MVP por defecto** | 0 backend, funciona en GitHub Pages, suele pasar Cloudflare porque renderiza | 100 RPM, el proveedor ve las URLs, uptime ajeno, `403` si Jina también es bloqueado |
+| **`readerProxy`** (`r.jina.ai`) | **MVP por defecto** | 0 backend, funciona en GitHub Pages, **CORS verificado** | **20 req/min medidos**, el proveedor ve las URLs, y en las pruebas **no pasó Cloudflare** (PCComponentes) ni sirvió MediaMarkt |
 | **`ownProxy`** | Fase 5 | Control total, cabeceras, caché, reintentos | Requiere serverless/Worker + cambio de hosting |
 | **`manual`** | Siempre disponible | Nunca falla | Requiere teclear datos |
 
-Recomendación: **`readerProxy` para el MVP + `manual` como red de seguridad**, y dejar
-`ownProxy` como interfaz ya definida. Si más adelante se añade Vercel/Cloudflare, solo cambia
-el adaptador registrado (mismo patrón que `setPartRepository`).
+Recomendación tras F0: **cascada `direct → readerProxy → manual`**, con `manual` siempre
+disponible. El adaptador se elige por resultado, no por configuración: se intenta directo
+(por si la tienda algún día manda CORS o es una API), si falla se intenta Jina, y si falla se
+ofrece el formulario manual.
+
+Y hay que ser explícito en el plan: **con transporte público, MediaMarkt y PCComponentes no
+se pueden leer**. Para cubrirlas de verdad hace falta `ownProxy` (fase 5), que además
+resolvería el problema de latencia de Jina y el límite de 20 req/min. Si el objetivo es
+"cualquier tienda" en serio, el proxy propio no es opcional: es el MVP.
 
 Si se implementa `ownProxy` (fase 5), protecciones obligatorias: solo `http/https`, bloquear
 IPs privadas/loopback/link-local (SSRF), timeout ~8 s, límite de tamaño (~2 MB), rechazar
@@ -278,7 +310,42 @@ interface BuildState {
   y sus URLs sin renderizar el PDF.
 - `partsTotal`/`budgetTotal` no cambian: las custom ya entran como `build[cat].price`.
 
-### 5.7 Compatibilidad con piezas custom
+### 5.7 Multi-moneda (decisión: sí desde el MVP)
+
+F0 lo confirma: Coolmod devuelve **1699.95 EUR**. Pintar eso como `$1,700` sería un error de
+factura, no un detalle estético.
+
+**Regla propuesta: no se convierte nada.** Cada `Part` lleva su `currency` (ISO 4217,
+`"USD"` por defecto para el catálogo). Si la build mezcla monedas, los totales se muestran
+**agrupados por moneda** (`$1.234 + 1.699,95 €`) en vez de inventar un tipo de cambio.
+
+Archivos y puntos exactos a tocar (7 sitios de formateo, verificados):
+
+| Archivo | Línea | Qué hace hoy |
+|---|---|---|
+| `src/App.tsx` | 83 | Total de cabecera con `"$" + toLocaleString("en-US")` |
+| `src/components/AssemblyBox.tsx` | 63 | Precio del servicio de montaje |
+| `src/components/PartBox.tsx` | 207, 374 | Precio de la pieza seleccionada y de cada opción |
+| `src/components/SummarySidebar.tsx` | 106, 145, 155 | Filas, servicio y total |
+| `src/data/pdf.ts` | 49 | `const money = (n) => "$" + n.toLocaleString("en-US")` |
+
+Diseño:
+
+```ts
+// src/data/money.ts
+export function formatMoney(amount: number, currency = "USD"): string {
+  return new Intl.NumberFormat("es-ES", { style: "currency", currency }).format(amount);
+}
+export function totalsByCurrency(build: BuildSelection): Array<{ currency: string; total: number }>;
+```
+
+- `partsTotal` se conserva para el caso de una sola moneda y para los tests actuales.
+- `budgetTotal` pasa a `budgetTotals` (array por moneda) y la UI decide si pinta una línea o
+  varias. El PDF imprime una línea de subtotal por moneda.
+- El símbolo deja de estar hardcodeado: `formatMoney(1234.5, "USD")` → `1.234,50 US$` con
+  `es-ES`, que es lo correcto para un usuario español.
+
+### 5.8 Compatibilidad con piezas custom
 
 Decisión propuesta: **permisivas + transparentes**.
 
@@ -302,15 +369,15 @@ el resumen muestra «consumo estimado con valores por defecto» en vez de un nú
 
 | Fase | Contenido | Archivos | Criterio de aceptación |
 |---|---|---|---|
-| **F0 · Spike** (½ d) | Probar el transporte contra 5 tiendas reales (Amazon ES, PCComponentes, Coolmod, MediaMarkt, una Shopify) y anotar: status, si hay JSON-LD, si Jina pasa el anti-bot | — (script temporal, no se commitea) | Tabla de resultados en este doc; decisión de transporte tomada con datos |
-| **F1 · Extractor** (1-2 d) | `extractProduct`, parseo de precios, inferencia de categoría, tipos | `src/data/productUrl/*`, `src/types.ts` | Tests unitarios con HTML **fixtures** de 5 tiendas; 0 red en tests |
+| **F0 · Spike** ✅ (hecho) | Transporte probado contra 5 tiendas reales | — | **Hecho**: ver §4.1. Cascada `direct → jina → manual`; MediaMarkt/PCComponentes no se cubren sin proxy propio |
+| **F1 · Extractor** (1-2 d) | `extractProduct`, parseo de precios, inferencia de categoría, tipos, **extractor específico de Amazon** (`priceAmount`/selectores, no JSON-LD) | `src/data/productUrl/*`, `src/types.ts` | Tests unitarios con HTML **fixtures** de las 5 tiendas (incluido un fixture de challenge de Cloudflare → `null`); 0 red en tests |
 | **F2 · UI + store** (1-2 d) | Formulario, tarjeta de confirmación, `addCustomPart`, persistencia v2 | `components/PartUrlInput.tsx`, `store/useBuildStore.ts`, `App.tsx`, `index.css` | Pegar un fixture → pieza en su caja; recargar → sigue ahí; migración desde v1 sin perder la build |
 | **F3 · PDF** (½ d) | Columna TIENDA + `doc.link`, `buildBudgetRows` | `data/pdf.ts` | El PDF contiene el dominio y el enlace es clicable; test de filas |
 | **F4 · Reutilización** (½ d) | Grupo «Añadidos por enlace» en `PartBox`, borrar custom, caché 24 h | `PartBox.tsx`, store | Una pieza custom aparece en builds nuevas y se puede borrar |
 | **F5 · Opcional** | `ownProxy`, moneda multidivisa, specs manuales | — | — |
 
-Estimación gruesa del MVP (F1-F3): **3-5 jornadas**. F0 puede tumbar o reordenar el resto,
-por eso va primero.
+Estimación gruesa del MVP (F1-F3): **3-5 jornadas**. Si se exige cubrir MediaMarkt y
+PCComponentes, hay que añadir F5.1 (proxy propio) al MVP: +1-3 jornadas según hosting.
 
 ---
 
@@ -344,7 +411,8 @@ por eso va primero.
 
 ## 9. Decisiones abiertas
 
-1. **Transporte**: ¿`r.jina.ai` como MVP, o se asume un proxy propio/serverless desde ya?
-2. **Moneda**: ¿MVP en USD como el catálogo, o soporte € desde el principio?
+1. ~~**Transporte**~~ → **decidido con datos**: cascada `direct → jina → manual`.
+   Queda abierto si el proxy propio entra en el MVP (necesario para MediaMarkt/PCComponentes).
+2. ~~**Moneda**~~ → **decidido**: € y $ desde el MVP, sin conversión, totales agrupados por moneda (§5.7).
 3. **Precio**: ¿se permite añadir sin precio (0) o es obligatorio confirmarlo?
 4. **Specs**: ¿basta con «sin verificar», o se quiere el formulario manual en el MVP?
