@@ -45,7 +45,7 @@ export interface PartSource {
   /** ISO 8601 del momento de la extracción. */
   fetchedAt: string;
   /** Qué extractor encontró el precio. */
-  confidence: "json-ld" | "open-graph" | "microdata" | "amazon" | "heuristic" | "manual";
+  confidence: "json-ld" | "open-graph" | "microdata" | "amazon" | "heuristic" | "manual" | "cache";
   /** Texto original del precio ("1.699,95 €"), para poder auditarlo. */
   priceText?: string;
 }

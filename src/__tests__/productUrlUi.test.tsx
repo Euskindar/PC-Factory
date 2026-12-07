@@ -18,6 +18,7 @@ beforeEach(() => {
   useBuildStore.setState({
     build: {},
     customParts: {},
+    urlCache: {},
     assemblyService: false,
     openCategory: null,
     clearedParts: [],

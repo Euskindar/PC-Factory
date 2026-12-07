@@ -19,7 +19,19 @@ export interface ToastState {
 /** Piezas añadidas por enlace, indexadas por id. */
 export type CustomParts = Record<string, Part>;
 
-interface BuildState {
+/** Cache de extracción: URL → datos leídos (válido 24 h). */
+export interface UrlCacheEntry {
+  title: string;
+  price: number;
+  currency: string;
+  imageUrl?: string;
+  store: string;
+  category: PartCategory;
+  raw: string;
+  fetchedAt: string;
+}
+
+export interface BuildState {
   build: BuildSelection;
   /** Piezas añadidas por enlace, fuera del catálogo. */
   customParts: CustomParts;
@@ -29,6 +41,8 @@ interface BuildState {
   openCategory: PartCategory | null;
   /** Piezas eliminadas por incompatibilidad (para avisar al usuario). */
   clearedParts: Part[];
+  /** Cache de extracción: URL → datos leídos (válido 24 h). */
+  urlCache: Record<string, UrlCacheEntry>;
   toast: ToastState | null;
 
   selectPart: (part: Part) => void;
@@ -44,6 +58,10 @@ interface BuildState {
   deleteCustomPart: (partId: string) => void;
   /** Re-resuelve la selección actual contra el repositorio activo (tras cargar TPU/API). */
   refreshFromRepository: () => void;
+  /** Guarda un resultado de extracción en la caché de 24 h. */
+  cacheUrl: (url: string, entry: Omit<UrlCacheEntry, "fetchedAt">) => void;
+  /** Devuelve la entrada cacheada si existe y no ha expirado. */
+  getCachedUrl: (url: string) => UrlCacheEntry | null;
 }
 
 /**
@@ -123,9 +141,10 @@ function migratePersistedState(persisted: unknown, version: number): unknown {
 
 export const useBuildStore = create<BuildState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       build: {},
       customParts: {},
+      urlCache: {},
       assemblyService: false,
       openCategory: null,
       clearedParts: [],
@@ -190,6 +209,22 @@ export const useBuildStore = create<BuildState>()(
           );
           return { build, clearedParts };
         }),
+
+      cacheUrl: (url, entry) =>
+        set((state) => ({
+          ...state,
+          urlCache: {
+            ...state.urlCache,
+            [url]: { ...entry, fetchedAt: new Date().toISOString() },
+          },
+        })),
+
+      getCachedUrl: (url): UrlCacheEntry | null => {
+        const entry = get().urlCache[url];
+        if (!entry) return null;
+        const age = Date.now() - new Date(entry.fetchedAt).getTime();
+        return age < 24 * 60 * 60 * 1000 ? entry : null;
+      },
     }),
     {
       name: "pc-factory-build",
@@ -229,6 +264,7 @@ export const useBuildStore = create<BuildState>()(
           ...current,
           build,
           customParts,
+          urlCache: {},
           assemblyService: saved.assemblyService ?? false,
           // La caja desplegada no se persiste; se conserva el valor
           // por defecto (null) salvo que algo la abriera tras cargar.

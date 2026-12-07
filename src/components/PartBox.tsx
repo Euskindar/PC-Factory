@@ -6,6 +6,7 @@ import { getPartRepository } from "../data/repository";
 import { getCompatibilityIssues } from "../data/compatibility";
 import { formatMoney } from "../data/money";
 import { useBuildStore } from "../store/useBuildStore";
+import type { BuildState } from "../store/useBuildStore";
 import { PartThumb } from "./PartThumb";
 
 interface PartBoxProps {
@@ -62,8 +63,9 @@ function uniqueValues(list: Part[], get: (p: Part) => string | undefined): strin
 }
 
 export function PartBox({ category }: PartBoxProps) {
-  const { build, openCategory, selectPart, removePart, setOpenCategory } =
+  const { build, openCategory, selectPart, removePart, deleteCustomPart, setOpenCategory } =
     useBuildStore();
+  const customParts = useBuildStore((s: BuildState) => s.customParts);
 
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<Record<string, string>>({});
@@ -117,6 +119,14 @@ export function PartBox({ category }: PartBoxProps) {
   // Aplica búsqueda y filtros.
   const filtersDef = useMemo(() => FILTERS[category] ?? [], [category]);
   const q = query.trim().toLowerCase();
+  const customPartsForCategory = useMemo(
+    () =>
+      Object.values(customParts).filter(
+        (p) => p.category === category,
+      ),
+    [category, customParts],
+  );
+
   const visibleOptions = useMemo(
     () =>
       sortedOptions.filter(({ part }) => {
@@ -299,6 +309,22 @@ export function PartBox({ category }: PartBoxProps) {
               </div>
             )}
 
+            {/* Piezas custom añadidas por enlace (reutilizables) */}
+            {customPartsForCategory.length > 0 && (
+              <li className="pf-custom-group">
+                <span className="pf-custom-group-label">Añadidos por enlace</span>
+                {customPartsForCategory.map((part) => (
+                  <CustomPartRow
+                    key={part.id}
+                    part={part}
+                    selectedId={selected?.id}
+                    onPick={selectPart}
+                    onDelete={() => deleteCustomPart(part.id)}
+                  />
+                ))}
+              </li>
+            )}
+
             <ul className="pf-option-list">
               {visibleOptions.map(({ part, issues }, i) => (
                 <Fragment key={part.id}>
@@ -400,6 +426,73 @@ function OptionRow({ part, selectedId, issues, onPick }: OptionRowProps) {
             <span className="pf-pick-hint">Seleccionar</span>
           )}
         </div>
+      </button>
+    </li>
+  );
+}
+
+/** Fila de una pieza custom añadida por enlace (reutilizable en builds nuevas). */
+function CustomPartRow({
+  part,
+  selectedId,
+  onPick,
+  onDelete,
+}: {
+  part: Part;
+  selectedId?: string;
+  onPick: (part: Part) => void;
+  onDelete: () => void;
+}) {
+  const isSelected = selectedId === part.id;
+
+  return (
+    <li className="pf-custom-row">
+      <button
+        type="button"
+        className={`pf-option ${isSelected ? "pf-option-selected" : ""}`}
+        onClick={() => onPick(part)}
+      >
+        <div className="pf-option-thumb">
+          <PartThumb
+            category={part.category}
+            image={part.image}
+            accent={part.accent}
+            size={40}
+            imageUrl={part.imageUrl}
+          />
+        </div>
+        <div className="pf-option-body">
+          <div className="pf-option-top">
+            <span className="pf-option-name">{part.name}</span>
+            <span className="pf-option-price">
+              {formatMoney(part.price, part.currency)}
+            </span>
+          </div>
+          {part.source && (
+            <span className="pf-custom-source">
+              {part.source.store} · {part.source.fetchedAt?.slice(0, 10)}
+            </span>
+          )}
+        </div>
+        <div className="pf-option-status" aria-hidden="true">
+          {isSelected ? (
+            <span className="pf-check">✓</span>
+          ) : (
+            <span className="pf-pick-hint">Seleccionar</span>
+          )}
+        </div>
+        <button
+          type="button"
+          className="pf-custom-delete"
+          aria-label={`Quitar ${part.name}`}
+          title="Quitar de mis piezas"
+          onClick={(e) => {
+            e.stopPropagation();
+            onDelete();
+          }}
+        >
+          ×
+        </button>
       </button>
     </li>
   );

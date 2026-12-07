@@ -7,6 +7,7 @@ import { draftToPart } from "../data/productUrl/toPart";
 import type { ProductDraft } from "../data/productUrl/types";
 import { formatMoney } from "../data/money";
 import { useBuildStore } from "../store/useBuildStore";
+import type { BuildState } from "../store/useBuildStore";
 import { PartThumb } from "./PartThumb";
 
 function hostnameOf(url: string): string {
@@ -27,7 +28,7 @@ function toPrice(value: string): number | null {
 }
 
 export function PartUrlInput() {
-  const addCustomPart = useBuildStore((s) => s.addCustomPart);
+  const addCustomPart = useBuildStore((s: BuildState) => s.addCustomPart);
   const uid = useId();
 
   const [url, setUrl] = useState("");
@@ -67,12 +68,49 @@ export function PartUrlInput() {
     setDraft(null);
     setManual(false);
 
+    // Comprobar caché de 24 h antes de salir a la red.
+    const cachedEntry = useBuildStore.getState().getCachedUrl(target);
+    if (cachedEntry) {
+      setLoading(false);
+      setDraft({
+        url: target,
+        store: cachedEntry.store,
+        title: cachedEntry.title,
+        price: cachedEntry.price,
+        currency: cachedEntry.currency,
+        imageUrl: cachedEntry.imageUrl,
+        category: cachedEntry.category,
+        candidates: [{ value: cachedEntry.price, source: "cache", confidence: "high", raw: cachedEntry.raw }],
+      });
+      seedFrom({
+        url: target,
+        store: cachedEntry.store,
+        title: cachedEntry.title,
+        price: cachedEntry.price,
+        currency: cachedEntry.currency,
+        imageUrl: cachedEntry.imageUrl,
+        category: cachedEntry.category,
+        candidates: [],
+      });
+      return;
+    }
+
     const outcome = await fetchProductDraft(target);
     setLoading(false);
 
     if (outcome.status === "ok") {
       setDraft(outcome.draft);
       seedFrom(outcome.draft);
+      // Guardar en caché de 24 h.
+      useBuildStore.getState().cacheUrl(target, {
+        title: outcome.draft.title,
+        price: outcome.draft.price ?? 0,
+        currency: outcome.draft.currency ?? "EUR",
+        imageUrl: outcome.draft.imageUrl,
+        store: outcome.draft.store,
+        category: outcome.draft.category ?? "gpu",
+        raw: outcome.draft.priceText ?? "",
+      });
       return;
     }
 

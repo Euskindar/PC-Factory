@@ -1,7 +1,7 @@
 import type { PartCategory } from "../../types";
 
 /** De dónde salió un precio candidato. */
-export type PriceSource = "json-ld" | "open-graph" | "microdata" | "amazon" | "heuristic";
+export type PriceSource = "json-ld" | "open-graph" | "microdata" | "amazon" | "heuristic" | "cache";
 
 /** Cuánto nos fiamos de un candidato. */
 export type PriceConfidence = "high" | "medium" | "low";
