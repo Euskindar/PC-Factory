@@ -22,7 +22,8 @@ export type CustomParts = Record<string, Part>;
 /** Cache de extracción: URL → datos leídos (válido 24 h). */
 export interface UrlCacheEntry {
   title: string;
-  price: number;
+  /** `null` cuando se leyó la ficha pero no el precio (queda a mano). */
+  price: number | null;
   currency: string;
   imageUrl?: string;
   store: string;

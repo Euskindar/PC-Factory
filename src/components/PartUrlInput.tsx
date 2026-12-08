@@ -73,7 +73,7 @@ export function PartUrlInput() {
     const cachedEntry = useBuildStore.getState().getCachedUrl(target);
     if (cachedEntry) {
       setLoading(false);
-      setDraft({
+      const cachedDraft: ProductDraft = {
         url: target,
         store: cachedEntry.store,
         title: cachedEntry.title,
@@ -81,18 +81,22 @@ export function PartUrlInput() {
         currency: cachedEntry.currency,
         imageUrl: cachedEntry.imageUrl,
         category: cachedEntry.category,
-        candidates: [{ value: cachedEntry.price, source: "cache", confidence: "high", raw: cachedEntry.raw }],
-      });
-      seedFrom({
-        url: target,
-        store: cachedEntry.store,
-        title: cachedEntry.title,
-        price: cachedEntry.price,
-        currency: cachedEntry.currency,
-        imageUrl: cachedEntry.imageUrl,
-        category: cachedEntry.category,
-        candidates: [],
-      });
+        // Una lectura sin precio también se recuerda: al reintentar, el
+        // usuario solo tiene que escribir el importe.
+        candidates:
+          cachedEntry.price !== null
+            ? [
+                {
+                  value: cachedEntry.price,
+                  source: "cache",
+                  confidence: "high",
+                  raw: cachedEntry.raw,
+                },
+              ]
+            : [],
+      };
+      setDraft(cachedDraft);
+      seedFrom(cachedDraft);
       return;
     }
 
@@ -102,19 +106,9 @@ export function PartUrlInput() {
     if (outcome.status === "ok") {
       setDraft(outcome.draft);
       seedFrom(outcome.draft);
-      // Guardar en caché de 24 h (solo lecturas con precio: una ficha sin
-      // precio no debe quedar cacheada como si valiera 0 €).
-      if (outcome.draft.price !== null) {
-        useBuildStore.getState().cacheUrl(target, {
-          title: outcome.draft.title,
-          price: outcome.draft.price,
-          currency: outcome.draft.currency ?? "EUR",
-          imageUrl: outcome.draft.imageUrl,
-          store: outcome.draft.store,
-          category: outcome.draft.category ?? "gpu",
-          raw: outcome.draft.priceText ?? "",
-        });
-      }
+      // Guardar en caché de 24 h. También las lecturas sin precio: nombre,
+      // imagen y categoría siguen siendo válidos y evitan teclearlos otra vez.
+      remember(target, outcome.draft);
       return;
     }
 
@@ -125,11 +119,30 @@ export function PartUrlInput() {
     if (outcome.draft) {
       setDraft(outcome.draft);
       seedFrom(outcome.draft);
+      remember(target, outcome.draft);
     } else {
       setName("");
       setPrice("");
       setCategory("gpu");
     }
+  }
+
+  /**
+   * Recuerda lo leído durante 24 h. Se guarda aunque falte el precio: al
+   * reintentar el mismo enlace, la ficha aparece prerrellenada y solo queda
+   * confirmar el importe a mano.
+   */
+  function remember(cacheKey: string, d: ProductDraft) {
+    if (!d.title) return;
+    useBuildStore.getState().cacheUrl(cacheKey, {
+      title: d.title,
+      price: d.price,
+      currency: d.currency ?? "EUR",
+      imageUrl: d.imageUrl,
+      store: d.store,
+      category: d.category ?? "gpu",
+      raw: d.priceText ?? "",
+    });
   }
 
   function handleAdd(event: React.FormEvent) {

@@ -331,6 +331,25 @@ describe("urlCache — TTL 24h", () => {
     expect(cached?.raw).toBe("1.699,95 €");
   });
 
+  it("recuerda una lectura sin precio para no teclear la ficha otra vez", () => {
+    const entry: Omit<UrlCacheEntry, "fetchedAt"> = {
+      title: "AMD Ryzen 7 7800X3D",
+      price: null,
+      currency: "EUR",
+      imageUrl: "https://cdn.example/cpu.jpg",
+      store: "es.aliexpress.com",
+      category: "cpu",
+      raw: "",
+    };
+
+    useBuildStore.getState().cacheUrl("https://es.aliexpress.com/item/1.html", entry);
+    const cached = useBuildStore.getState().getCachedUrl("https://es.aliexpress.com/item/1.html");
+
+    expect(cached?.title).toBe("AMD Ryzen 7 7800X3D");
+    expect(cached?.price).toBeNull();
+    expect(cached?.category).toBe("cpu");
+  });
+
   it("devuelve null para URL no cacheada", () => {
     expect(useBuildStore.getState().getCachedUrl("https://example.com/nope")).toBeNull();
   });
