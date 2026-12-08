@@ -170,6 +170,15 @@ describe("extractJinaProduct", () => {
     expect(draft).toBeNull();
   });
 
+  it("descarta una página de mantenimiento aunque tenga imagen", () => {
+    const draft = extractJinaProduct(
+      readerJson("Temporarily unavailable.", { title: "AliExpress.com - Maintaining" }),
+      "https://es.aliexpress.com/item/1005007941608036.html",
+    );
+
+    expect(draft).toBeNull();
+  });
+
   it("ignora respuestas que no son un producto", () => {
     expect(extractJinaProduct({ code: 403, data: {} }, URL_)).toBeNull();
     expect(extractJinaProduct("texto", URL_)).toBeNull();

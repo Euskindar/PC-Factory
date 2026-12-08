@@ -22,6 +22,10 @@ const MAX_HTML = 3_000_000;
 const PRODUCT_TYPES = new Set(["product", "productgroup", "individualproduct"]);
 
 /** Páginas de challenge de Cloudflare / captcha: no son un producto. */
+/** Títulos de páginas de error/mantenimiento: no son una ficha de producto. */
+const STORE_ERROR_TITLE =
+  /maintaining|mantenimiento|service unavailable|page not found|not found|error\s*\d{3}|access denied|forbidden|internal server/i;
+
 const CHALLENGE =
   /just a moment|attention required|checking your browser|access denied|robot check|captcha|too many requests/i;
 
@@ -134,8 +138,9 @@ export function extractJinaProduct(data: unknown, rawUrl: string): ProductDraft 
     asText(metadata["twitter:image"]) ??
     firstMarkdownImage(content);
 
-  // Muro anti-bot servido como página "normal": no es un producto.
+  // Muro anti-bot o página de mantenimiento servida como "normal".
   if (CHALLENGE.test(rawTitle + " " + content.slice(0, 2000))) return null;
+  if (STORE_ERROR_TITLE.test(rawTitle)) return null;
 
   const candidates = jinaPriceCandidates(content, metadata);
   const ranked = rankCandidates(candidates);

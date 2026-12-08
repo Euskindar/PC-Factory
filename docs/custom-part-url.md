@@ -155,6 +155,16 @@ Medido con enlaces reales (2026-12-08):
 | Coolmod (RTX 5070 Ti) | readerProxy | **1.699,95 €** (tachado 1.999,95), título, `og:image`, categoría `gpu` |
 | MediaMarkt (HP OMEN 16) | readerProxy | **1.965 €** (tachado 2.599), título, imagen |
 | PCComponentes | — | challenge «Just a moment…» → se detecta y se cae al formulario manual vacío |
+| AliExpress (Ryzen 7 7800X3D) | readerProxy | **No fiable**: al lector le sirve la versión de EE. UU. (lista de recomendados) o una página de mantenimiento. La ficha real, abierta desde España, sí trae `offers.price = 242.66 EUR` en su JSON-LD |
+
+AliExpress merece un párrafo aparte: el precio depende del país de la IP. Con el navegador
+en España el JSON-LD trae `242,66 €`, pero `r.jina.ai` sale desde otro país y recibe una
+página de recomendados (los importes que aparecen son de otros productos) o un muro de
+mantenimiento. No se puede arreglar desde el cliente: las cabeceras de Jina que cambiarían
+geografía o motor (`X-Proxy`, `X-Locale`, `x-respond-with`) no son seguras para CORS y su
+`OPTIONS` no devuelve `Access-Control-Allow-*`, así que el preflight falla. Por eso el
+extractor comprueba que el texto mencione el título (`mentionsTitle`) y, si no, avisa de que
+la tienda enseñó otra página en lugar de aceptar un precio ajeno.
 
 ### Conclusiones
 

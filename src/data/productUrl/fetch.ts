@@ -16,7 +16,7 @@ import type { ProductDraft } from "./types";
 
 export type Transport = "direct" | "readerProxy";
 
-export type FetchFailure = "bad-url" | "blocked" | "network" | "not-a-product";
+export type FetchFailure = "bad-url" | "blocked" | "network" | "not-a-product" | "region";
 
 export type FetchOutcome =
   | { status: "ok"; draft: ProductDraft; transport: Transport }
@@ -96,6 +96,14 @@ async function fetchReaderJson(
   }
 }
 
+/** Texto que el lector devolvió para la página (`data.content` en JSON). */
+function readerContent(data: unknown): string {
+  if (!data || typeof data !== "object") return "";
+  const payload = (data as { data?: unknown }).data;
+  const content = (payload as { content?: unknown } | undefined)?.content;
+  return typeof content === "string" ? content : "";
+}
+
 function normalizeUrl(raw: string): URL | null {
   try {
     const url = new URL(raw.trim());
@@ -103,6 +111,27 @@ function normalizeUrl(raw: string): URL | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * Algunas tiendas (AliExpress) sirven la ficha solo desde su país: al lector,
+ * que sale desde otro, le devuelven una página de recomendados. El título del
+ * `og:title` sí es el del producto, pero el texto no lo menciona.
+ */
+function mentionsTitle(content: string, title: string): boolean {
+  const normalize = (value: string) =>
+    value
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase();
+  const words = normalize(title)
+    .split(/[^a-z0-9]+/)
+    .filter((word) => word.length >= 4)
+    .slice(0, 6);
+  if (words.length === 0) return true;
+  const haystack = normalize(content);
+  const hits = words.filter((word) => haystack.includes(word)).length;
+  return hits >= Math.min(2, words.length);
 }
 
 function hasPrice(draft: ProductDraft | null): draft is ProductDraft {
@@ -126,7 +155,7 @@ export async function fetchProductDraft(rawUrl: string): Promise<FetchOutcome> {
   const direct = await fetchHtml(url.href, DIRECT_TIMEOUT_MS);
   if (direct.ok) {
     const draft = extractProduct(direct.html, url.href);
-    if (hasPrice(draft)) {
+    if (draft && hasPrice(draft)) {
       return { status: "ok", draft, transport: "direct" };
     }
   }
@@ -134,10 +163,21 @@ export async function fetchProductDraft(rawUrl: string): Promise<FetchOutcome> {
   const proxied = await fetchReaderJson(url.href, PROXY_TIMEOUT_MS);
   if (proxied.ok) {
     const draft = extractJinaProduct(proxied.data, url.href);
-    if (hasPrice(draft)) {
-      return { status: "ok", draft, transport: "readerProxy" };
-    }
     if (draft) {
+      // Antes que el precio importa saber si el texto es de *esta* ficha: con
+      // una página de recomendados, cualquier importe es de otro producto.
+      if (!mentionsTitle(readerContent(proxied.data), draft.title)) {
+        return {
+          status: "error",
+          reason: "region",
+          message:
+            "La tienda ha enseñado al lector otra página (suele cambiar según el país). Revisa el nombre y escribe el precio a mano.",
+          draft,
+        };
+      }
+      if (hasPrice(draft)) {
+        return { status: "ok", draft, transport: "readerProxy" };
+      }
       return {
         status: "error",
         reason: "not-a-product",

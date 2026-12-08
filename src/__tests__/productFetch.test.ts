@@ -23,6 +23,8 @@ const READER_JSON = {
       "og:image": "https://www.coolmod.com/images/product/large/PROD-037764_1.jpg",
     },
     content: [
+      "Tarjeta Gráfica MSI GeForce RTX 5070 Ti VENTUS 3X OC 16GB GDDR7 DLSS4",
+      "",
       "Dto. 15%",
       "",
       "1.999,95€",
@@ -135,7 +137,7 @@ describe("fetchProductDraft", () => {
       data: {
         title: "Monitor agotado | TiendaX",
         metadata: { "og:image": "https://cdn.example/monitor.jpg" },
-        content: "Producto sin stock. Vuelve pronto.",
+        content: "Monitor agotado. Producto sin stock. Vuelve pronto.",
       },
     };
     stubFetch((call) =>
@@ -152,6 +154,30 @@ describe("fetchProductDraft", () => {
     // El borrador parcial permite prerrellenar el formulario manual.
     expect(outcome.draft?.title).toBe("Monitor agotado");
     expect(outcome.draft?.price).toBeNull();
+  });
+
+  it("detecta que la tienda sirvió otra página al lector (región)", async () => {
+    // AliExpress devuelve al lector una lista de recomendados si no sale del país.
+    const regionJson = {
+      data: {
+        title: "AMD Ryzen 7 7800X3D 8 Core 16 Thread - AliExpress",
+        metadata: { "og:image": "https://cdn.example/cpu.jpg" },
+        content: "Comfort Handmade Silicone Simulation Teeth $2.85 saved Similar items",
+      },
+    };
+    stubFetch((call) =>
+      isReader(call)
+        ? response(JSON.stringify(regionJson))
+        : response("403", 403),
+    );
+
+    const outcome = await fetchProductDraft("https://es.aliexpress.com/item/1005007941608036.html");
+
+    expect(outcome.status).toBe("error");
+    if (outcome.status !== "error") return;
+    expect(outcome.reason).toBe("region");
+    // Aun así se conserva el título del og:title para prerrellenar.
+    expect(outcome.draft?.title).toContain("7800X3D");
   });
 
   it("distingue un fallo de red de un bloqueo de la tienda", async () => {
