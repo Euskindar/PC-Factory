@@ -410,6 +410,14 @@ html {
   height: 100%;
 }
 
+/* Segundo recurso: logo de la tienda cuando la foto no carga. */
+.part-thumb-logo {
+  object-fit: contain;
+  padding: 18%;
+  background: #f2f2f6;
+  border-radius: 6px;
+}
+
 .pf-box-info {
   flex: 1;
   min-width: 0;
@@ -1916,6 +1924,31 @@ html {
   background-repeat: no-repeat;
   background-position: right 10px center;
   padding-right: 28px;
+}
+
+/* Lectura verificada: lo que viene de la tienda no se edita. */
+
+.pf-url-field input[readonly],
+.pf-url-field select:disabled {
+  color: var(--text-dim);
+  background: rgba(255, 255, 255, 0.02);
+  border-style: dashed;
+  cursor: default;
+}
+
+.pf-url-field input[readonly]:focus-visible {
+  border-color: var(--border);
+  box-shadow: none;
+}
+
+.pf-url-lock {
+  margin: 0 0 14px;
+  padding: 8px 12px;
+  background: rgba(139, 92, 246, 0.08);
+  border-left: 2px solid var(--accent);
+  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+  font-size: 0.78rem;
+  color: var(--text-dim);
 }
 
 /* ── Chips de candidatos ── */

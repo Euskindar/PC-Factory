@@ -24,7 +24,7 @@ const PRODUCT_TYPES = new Set(["product", "productgroup", "individualproduct"]);
 /** Páginas de challenge de Cloudflare / captcha: no son un producto. */
 /** Títulos de páginas de error/mantenimiento: no son una ficha de producto. */
 const STORE_ERROR_TITLE =
-  /maintaining|mantenimiento|service unavailable|page not found|not found|error\s*\d{3}|access denied|forbidden|internal server/i;
+  /maintaining|mantenimiento|service unavailable|page not found|not found|error\s*\d{3}|access denied|forbidden|internal server|lo sentimos|sorry/i;
 
 const CHALLENGE =
   /just a moment|attention required|checking your browser|access denied|robot check|captcha|too many requests/i;
@@ -226,7 +226,7 @@ function parseLoosePrice(raw: string): number | null {
 }
 
 const PRICE_NOISE =
-  /(\bmes\b|meses|cuota|financ|cr[eé]dito|\btae\b|\btin\b|monthly|installment|gastos de env[ií]o|shipping|entrega|ahorro|descuento|dto\.?|impuesto|por ciento|sorteo|plan renove|seguro|garant[ií]a extendida|coste total|importe|\d\s*%|%\s*$)/i;
+  /(\bmes\b|meses|cuota|financ|cr[eé]dito|\btae\b|\btin\b|monthly|installment|gastos de env[ií]o|shipping|delivery|entrega|ahorro|descuento|dto\.?|impuesto|por ciento|sorteo|plan renove|seguro|garant[ií]a extendida|coste total|importe|\d\s*%|%\s*$)/i;
 
 /**
  * Señales de que un importe está en la ficha de compra y no en un banner:

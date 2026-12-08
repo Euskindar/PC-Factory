@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { brandLabel, storeLogoUrl } from "../data/productUrl";
 import type { PartCategory } from "../types";
 
 interface PartThumbProps {
@@ -6,17 +7,24 @@ interface PartThumbProps {
   image: string;
   accent: string;
   size?: number;
-  /** Foto remota de una pieza traída por enlace. Si falla, se usa el SVG. */
+  /** Foto remota de una pieza traída por enlace. Si falla, se usa el logo. */
   imageUrl?: string;
+  /** Marca del producto (catálogo o detectada en el título). */
+  brand?: string;
+  /** Tienda del enlace; su logo es el segundo recurso. */
+  store?: string;
 }
 
 /**
- * Miniatura generada en SVG para cada componente.
- * Se dibuja una silueta por categoría teñida con el color de acento
- * de la marca — evita dependencias de imágenes externas y siempre carga.
+ * Miniatura de un componente, con tres recursos en cascada:
  *
- * Si la pieza trae `imageUrl` (piezas añadidas por enlace) se intenta la
- * foto real; si no carga o la tienda la bloquea, se cae al SVG.
+ * 1. La foto del producto (`imageUrl`), si la tienda la publica.
+ * 2. El logo de la tienda del enlace, si la foto no carga.
+ * 3. El icono propio de la categoría, etiquetado con la marca reconocida
+ *    en el título («Intel» bajo el procesador, «ASUS» bajo la gráfica).
+ *
+ * El fallo se recuerda por URL y no con un booleano: al cambiar de pieza
+ * en la misma caja, la foto nueva debe intentarse otra vez.
  */
 export function PartThumb({
   category,
@@ -24,10 +32,15 @@ export function PartThumb({
   accent,
   size = 56,
   imageUrl,
+  brand,
+  store,
 }: PartThumbProps) {
-  const [failed, setFailed] = useState(false);
+  const [failedPhoto, setFailedPhoto] = useState<string | null>(null);
+  const [failedLogo, setFailedLogo] = useState<string | null>(null);
 
-  if (imageUrl && !failed) {
+  const logo = storeLogoUrl(store);
+
+  if (imageUrl && failedPhoto !== imageUrl) {
     return (
       <img
         src={imageUrl}
@@ -37,11 +50,28 @@ export function PartThumb({
         height={size}
         loading="lazy"
         className="part-thumb part-thumb-img"
-        onError={() => setFailed(true)}
+        onError={() => setFailedPhoto(imageUrl)}
         style={{ objectFit: "contain", borderRadius: 6 }}
       />
     );
   }
+
+  if (logo && failedLogo !== logo) {
+    return (
+      <img
+        src={logo}
+        alt=""
+        aria-hidden="true"
+        width={size}
+        height={size}
+        loading="lazy"
+        className="part-thumb part-thumb-logo"
+        onError={() => setFailedLogo(logo)}
+      />
+    );
+  }
+
+  const label = brandLabel(brand ?? image);
 
   return (
     <svg
@@ -53,17 +83,34 @@ export function PartThumb({
       className="part-thumb"
       style={{ background: "radial-gradient(120% 120% at 30% 20%, #1a1a26 0%, #0b0b12 70%)" }}
     >
-      {renderShape(category, image, accent)}
+      {renderShape(category, accent)}
+      {label && (
+        <g>
+          <rect x={2} y={52} width={60} height={11} rx={3} fill="#0b0b12" opacity={0.82} />
+          <text
+            x={32}
+            y={60.2}
+            textAnchor="middle"
+            fontSize={label.length <= 4 ? 9 : label.length <= 8 ? 7.4 : 6}
+            fontFamily="'JetBrains Mono', monospace"
+            fill="#e8e8f2"
+            fontWeight="bold"
+            letterSpacing="0.3"
+          >
+            {label}
+          </text>
+        </g>
+      )}
     </svg>
   );
 }
 
-function renderShape(category: PartCategory, image: string, accent: string) {
+function renderShape(category: PartCategory, accent: string) {
   switch (category) {
     case "cpu":
-      return <CpuShape accent={accent} brand={image} />;
+      return <CpuShape accent={accent} />;
     case "motherboard":
-      return <MotherboardShape accent={accent} brand={image} />;
+      return <MotherboardShape accent={accent} />;
     case "gpu":
       return <GpuShape accent={accent} />;
     case "ram":
@@ -81,24 +128,7 @@ function renderShape(category: PartCategory, image: string, accent: string) {
 
 const EDGE = "#e8e8f2";
 
-function BrandText({ x, y, text, accent }: { x: number; y: number; text: string; accent: string }) {
-  return (
-    <text
-      x={x}
-      y={y}
-      textAnchor="middle"
-      fontSize={text.length > 6 ? 7 : 8}
-      fontFamily="'JetBrains Mono', monospace"
-      fill={accent}
-      fontWeight="bold"
-      style={{ textTransform: "uppercase" }}
-    >
-      {text}
-    </text>
-  );
-}
-
-function CpuShape({ accent, brand }: { accent: string; brand: string }) {
+function CpuShape({ accent }: { accent: string }) {
   return (
     <g>
       {/* Pines */}
@@ -119,13 +149,12 @@ function CpuShape({ accent, brand }: { accent: string; brand: string }) {
       <rect x={18} y={17} width={28} height={30} rx={3} fill="#1f1f2e" />
       {/* Die */}
       <rect x={23} y={22} width={18} height={18} rx={2} fill={accent} opacity={0.9} />
-      <rect x={23} y={22} width={18} height={9} rx={2} fill="#ffffff" opacity={0.18} />
-      <BrandText x={32} y={58} text={brand} accent={EDGE} />
+      <rect x={23} y={22} width={18} height={9} rx={2} fill="#ffffff" opacity={0.18} />
     </g>
   );
 }
 
-function MotherboardShape({ accent, brand }: { accent: string; brand: string }) {
+function MotherboardShape({ accent }: { accent: string }) {
   return (
     <g>
       <rect x={10} y={8} width={44} height={44} rx={4} fill="#101621" stroke={EDGE} strokeWidth={1.2} />
@@ -140,8 +169,7 @@ function MotherboardShape({ accent, brand }: { accent: string; brand: string }) 
       <rect x={14} y={44} width={26} height={3} rx={1.5} fill={accent} opacity={0.35} />
       {/* VRM + chipset */}
       <rect x={14} y={14} width={10} height={6} rx={1} fill="#2a3448" />
-      <rect x={30} y={36} width={12} height={12} rx={2} fill="#202a3c" stroke={EDGE} strokeWidth={0.8} />
-      <BrandText x={22} y={58} text={brand} accent={EDGE} />
+      <rect x={30} y={36} width={12} height={12} rx={2} fill="#202a3c" stroke={EDGE} strokeWidth={0.8} />
     </g>
   );
 }

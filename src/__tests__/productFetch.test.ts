@@ -101,6 +101,40 @@ describe("fetchProductDraft", () => {
     expect(calls[1].headers["x-respond-with"]).toBeUndefined();
   });
 
+  it("usa la ficha móvil de Amazon, que el lector sí puede abrir", async () => {
+    const amazonJson = {
+      data: {
+        title: "AMD Ryzen 7 7800X3D Processor with 3D V-Cache Technology",
+        metadata: { "og:image": "https://m.media-amazon.com/images/I/cpu.jpg" },
+        content: [
+          "AMD Ryzen 7 7800X3D Processor with 3D V-Cache Technology",
+          "",
+          "€263.64€263.64",
+          "",
+          "€3.99 delivery",
+          "",
+          "Añadir a la cesta",
+        ].join("\n"),
+      },
+    };
+    const desktop = "https://www.amazon.es/AMD-Ryzen-7800X3D-procesador-escritorio/dp/B0BTZB7F88";
+    const calls = stubFetch((call) =>
+      isReader(call)
+        ? response(JSON.stringify(amazonJson))
+        : response("403", 403),
+    );
+
+    const outcome = await fetchProductDraft(desktop);
+
+    expect(outcome.status).toBe("ok");
+    if (outcome.status !== "ok") return;
+    expect(outcome.transport).toBe("readerProxy");
+    expect(outcome.draft.price).toBe(263.64);
+    // La pieza guarda la URL del usuario, no la móvil que se pidió al lector.
+    expect(outcome.draft.url).toBe(desktop);
+    expect(calls[1].url).toBe("https://r.jina.ai/https://www.amazon.es/gp/aw/d/B0BTZB7F88");
+  });
+
   it("prueba el lector si el directo responde pero sin precio", async () => {
     const noPrice =
       '<!doctype html><html><head><title>Producto | TiendaX</title></head><body>' +

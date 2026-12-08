@@ -1,5 +1,6 @@
 import type { Part, PartCategory } from "../../types";
 import { DEFAULT_CURRENCY } from "../money";
+import { detectBrand } from "./brand";
 import type { ProductDraft } from "./types";
 
 /** Acento por categoría, alineado con el catálogo local. */
@@ -47,7 +48,9 @@ export function draftToPart(draft: ProductDraft, edits: PartEdits = {}): Part {
   const category = edits.category ?? draft.category ?? "gpu";
   const price = edits.price ?? draft.price ?? 0;
   const name = (edits.name ?? draft.title).trim() || draft.store;
-  const brand = (edits.brand ?? draft.brand ?? "").trim() || draft.store;
+  // La marca del título es la que pinta la miniatura cuando la ficha no
+  // publica `brand` (muchas tiendas solo lo esconden en el nombre).
+  const brand = (edits.brand ?? draft.brand ?? detectBrand(draft.title) ?? "").trim() || draft.store;
 
   return {
     id: customPartId(draft.url),

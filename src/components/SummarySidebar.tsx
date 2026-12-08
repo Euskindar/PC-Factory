@@ -95,6 +95,8 @@ export function SummarySidebar({ build }: SummarySidebarProps) {
                     accent={part.accent}
                     size={30}
                     imageUrl={part.imageUrl}
+                    brand={part.brand}
+                    store={part.source?.store}
                   />
                 ) : (
                   <span className="pf-sum-dot" aria-hidden="true" />

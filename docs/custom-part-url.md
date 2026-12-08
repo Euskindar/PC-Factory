@@ -166,6 +166,29 @@ geografía o motor (`X-Proxy`, `X-Locale`, `x-respond-with`) no son seguras para
 extractor comprueba que el texto mencione el título (`mentionsTitle`) y, si no, avisa de que
 la tienda enseñó otra página en lugar de aceptar un precio ajeno.
 
+### 4.3 Ficha de enlace: variantes, bloqueo del formulario y miniatura
+
+Tres ajustes posteriores, medidos con enlaces reales:
+
+**Amazon necesita la ficha móvil.** La URL de escritorio (`/dp/ASIN`) devuelve al lector una
+página de error («Lo sentimos.»), mientras que `/gp/aw/d/ASIN` se lee con el mismo lector y
+trae el precio (`€263,64` en el Ryzen 7 7800X3D). `readerCandidates` prueba primero la móvil
+y deja la original como respaldo; la pieza y el PDF guardan siempre la URL que pegó el usuario.
+
+**Una lectura fiable bloquea el formulario.** Si el enlace se leyó con precio, nombre y
+categoría quedan fijados y solo se puede confirmar el importe cuando no se obtuvo del enlace
+(`urlFormState`). Sin lectura, el formulario manual sigue completo.
+
+**Miniatura en cascada.** Cada componente usa, por este orden:
+
+1. La foto del producto (`imageUrl`) si la tienda la publica.
+2. El logo de la tienda del enlace (favicon del dominio) si la foto no carga.
+3. El icono SVG de la categoría con la marca detectada en el título debajo
+   (`detectBrand`: «ASUS» en una gráfica ASUS, «Intel» en un procesador Intel).
+
+El fallo de cada recurso se recuerda por URL, no con un booleano: al cambiar de pieza en la
+misma caja, la foto nueva se intenta otra vez.
+
 ### Conclusiones
 
 1. **Nadie resuelve "cualquier tienda" con una sola heurística.** Los proyectos serios

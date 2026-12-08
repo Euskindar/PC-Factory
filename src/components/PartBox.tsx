@@ -186,6 +186,8 @@ export function PartBox({ category }: PartBoxProps) {
                 image={selected.image}
                 accent={selected.accent}
                 imageUrl={selected.imageUrl}
+                brand={selected.brand}
+                store={selected.source?.store}
               />
             ) : (
               <div className="pf-box-thumb-empty" aria-hidden="true">
@@ -393,6 +395,8 @@ function OptionRow({ part, selectedId, issues, onPick }: OptionRowProps) {
             accent={part.accent}
             size={40}
             imageUrl={part.imageUrl}
+            brand={part.brand}
+            store={part.source?.store}
           />
         </div>
 
@@ -459,6 +463,8 @@ function CustomPartRow({
             accent={part.accent}
             size={40}
             imageUrl={part.imageUrl}
+            brand={part.brand}
+            store={part.source?.store}
           />
         </div>
         <div className="pf-option-body">

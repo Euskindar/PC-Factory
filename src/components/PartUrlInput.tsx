@@ -4,6 +4,7 @@ import { CATEGORY_LABELS, CATEGORY_ORDER } from "../types";
 import { fetchProductDraft } from "../data/productUrl/fetch";
 import { parsePrice } from "../data/productUrl/price";
 import { draftToPart } from "../data/productUrl/toPart";
+import { urlFormState } from "../data/productUrl/formState";
 import type { ProductDraft } from "../data/productUrl/types";
 import { formatMoney } from "../data/money";
 import { useBuildStore } from "../store/useBuildStore";
@@ -178,6 +179,10 @@ export function PartUrlInput() {
       : draft.candidates
     : [];
 
+  // Con la ficha leída, el nombre y la categoría no se tocan. El precio solo
+  // se confirma a mano cuando no se pudo obtener del enlace.
+  const form = urlFormState(draft);
+
   return (
     <section className="pf-url" aria-label="Añadir un componente por enlace">
       <form className="pf-url-bar" onSubmit={handleSubmit}>
@@ -212,7 +217,7 @@ export function PartUrlInput() {
 
       <p className="pf-url-hint" aria-live="polite">
         {loading
-          ? "Leyendo la tienda… puede tardar hasta 25 s si el sitio responde lento."
+          ? "Leyendo la tienda… puede tardar hasta 30 s si el sitio responde lento."
           : added ??
             "Pegamos el nombre, el precio y la imagen de la página. Siempre podrás corregirlos antes de añadirlo."}
       </p>
@@ -227,6 +232,8 @@ export function PartUrlInput() {
                 accent="#8b5cf6"
                 size={48}
                 imageUrl={preview}
+                brand={draft?.brand}
+                store={draft?.store ?? hostnameOf(url)}
               />
             </div>
             <div className="pf-url-card-title">
@@ -251,6 +258,15 @@ export function PartUrlInput() {
             </p>
           )}
 
+          {!form.nameEditable && (
+            <p className="pf-url-lock" role="status">
+              Datos leídos de la tienda: nombre y categoría fijados.
+              {form.priceEditable
+                ? " Solo falta confirmar el precio."
+                : " El precio también viene del enlace."}
+            </p>
+          )}
+
           {foreignCurrency && (
             <p className="pf-url-note">
               La tienda publica el precio en {foreignCurrency}. Se guardará el importe que
@@ -266,6 +282,7 @@ export function PartUrlInput() {
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Nombre del componente"
                 aria-invalid={name.trim().length === 0}
+                readOnly={!form.nameEditable}
               />
             </label>
 
@@ -278,6 +295,7 @@ export function PartUrlInput() {
                 onChange={(e) => setPrice(e.target.value)}
                 placeholder="0,00"
                 aria-invalid={priceValue === null}
+                readOnly={!form.priceEditable}
               />
             </label>
 
@@ -286,6 +304,7 @@ export function PartUrlInput() {
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value as PartCategory)}
+                disabled={!form.categoryEditable}
               >
                 {CATEGORY_ORDER.map((cat) => (
                   <option key={cat} value={cat}>
@@ -296,7 +315,7 @@ export function PartUrlInput() {
             </label>
           </div>
 
-          {alternatives.length > 1 && (
+          {form.priceEditable && alternatives.length > 1 && (
             <div className="pf-url-candidates">
               <span className="pf-url-candidates-label">Precios encontrados</span>
               <div className="pf-url-chips">

@@ -1,4 +1,5 @@
 import { extractJinaProduct, extractProduct } from "./extract";
+import { readerCandidates } from "./stores";
 import type { ProductDraft } from "./types";
 
 /**
@@ -24,7 +25,9 @@ export type FetchOutcome =
   | { status: "error"; reason: FetchFailure; message: string; draft?: ProductDraft };
 
 const DIRECT_TIMEOUT_MS = 8000;
-const PROXY_TIMEOUT_MS = 25000;
+const PROXY_TIMEOUT_MS = 18000;
+/** Variantes por tienda (Amazon móvil): no deben alargar tanto la espera. */
+const FALLBACK_TIMEOUT_MS = 12000;
 
 /** Lector público que renderiza la página y la devuelve como texto/JSON. */
 const READER_PROXY = "https://r.jina.ai/";
@@ -160,35 +163,64 @@ export async function fetchProductDraft(rawUrl: string): Promise<FetchOutcome> {
     }
   }
 
-  const proxied = await fetchReaderJson(url.href, PROXY_TIMEOUT_MS);
-  if (proxied.ok) {
+  // Algunas tiendas necesitan una URL distinta (Amazon: móvil en vez de
+  // escritorio). El borrador se construye siempre con la URL del usuario para
+  // que la pieza y el PDF guarden el enlace que pegó.
+  const candidates = readerCandidates(url);
+  let partial: ProductDraft | null = null;
+  let failure: FetchFailure = "blocked";
+
+  for (const [index, candidate] of candidates.entries()) {
+    const proxied = await fetchReaderJson(
+      candidate.href,
+      index === 0 ? PROXY_TIMEOUT_MS : FALLBACK_TIMEOUT_MS,
+    );
+    if (!proxied.ok) {
+      failure = proxied.reason;
+      continue;
+    }
+
     const draft = extractJinaProduct(proxied.data, url.href);
-    if (draft) {
-      // Antes que el precio importa saber si el texto es de *esta* ficha: con
-      // una página de recomendados, cualquier importe es de otro producto.
-      if (!mentionsTitle(readerContent(proxied.data), draft.title)) {
-        return {
+    if (!draft) {
+      failure = "not-a-product";
+      continue;
+    }
+
+    // Antes que el precio importa saber si el texto es de *esta* ficha: con
+    // una página de recomendados, cualquier importe es de otro producto.
+    if (!mentionsTitle(readerContent(proxied.data), draft.title)) {
+      partial ??= draft;
+      failure = "region";
+      continue;
+    }
+
+    if (hasPrice(draft)) {
+      return { status: "ok", draft, transport: "readerProxy" };
+    }
+
+    partial ??= draft;
+    failure = "not-a-product";
+  }
+
+  if (partial) {
+    return failure === "region"
+      ? {
           status: "error",
           reason: "region",
           message:
             "La tienda ha enseñado al lector otra página (suele cambiar según el país). Revisa el nombre y escribe el precio a mano.",
-          draft,
+          draft: partial,
+        }
+      : {
+          status: "error",
+          reason: "not-a-product",
+          message:
+            "Se leyó la página, pero el precio no aparece en el texto. Revisa el nombre y completa el precio.",
+          draft: partial,
         };
-      }
-      if (hasPrice(draft)) {
-        return { status: "ok", draft, transport: "readerProxy" };
-      }
-      return {
-        status: "error",
-        reason: "not-a-product",
-        message:
-          "Se leyó la página, pero el precio no aparece en el texto. Revisa los datos y completa el precio.",
-        draft,
-      };
-    }
   }
 
-  if (!proxied.ok && proxied.reason === "network") {
+  if (failure === "network") {
     return {
       status: "error",
       reason: "network",
