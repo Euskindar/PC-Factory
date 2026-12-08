@@ -4,7 +4,8 @@ import { CATEGORY_LABELS, CATEGORY_ORDER } from "../types";
 import { fetchProductDraft } from "../data/productUrl/fetch";
 import { parsePrice } from "../data/productUrl/price";
 import { draftToPart } from "../data/productUrl/toPart";
-import { urlFormState } from "../data/productUrl/formState";
+import { hasProductTitle, urlFormState } from "../data/productUrl/formState";
+import { SPEC_FIELDS, parseSpecs } from "../data/productUrl/specFields";
 import type { ProductDraft } from "../data/productUrl/types";
 import { formatMoney } from "../data/money";
 import { useBuildStore } from "../store/useBuildStore";
@@ -38,6 +39,10 @@ export function PartUrlInput() {
   const [loading, setLoading] = useState(false);
   /** `true` cuando el formulario manual está abierto. */
   const [manual, setManual] = useState(false);
+  /** Alta sin enlace: solo datos y características escritos a mano. */
+  const [manualEntry, setManualEntry] = useState(false);
+  const [store, setStore] = useState("");
+  const [specs, setSpecs] = useState<Record<string, string>>({});
   const [added, setAdded] = useState<string | null>(null);
 
   const [name, setName] = useState("");
@@ -48,12 +53,22 @@ export function PartUrlInput() {
     draft?.currency && draft.currency !== "EUR" ? draft.currency : undefined;
   const [category, setCategory] = useState<PartCategory>("gpu");
 
-  const showForm = manual || draft !== null;
+  const showForm = manual || manualEntry || draft !== null;
+  // Sin una ficha con título no hay datos que bloquear: se pueden rellenar
+  // las características que hacen válida la pieza para la compatibilidad.
+  const showSpecs = !draft || !hasProductTitle(draft);
+  const storeLabel = manualEntry
+    ? store.trim() || "Manual"
+    : draft
+      ? draft.store
+      : hostnameOf(url);
   const priceValue = toPrice(price);
   const valid = name.trim().length > 0 && priceValue !== null;
 
   function seedFrom(d: ProductDraft) {
-    setName(d.title);
+    // El título de relleno (el dominio de la tienda) no es un nombre: se deja
+    // vacío para que el usuario lo escriba.
+    setName(hasProductTitle(d) ? d.title : "");
     setPrice(d.price !== null ? String(d.price) : "");
     setCategory(d.category ?? "gpu");
   }
@@ -68,6 +83,7 @@ export function PartUrlInput() {
     setAdded(null);
     setDraft(null);
     setManual(false);
+    setManualEntry(false);
 
     // Comprobar caché de 24 h antes de salir a la red.
     const cachedEntry = useBuildStore.getState().getCachedUrl(target);
@@ -97,6 +113,7 @@ export function PartUrlInput() {
       };
       setDraft(cachedDraft);
       seedFrom(cachedDraft);
+      if (!hasProductTitle(cachedDraft)) setStore(cachedEntry.store);
       return;
     }
 
@@ -106,6 +123,7 @@ export function PartUrlInput() {
     if (outcome.status === "ok") {
       setDraft(outcome.draft);
       seedFrom(outcome.draft);
+      if (!hasProductTitle(outcome.draft)) setStore(outcome.draft.store);
       // Guardar en caché de 24 h. También las lecturas sin precio: nombre,
       // imagen y categoría siguen siendo válidos y evitan teclearlos otra vez.
       remember(target, outcome.draft);
@@ -119,11 +137,13 @@ export function PartUrlInput() {
     if (outcome.draft) {
       setDraft(outcome.draft);
       seedFrom(outcome.draft);
+      if (!hasProductTitle(outcome.draft)) setStore(outcome.draft.store);
       remember(target, outcome.draft);
     } else {
       setName("");
       setPrice("");
       setCategory("gpu");
+      setStore(hostnameOf(target));
     }
   }
 
@@ -150,10 +170,12 @@ export function PartUrlInput() {
     if (!valid || priceValue === null) return;
 
     const base: ProductDraft = draft ?? {
-      url: url.trim(),
-      store: hostnameOf(url.trim()),
-      title: "",
-      price: null,
+      url: manualEntry ? "" : url.trim(),
+      store:
+        store.trim() ||
+        (manualEntry ? "Manual" : hostnameOf(url.trim())),
+      title: name.trim(),
+      price: priceValue,
       candidates: [],
     };
 
@@ -162,23 +184,45 @@ export function PartUrlInput() {
         name: name.trim(),
         price: priceValue,
         category,
+        specs: showSpecs ? parseSpecs(category, specs) : undefined,
       }),
     );
 
     setAdded("Añadido a " + CATEGORY_LABELS[category].toLowerCase());
     setDraft(null);
     setManual(false);
+    setManualEntry(false);
     setError(null);
     setUrl("");
     setName("");
     setPrice("");
+    setStore("");
+    setSpecs({});
+  }
+
+  /** Abre la ficha vacía para escribir un componente sin enlace. */
+  function openManual() {
+    setDraft(null);
+    setManual(false);
+    setManualEntry(true);
+    setError(null);
+    setAdded(null);
+    setUrl("");
+    setName("");
+    setPrice("");
+    setCategory("gpu");
+    setStore("");
+    setSpecs({});
   }
 
   function handleCancel() {
     setDraft(null);
     setManual(false);
+    setManualEntry(false);
     setError(null);
     setUrl("");
+    setStore("");
+    setSpecs({});
   }
 
   const preview = draft?.imageUrl;
@@ -235,6 +279,12 @@ export function PartUrlInput() {
             "Pegamos el nombre, el precio y la imagen de la página. Siempre podrás corregirlos antes de añadirlo."}
       </p>
 
+      {!showForm && (
+        <button type="button" className="pf-url-manual" onClick={openManual}>
+          Sin enlace: añadir a mano
+        </button>
+      )}
+
       {showForm && (
         <form className="pf-url-card" onSubmit={handleAdd}>
           <div className="pf-url-card-head">
@@ -246,14 +296,18 @@ export function PartUrlInput() {
                 size={48}
                 imageUrl={preview}
                 brand={draft?.brand}
-                store={draft?.store ?? hostnameOf(url)}
+                store={
+                  manualEntry
+                    ? undefined
+                    : draft?.store ?? (store.trim() || hostnameOf(url))
+                }
               />
             </div>
             <div className="pf-url-card-title">
-              <span className="pf-url-store">
-                {draft ? draft.store : hostnameOf(url)}
+              <span className="pf-url-store">{storeLabel}</span>
+              <span className="pf-url-badge">
+                {showSpecs ? "datos a mano" : "specs sin verificar"}
               </span>
-              <span className="pf-url-badge">specs sin verificar</span>
             </div>
             <button
               type="button"
@@ -274,9 +328,9 @@ export function PartUrlInput() {
           {!form.nameEditable && (
             <p className="pf-url-lock" role="status">
               Datos leídos de la tienda: nombre y categoría fijados.
-              {form.priceEditable
-                ? " Solo falta confirmar el precio."
-                : " El precio también viene del enlace."}
+              {form.priceFromLink
+                ? " El precio viene del enlace, pero puedes ajustarlo."
+                : " Solo falta confirmar el precio."}
             </p>
           )}
 
@@ -308,7 +362,6 @@ export function PartUrlInput() {
                 onChange={(e) => setPrice(e.target.value)}
                 placeholder="0,00"
                 aria-invalid={priceValue === null}
-                readOnly={!form.priceEditable}
               />
             </label>
 
@@ -328,7 +381,64 @@ export function PartUrlInput() {
             </label>
           </div>
 
-          {form.priceEditable && alternatives.length > 1 && (
+          {showSpecs && (
+            <>
+              <div className="pf-url-fields">
+                <label className="pf-url-field pf-url-field-wide">
+                  <span>Tienda (opcional)</span>
+                  <input
+                    value={store}
+                    onChange={(e) => setStore(e.target.value)}
+                    placeholder="Dónde lo compras"
+                  />
+                </label>
+              </div>
+
+              <div className="pf-url-specs">
+                <span className="pf-url-specs-label">
+                  Características (opcional, mejoran la compatibilidad)
+                </span>
+                <div className="pf-url-fields">
+                  {SPEC_FIELDS[category].map((field) => (
+                    <label className="pf-url-field" key={field.key}>
+                      <span>
+                        {field.label}
+                        {field.unit ? ` (${field.unit})` : ""}
+                      </span>
+                      {field.kind === "select" ? (
+                        <select
+                          value={specs[field.key] ?? ""}
+                          onChange={(e) =>
+                            setSpecs((prev) => ({ ...prev, [field.key]: e.target.value }))
+                          }
+                        >
+                          <option value="">—</option>
+                          {field.options?.map((option) => (
+                            <option key={option} value={option}>
+                              {option}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          value={specs[field.key] ?? ""}
+                          inputMode={field.kind === "number" ? "decimal" : undefined}
+                          onChange={(e) =>
+                            setSpecs((prev) => ({ ...prev, [field.key]: e.target.value }))
+                          }
+                          placeholder={
+                            field.placeholder ?? (field.kind === "number" ? "0" : undefined)
+                          }
+                        />
+                      )}
+                    </label>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+
+          {alternatives.length > 1 && (
             <div className="pf-url-candidates">
               <span className="pf-url-candidates-label">Precios encontrados</span>
               <div className="pf-url-chips">

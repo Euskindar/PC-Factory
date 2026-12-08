@@ -1767,6 +1767,24 @@ html {
   line-height: 1.4;
 }
 
+/* Alta sin enlace: mismo formulario, con las características a mano. */
+.pf-url-manual {
+  display: inline-block;
+  margin: 8px 0 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.pf-url-manual:hover {
+  text-decoration: underline;
+}
+
 /* ── Tarjeta de confirmación ── */
 
 .pf-url-card {
@@ -1949,6 +1967,25 @@ html {
   border-radius: 0 var(--r-sm) var(--r-sm) 0;
   font-size: 0.78rem;
   color: var(--text-dim);
+}
+
+/* Características del alta manual: mismas celdas que nombre/precio/categoría. */
+.pf-url-specs {
+  margin-bottom: 14px;
+}
+
+.pf-url-specs-label {
+  display: block;
+  margin-bottom: 8px;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-dim);
+}
+
+.pf-url-specs .pf-url-fields {
+  margin-bottom: 0;
 }
 
 /* ── Chips de candidatos ── */

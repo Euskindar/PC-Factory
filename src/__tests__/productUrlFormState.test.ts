@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { urlFormState } from "../data/productUrl";
+import { hasProductTitle, urlFormState } from "../data/productUrl";
 import type { ProductDraft } from "../data/productUrl";
 
 function draft(overrides: Partial<ProductDraft> = {}): ProductDraft {
@@ -29,10 +29,24 @@ describe("urlFormState", () => {
     expect(state.categoryEditable).toBe(false);
   });
 
-  it("no deja tocar el precio si salió del enlace", () => {
+  it("deja ajustar el precio aunque salga del enlace", () => {
     const state = urlFormState(draft());
-    expect(state.priceEditable).toBe(false);
+    expect(state.priceEditable).toBe(true);
     expect(state.priceFromLink).toBe(true);
+  });
+
+  it("abre el formulario completo cuando solo se leyó la tienda", () => {
+    const state = urlFormState(draft({ title: "coolmod.com", price: null, candidates: [] }));
+    expect(state.nameEditable).toBe(true);
+    expect(state.categoryEditable).toBe(true);
+    expect(state.priceEditable).toBe(true);
+    expect(state.priceFromLink).toBe(false);
+    expect(hasProductTitle(draft({ title: "coolmod.com" }))).toBe(false);
+  });
+
+  it("considera un título real aunque venga repetido de la tienda", () => {
+    expect(hasProductTitle(draft({ title: "Coolmod RTX 5070" }))).toBe(true);
+    expect(hasProductTitle(draft({ title: "   " }))).toBe(false);
   });
 
   it("solo deja confirmar el precio cuando no se pudo leer", () => {

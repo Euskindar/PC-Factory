@@ -189,6 +189,23 @@ categoría quedan fijados y solo se puede confirmar el importe cuando no se obtu
 El fallo de cada recurso se recuerda por URL, no con un booleano: al cambiar de pieza en la
 misma caja, la foto nueva se intenta otra vez.
 
+### 4.4 Alta manual y precio siempre editable
+
+Reglas definitivas del formulario:
+
+- **Sin título real no hay ficha.** Si el lector devuelve solo el dominio de la tienda (o
+  nada), `hasProductTitle` lo detecta y el formulario se abre completo: nombre, precio,
+  categoría, tienda y características. Antes se bloqueaba el nombre con el dominio como si
+  fuera el producto.
+- **El precio se ajusta siempre**, venga del enlace o no. Nombre y categoría solo se fijan
+  cuando hay una ficha con título de verdad.
+- **Alta manual.** El botón «Sin enlace: añadir a mano» abre el mismo formulario con los
+  campos de características de la categoría (`SPEC_FIELDS`). `parseSpecs` los convierte en
+  campos de `Part` (socket, RAM, longitud, potencia…) y el motor de compatibilidad los usa
+  igual que los del catálogo. Las piezas manuales guardan `source.url` vacío (el PDF no pinta
+  enlace) y `confidence: "manual"`; su id se deriva de categoría, marca y nombre para no
+  duplicarlas.
+
 ### Conclusiones
 
 1. **Nadie resuelve "cualquier tienda" con una sola heurística.** Los proyectos serios
