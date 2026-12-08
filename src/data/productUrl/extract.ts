@@ -88,6 +88,260 @@ export function extractProduct(html: string, rawUrl: string): ProductDraft | nul
   };
 }
 
+/** Payload relevante del lector Jina (JSON). */
+export interface JinaProductData {
+  title?: string;
+  description?: string;
+  url?: string;
+  finalUrl?: string;
+  content?: string;
+  metadata?: Record<string, unknown>;
+}
+
+/**
+ * Extrae un borrador del JSON que devuelve Jina Reader.
+ *
+ * Jina no manda HTML (ni JSON-LD) por CORS sin preflight; su respuesta
+ * JSON trae title, description, metadata (og:image) y content en markdown.
+ * El precio se busca en el markdown: importes con moneda, descartando
+ * cuotas, envíos y precios tachados.
+ */
+export function extractJinaProduct(data: unknown, rawUrl: string): ProductDraft | null {
+  const url = toHttpUrl(rawUrl);
+  if (!url) return null;
+  const payload =
+    isRecord(data) && isRecord(data.data)
+      ? (data.data as JinaProductData)
+      : (data as JinaProductData);
+  if (!isRecord(payload)) return null;
+
+  const metadata = isRecord(payload.metadata) ? payload.metadata : {};
+  const content = typeof payload.content === "string" ? payload.content : "";
+  const rawTitle =
+    asText(payload.title) ??
+    asText(metadata["og:title"]) ??
+    asText(metadata.title) ??
+    asText(metadata["DC.Title"]) ??
+    "";
+  const description =
+    asText(payload.description) ??
+    asText(metadata.description) ??
+    asText(metadata["og:description"]) ??
+    "";
+
+  const imageRaw =
+    asText(metadata["og:image"]) ??
+    asText(metadata["twitter:image"]) ??
+    firstMarkdownImage(content);
+
+  // Muro anti-bot servido como página "normal": no es un producto.
+  if (CHALLENGE.test(rawTitle + " " + content.slice(0, 2000))) return null;
+
+  const candidates = jinaPriceCandidates(content, metadata);
+  const ranked = rankCandidates(candidates);
+  // `jinaPriceCandidates` añade al final las señales más fiables (buy box y,
+  // después, el botón de compra): la última de ellas es el precio elegido.
+  const best = [...candidates].reverse().find((c) => c.confidence === "high") ?? ranked[0];
+
+  if (!rawTitle && ranked.length === 0) return null;
+
+  return {
+    url: url.href,
+    store: url.hostname.replace(/^www\./, ""),
+    title: stripStoreSuffix(rawTitle || storeLabel(url.hostname), url.hostname),
+    price: best ? best.value : null,
+    currency: best?.currency ?? detectCurrency(best?.raw),
+    priceText: best?.raw,
+    imageUrl: normalizeImageUrl(imageRaw, url),
+    brand: brandFromTitle(rawTitle),
+    category: inferCategory([rawTitle, description].join(" ")),
+    candidates: ranked,
+  };
+}
+
+const MARKDOWN_IMAGE = /!\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
+
+function firstMarkdownImage(markdown: string): string | undefined {
+  for (const match of markdown.matchAll(MARKDOWN_IMAGE)) {
+    const src = match[1];
+    if (/^https?:\/\//i.test(src)) return src;
+  }
+  return undefined;
+}
+
+const PRICE_AMOUNT =
+  "\\d[\\d.,\\u00a0\\u202f\\u2009 ]*\\d|\\d";
+const CURRENCY = "(€|EUR|USD|GBP|£|\\$)";
+const PRICE_PATTERNS: Array<{ re: RegExp; amount: number; currency: number }> = [
+  { re: new RegExp("(" + PRICE_AMOUNT + ")\\s*" + CURRENCY, "gi"), amount: 1, currency: 2 },
+  { re: new RegExp(CURRENCY + "\\s*(" + PRICE_AMOUNT + ")", "gi"), amount: 2, currency: 1 },
+];
+
+interface ScannedPrice {
+  raw: string;
+  index: number;
+  currency?: string;
+  value: number;
+}
+
+function scanMarkdownPrices(text: string): ScannedPrice[] {
+  const out: ScannedPrice[] = [];
+  for (const pattern of PRICE_PATTERNS) {
+    pattern.re.lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = pattern.re.exec(text))) {
+      const amount = match[pattern.amount] ?? "";
+      const currencyText = match[pattern.currency];
+      const value = parseLoosePrice(amount);
+      // Un 0 € casi siempre es un artefacto (financiación, "coste 0€").
+      if (value === null || value <= 0) continue;
+      out.push({
+        raw: match[0].trim(),
+        index: match.index,
+        currency: detectCurrency(currencyText ?? match[0]),
+        value,
+      });
+    }
+  }
+  return out.filter(
+    (price, index, list) =>
+      list.findIndex((item) => item.index === price.index && item.value === price.value) === index,
+  );
+}
+
+function parseLoosePrice(raw: string): number | null {
+  const cleaned = raw.replace(/[\u00a0\u202f\u2009]/g, " ").trim();
+  if (!cleaned) return null;
+  if (/[.,]\d{1,2}$/.test(cleaned)) {
+    return parsePrice(cleaned.replace(/ /g, ""));
+  }
+  const spaced = /^(.*?)[ ](\d{1,2})$/.exec(cleaned);
+  if (spaced) return parsePrice(spaced[1].replace(/ /g, "") + "," + spaced[2]);
+  return parsePrice(cleaned.replace(/ /g, ""));
+}
+
+const PRICE_NOISE =
+  /(\bmes\b|meses|cuota|financ|cr[eé]dito|\btae\b|\btin\b|monthly|installment|gastos de env[ií]o|shipping|entrega|ahorro|descuento|dto\.?|impuesto|por ciento|sorteo|plan renove|seguro|garant[ií]a extendida|coste total|importe|\d\s*%|%\s*$)/i;
+
+/**
+ * Señales de que un importe está en la ficha de compra y no en un banner:
+ * las tiendas añaden estas frases justo detrás del precio final.
+ */
+const BUYBOX =
+  /(iva incluido|iva incl\.?|impuestos incluidos|incl\.? iva|env[ií]o gratis|env[ií]o incluido|free shipping|inkl\. mwst)/i;
+
+/** Moneda declarada en los metadatos (`product:price:currency`, `currency`…). */
+function readMetadataCurrency(metadata: Record<string, unknown>): string | undefined {
+  for (const [key, value] of Object.entries(metadata)) {
+    if (!/currency/i.test(key)) continue;
+    const code = detectCurrency(typeof value === "number" ? String(value) : asText(value));
+    if (code) return code;
+  }
+  return undefined;
+}
+
+/** Importes seguidos de "IVA incl." / "envío gratis", agrupados por bloque. */
+function firstBuyBoxPrice(content: string, plausible: ScannedPrice[]): ScannedPrice | null {
+  const hits = plausible.filter((price) => {
+    const after = content.slice(price.index + price.raw.length, price.index + price.raw.length + 90);
+    return BUYBOX.test(after);
+  });
+  if (hits.length === 0) return null;
+
+  const clusters: ScannedPrice[][] = [];
+  for (const hit of hits) {
+    const current = clusters[clusters.length - 1];
+    const previous = current?.[current.length - 1];
+    if (current && previous && hit.index - previous.index <= 150) current.push(hit);
+    else clusters.push([hit]);
+  }
+
+  const first = clusters[0];
+  return first[first.length - 1];
+}
+
+function jinaPriceCandidates(
+  content: string,
+  metadata: Record<string, unknown>,
+): PriceCandidate[] {
+  const out: PriceCandidate[] = [];
+  const metaCurrency = readMetadataCurrency(metadata);
+
+  for (const [key, value] of Object.entries(metadata)) {
+    if (!/price|amount/i.test(key)) continue;
+    if (/currency/i.test(key)) continue;
+    const raw = typeof value === "number" ? String(value) : asText(value);
+    if (!raw) continue;
+    const parsed = parseLoosePrice(raw);
+    if (parsed === null || parsed <= 0) continue;
+    out.push({
+      value: parsed,
+      currency: detectCurrency(raw) ?? metaCurrency,
+      raw,
+      source: "jina",
+      confidence: "medium",
+    });
+  }
+
+  // Importes que no son el precio del producto: cuotas, financiación, envíos,
+  // sorteos, ejemplos de crédito… La ventana es amplia porque esa letra pequeña
+  // vive en párrafos largos ("EJEMPLO PARA UNA COMPRA FINANCIADA… 654€").
+  const plausible: ScannedPrice[] = [];
+  for (const price of scanMarkdownPrices(content)) {
+    // La letra pequeña va en su propia línea; mirar más allá confundiría el
+    // "Dto. 15%" de la ficha con una cuota.
+    const lineStart = content.lastIndexOf("\n", price.index) + 1;
+    const lineEnd = content.indexOf("\n", price.index + price.raw.length);
+    const line = content.slice(lineStart, lineEnd === -1 ? content.length : lineEnd);
+    if (PRICE_NOISE.test(line)) continue;
+    plausible.push(price);
+    out.push({
+      value: price.value,
+      currency: price.currency,
+      raw: price.raw,
+      source: "jina",
+      confidence: "low",
+    });
+  }
+
+  // Importe pegado a la ficha de compra (IVA, envío incluido…). Las tiendas
+  // repiten ese patrón en cada tarjeta de recomendados, así que vale el primer
+  // bloque de precios de la página y, dentro de él, el último importe: es el
+  // precio final cuando delante hay uno tachado.
+  const buyBox = firstBuyBoxPrice(content, plausible);
+  if (buyBox) {
+    out.push({
+      value: buyBox.value,
+      currency: buyBox.currency,
+      raw: buyBox.raw,
+      source: "jina",
+      confidence: "high",
+    });
+  }
+
+  // El importe justo antes del botón de compra es el más fiable de todos, así
+  // que se añade el último para que gane a cualquier otra señal.
+  const cta =
+    /(añadir a la cesta|añadir al carrito|añadir al cesto|comprar ahora|comprar|add to cart|add to basket|add to bag|buy now|in den warenkorb|ajouter au panier|aggiungi al carrello)/i.exec(
+      content,
+    );
+  if (cta) {
+    const before = plausible.filter((price) => price.index < cta.index);
+    const nearest = before[before.length - 1];
+    if (nearest) {
+      out.push({
+        value: nearest.value,
+        currency: nearest.currency,
+        raw: nearest.raw,
+        source: "jina",
+        confidence: "high",
+      });
+    }
+  }
+
+  return out;
+}
+
 // ── URL ─────────────────────────────────────────────────────────────
 
 function toHttpUrl(raw: string): URL | null {

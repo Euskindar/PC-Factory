@@ -4,16 +4,42 @@ import coolmodLd from "./fixtures/coolmod-product.jsonld?raw";
 
 await Promise.resolve();
 
+const URL_ = "https://www.coolmod.com/msi-geforce-rtx-5070-ti-ventus-3x-oc-16gb-gddr7-dlss4/";
+
 const PAGE = `<!doctype html><html><head><script type="application/ld+json">${coolmodLd}</script></head><body></body></html>`;
 const CHALLENGE =
   '<!doctype html><html><head><title>Just a moment...</title></head><body>Verificando</body></html>';
 
+/** Respuesta del lector público, recortada a lo que usa el extractor. */
+const READER_JSON = {
+  code: 200,
+  status: 20000,
+  data: {
+    title: "Tarjeta Gráfica MSI GeForce RTX 5070 Ti VENTUS 3X | COOLMOD",
+    description: "Compra la Tarjeta Gráfica MSI GeForce RTX 5070 Ti VENTUS 3X OC 16GB GDDR7",
+    url: URL_,
+    finalUrl: URL_,
+    metadata: {
+      "og:image": "https://www.coolmod.com/images/product/large/PROD-037764_1.jpg",
+    },
+    content: [
+      "Dto. 15%",
+      "",
+      "1.999,95€",
+      "",
+      "1.699 95€",
+      "",
+      "Añadir a la cesta",
+    ].join("\n"),
+  },
+};
+
 /** Respuesta mínima: solo lo que usa fetchProductDraft. */
-function response(html: string, status = 200) {
+function response(body: string, status = 200) {
   return {
     ok: status >= 200 && status < 300,
     status,
-    text: async () => html,
+    text: async () => body,
   } as unknown as Response;
 }
 
@@ -33,7 +59,7 @@ function stubFetch(handler: (call: Call) => Response | Promise<Response>) {
   return calls;
 }
 
-const URL_ = "https://www.coolmod.com/msi-geforce-rtx-5070-ti-ventus-3x-oc-16gb-gddr7-dlss4/";
+const isReader = (call: Call) => call.url.startsWith("https://r.jina.ai/");
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -55,9 +81,32 @@ describe("fetchProductDraft", () => {
 
   it("cae al lector público cuando la tienda bloquea el fetch directo", async () => {
     const calls = stubFetch((call) =>
-      call.url.startsWith("https://r.jina.ai/")
-        ? response(PAGE)
-        : response("<html>403</html>", 403),
+      isReader(call) ? response(JSON.stringify(READER_JSON)) : response("403", 403),
+    );
+
+    const outcome = await fetchProductDraft(URL_);
+
+    expect(outcome.status).toBe("ok");
+    if (outcome.status !== "ok") return;
+    expect(outcome.transport).toBe("readerProxy");
+    expect(outcome.draft.price).toBe(1699.95);
+    expect(outcome.draft.store).toBe("coolmod.com");
+    expect(outcome.draft.imageUrl).toContain("PROD-037764_1.jpg");
+    expect(calls).toHaveLength(2);
+    expect(calls[1].url).toBe("https://r.jina.ai/" + URL_);
+    // JSON, no HTML: la cabecera segura para CORS evita el preflight.
+    expect(calls[1].headers.Accept).toBe("application/json");
+    expect(calls[1].headers["x-respond-with"]).toBeUndefined();
+  });
+
+  it("prueba el lector si el directo responde pero sin precio", async () => {
+    const noPrice =
+      '<!doctype html><html><head><title>Producto | TiendaX</title></head><body>' +
+      "<h1>Algo</h1><p>" +
+      "contenido de relleno ".repeat(40) +
+      "</p></body></html>";
+    const calls = stubFetch((call) =>
+      isReader(call) ? response(JSON.stringify(READER_JSON)) : response(noPrice),
     );
 
     const outcome = await fetchProductDraft(URL_);
@@ -66,35 +115,55 @@ describe("fetchProductDraft", () => {
     if (outcome.status !== "ok") return;
     expect(outcome.transport).toBe("readerProxy");
     expect(calls).toHaveLength(2);
-    expect(calls[1].url).toBe("https://r.jina.ai/" + URL_);
-    // El HTML es lo que permite leer JSON-LD; el markdown de Jina no sirve.
-    expect(calls[1].headers["x-respond-with"]).toBe("html");
   });
 
   it("no acepta el challenge de Cloudflare como producto", async () => {
-    stubFetch(() => response(CHALLENGE));
+    stubFetch((call) =>
+      isReader(call) ? response(JSON.stringify({ code: 403, data: {} }), 403) : response(CHALLENGE),
+    );
 
     const outcome = await fetchProductDraft("https://www.pccomponentes.com/x");
 
     expect(outcome.status).toBe("error");
     if (outcome.status !== "error") return;
     expect(outcome.reason).toBe("blocked");
+    expect(outcome.draft).toBeUndefined();
   });
 
   it("avisa de que se leyó la página pero no había precio", async () => {
-    // Las páginas reales siempre superan el umbral anti-cuerpo-vacío (400 bytes).
-    const noPrice =
-      '<!doctype html><html><head><title>Producto agotado | TiendaX</title></head><body>' +
-      "<h1>Algo</h1><p>" +
-      "contenido de relleno ".repeat(40) +
-      "</p></body></html>";
-    stubFetch(() => response(noPrice));
+    const noPriceJson = {
+      data: {
+        title: "Monitor agotado | TiendaX",
+        metadata: { "og:image": "https://cdn.example/monitor.jpg" },
+        content: "Producto sin stock. Vuelve pronto.",
+      },
+    };
+    stubFetch((call) =>
+      isReader(call)
+        ? response(JSON.stringify(noPriceJson))
+        : response('<html><body>403</body></html>', 403),
+    );
 
     const outcome = await fetchProductDraft("https://www.tiendax.com/agotado");
 
     expect(outcome.status).toBe("error");
     if (outcome.status !== "error") return;
     expect(outcome.reason).toBe("not-a-product");
+    // El borrador parcial permite prerrellenar el formulario manual.
+    expect(outcome.draft?.title).toBe("Monitor agotado");
+    expect(outcome.draft?.price).toBeNull();
+  });
+
+  it("distingue un fallo de red de un bloqueo de la tienda", async () => {
+    stubFetch(() => {
+      throw new TypeError("Failed to fetch");
+    });
+
+    const outcome = await fetchProductDraft(URL_);
+
+    expect(outcome.status).toBe("error");
+    if (outcome.status !== "error") return;
+    expect(outcome.reason).toBe("network");
   });
 
   it("rechaza una URL que no es http(s) sin salir a la red", async () => {

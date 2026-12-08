@@ -101,25 +101,34 @@ export function PartUrlInput() {
     if (outcome.status === "ok") {
       setDraft(outcome.draft);
       seedFrom(outcome.draft);
-      // Guardar en caché de 24 h.
-      useBuildStore.getState().cacheUrl(target, {
-        title: outcome.draft.title,
-        price: outcome.draft.price ?? 0,
-        currency: outcome.draft.currency ?? "EUR",
-        imageUrl: outcome.draft.imageUrl,
-        store: outcome.draft.store,
-        category: outcome.draft.category ?? "gpu",
-        raw: outcome.draft.priceText ?? "",
-      });
+      // Guardar en caché de 24 h (solo lecturas con precio: una ficha sin
+      // precio no debe quedar cacheada como si valiera 0 €).
+      if (outcome.draft.price !== null) {
+        useBuildStore.getState().cacheUrl(target, {
+          title: outcome.draft.title,
+          price: outcome.draft.price,
+          currency: outcome.draft.currency ?? "EUR",
+          imageUrl: outcome.draft.imageUrl,
+          store: outcome.draft.store,
+          category: outcome.draft.category ?? "gpu",
+          raw: outcome.draft.priceText ?? "",
+        });
+      }
       return;
     }
 
-    // La tienda bloqueó la lectura: mismo formulario, vacío.
+    // Error: el formulario sigue disponible. Si la página se leyó pero sin
+    // precio, se reaprovechan nombre e imagen para no reescribirlos.
     setManual(true);
     setError(outcome.message);
-    setName("");
-    setPrice("");
-    setCategory("gpu");
+    if (outcome.draft) {
+      setDraft(outcome.draft);
+      seedFrom(outcome.draft);
+    } else {
+      setName("");
+      setPrice("");
+      setCategory("gpu");
+    }
   }
 
   function handleAdd(event: React.FormEvent) {
@@ -159,6 +168,15 @@ export function PartUrlInput() {
   }
 
   const preview = draft?.imageUrl;
+
+  // Alternativas de precio del mismo producto: el precio tachado o el PVP
+  // pueden interesar, pero un accesorio o una cuota (28 € en una tarjeta de
+  // 1.699 €) solo confunde. Se descarta lo que no llega a la mitad.
+  const alternatives = draft
+    ? draft.price !== null
+      ? draft.candidates.filter((c) => c.value >= draft.price! / 2)
+      : draft.candidates
+    : [];
 
   return (
     <section className="pf-url" aria-label="Añadir un componente por enlace">
@@ -278,11 +296,11 @@ export function PartUrlInput() {
             </label>
           </div>
 
-          {draft && draft.candidates.length > 1 && (
+          {alternatives.length > 1 && (
             <div className="pf-url-candidates">
               <span className="pf-url-candidates-label">Precios encontrados</span>
               <div className="pf-url-chips">
-                {draft.candidates.slice(0, 4).map((candidate) => {
+                {alternatives.slice(0, 4).map((candidate) => {
                   const selected = priceValue === candidate.value;
                   return (
                     <button

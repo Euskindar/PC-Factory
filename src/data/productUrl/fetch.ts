@@ -1,52 +1,55 @@
-import { extractProduct } from "./extract";
+import { extractJinaProduct, extractProduct } from "./extract";
 import type { ProductDraft } from "./types";
 
 /**
  * Transporte para leer la página de una tienda.
  *
  * F0 (docs/custom-part-url.md §4.1) demostró que ninguna tienda manda
- * `Access-Control-Allow-Origin` y que ningún transporte gana en todas:
- * MediaMarkt solo responde a un fetch directo, Coolmod y Amazon solo a
- * través de Jina, y PCComponentes bloquea a los dos. Por eso esto es una
- * cascada y el resultado incluye por qué falló, para poder ofrecer el
- * formulario manual con un mensaje útil.
+ * `Access-Control-Allow-Origin`: el fetch directo solo sirve para APIs que
+ * ya exponen CORS, y el resto hay que leerlo con el proxy público.
+ *
+ * El proxy se usa en modo JSON (`Accept: application/json`). Pedir el HTML
+ * con `x-respond-with` obliga a un preflight que el navegador no completa
+ * (la petición se queda colgada), así que el extractor trabaja sobre el
+ * markdown que Jina incluye en `data.content`.
  */
 
 export type Transport = "direct" | "readerProxy";
 
-export type FetchFailure =
-  | "bad-url"
-  | "blocked"
-  | "network"
-  | "not-a-product";
+export type FetchFailure = "bad-url" | "blocked" | "network" | "not-a-product";
 
 export type FetchOutcome =
   | { status: "ok"; draft: ProductDraft; transport: Transport }
-  | { status: "error"; reason: FetchFailure; message: string };
+  /** `draft` viene informado cuando se leyó la página pero no el precio. */
+  | { status: "error"; reason: FetchFailure; message: string; draft?: ProductDraft };
 
 const DIRECT_TIMEOUT_MS = 8000;
 const PROXY_TIMEOUT_MS = 25000;
 
-/** Lector público que renderiza la página y la devuelve como HTML. */
+/** Lector público que renderiza la página y la devuelve como texto/JSON. */
 const READER_PROXY = "https://r.jina.ai/";
 
 /** Descarta payloads absurdos (tiendas que devuelven un bundle de 20 MB). */
 const MAX_BODY = 6_000_000;
 
+function withTimeout(timeoutMs: number) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  return { signal: controller.signal, done: () => clearTimeout(timer) };
+}
+
 async function fetchHtml(
   url: string,
   timeoutMs: number,
-  headers: Record<string, string> = {},
 ): Promise<{ ok: true; html: string } | { ok: false; reason: FetchFailure }> {
   if (typeof fetch !== "function") return { ok: false, reason: "network" };
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const { signal, done } = withTimeout(timeoutMs);
   try {
     const response = await fetch(url, {
-      signal: controller.signal,
+      signal,
       redirect: "follow",
-      headers: { Accept: "text/html,application/xhtml+xml", ...headers },
+      headers: { Accept: "text/html,application/xhtml+xml" },
     });
     if (!response.ok) return { ok: false, reason: "blocked" };
     const html = await response.text();
@@ -55,7 +58,41 @@ async function fetchHtml(
   } catch {
     return { ok: false, reason: "network" };
   } finally {
-    clearTimeout(timer);
+    done();
+  }
+}
+
+/**
+ * Pide la página al lector en formato JSON.
+ *
+ * `Accept` es una cabecera segura para CORS, así que no hay preflight y el
+ * navegador no bloquea la respuesta.
+ */
+async function fetchReaderJson(
+  url: string,
+  timeoutMs: number,
+): Promise<{ ok: true; data: unknown } | { ok: false; reason: FetchFailure }> {
+  if (typeof fetch !== "function") return { ok: false, reason: "network" };
+
+  const { signal, done } = withTimeout(timeoutMs);
+  try {
+    const response = await fetch(READER_PROXY + url, {
+      signal,
+      redirect: "follow",
+      headers: { Accept: "application/json" },
+    });
+    if (!response.ok) return { ok: false, reason: "blocked" };
+    const text = await response.text();
+    if (!text) return { ok: false, reason: "blocked" };
+    try {
+      return { ok: true, data: JSON.parse(text.slice(0, MAX_BODY)) };
+    } catch {
+      return { ok: false, reason: "not-a-product" };
+    }
+  } catch {
+    return { ok: false, reason: "network" };
+  } finally {
+    done();
   }
 }
 
@@ -68,9 +105,13 @@ function normalizeUrl(raw: string): URL | null {
   }
 }
 
+function hasPrice(draft: ProductDraft | null): draft is ProductDraft {
+  return draft !== null && draft.candidates.length > 0 && draft.price !== null;
+}
+
 /**
- * Intenta leer el producto: primero directo (funciona en tiendas que sí
- * mandan CORS o en APIs de producto), luego con el lector público.
+ * Intenta leer el producto: primero directo (tiendas con CORS o APIs de
+ * producto), luego con el lector público.
  */
 export async function fetchProductDraft(rawUrl: string): Promise<FetchOutcome> {
   const url = normalizeUrl(rawUrl);
@@ -85,21 +126,15 @@ export async function fetchProductDraft(rawUrl: string): Promise<FetchOutcome> {
   const direct = await fetchHtml(url.href, DIRECT_TIMEOUT_MS);
   if (direct.ok) {
     const draft = extractProduct(direct.html, url.href);
-    if (draft && draft.candidates.length > 0) {
+    if (hasPrice(draft)) {
       return { status: "ok", draft, transport: "direct" };
     }
   }
 
-  const proxied = await fetchHtml(
-    READER_PROXY + url.href,
-    PROXY_TIMEOUT_MS,
-    // Jina devuelve markdown por defecto; pedimos el HTML para poder
-    // leer JSON-LD y microdata.
-    { "x-respond-with": "html" },
-  );
+  const proxied = await fetchReaderJson(url.href, PROXY_TIMEOUT_MS);
   if (proxied.ok) {
-    const draft = extractProduct(proxied.html, url.href);
-    if (draft && draft.candidates.length > 0) {
+    const draft = extractJinaProduct(proxied.data, url.href);
+    if (hasPrice(draft)) {
       return { status: "ok", draft, transport: "readerProxy" };
     }
     if (draft) {
@@ -107,15 +142,25 @@ export async function fetchProductDraft(rawUrl: string): Promise<FetchOutcome> {
         status: "error",
         reason: "not-a-product",
         message:
-          "La página se leyó, pero no se encontró un precio. Puedes rellenarlo a mano.",
+          "Se leyó la página, pero el precio no aparece en el texto. Revisa los datos y completa el precio.",
+        draft,
       };
     }
+  }
+
+  if (!proxied.ok && proxied.reason === "network") {
+    return {
+      status: "error",
+      reason: "network",
+      message:
+        "No se pudo conectar con la tienda ni con el lector. Comprueba tu conexión y rellena los datos a mano.",
+    };
   }
 
   return {
     status: "error",
     reason: "blocked",
     message:
-      "La tienda ha bloqueado la lectura automática (protección anti-bot). Rellena los datos a mano.",
+      "La tienda ha bloqueado la lectura automática. Rellena los datos a mano.",
   };
 }

@@ -124,6 +124,38 @@ Probado contra 5 URLs reales, con `fetch` desde Node (sin CORS) y con `r.jina.ai
 **Conclusión operativa:** el transporte tiene que ser una **cascada** `direct → jina → manual`,
 no un único adaptador. Y aun así hay tiendas que no se podrán leer desde una SPA estática.
 
+### 4.2 F1 — Transporte definitivo (2026-12-08, medido en el navegador)
+
+F0 se hizo desde Node; al probar la misma cascada desde la SPA cambiaron dos cosas:
+
+| Intento | Resultado real |
+|---|---|
+| `fetch` directo a Coolmod / MediaMarkt | `TypeError: Failed to fetch` (CORS: ninguna manda `Access-Control-Allow-Origin`) |
+| `r.jina.ai` sin cabeceras | 200, **markdown** (`Title:`, `Markdown Content:`); inútil para JSON-LD |
+| `r.jina.ai` + `x-respond-with: html` | **cuelga**: el preflight de esa cabecera no se completa desde el navegador |
+| `r.jina.ai` + `Accept: application/json` | **200 JSON**: `data.title`, `data.metadata["og:image"]`, `data.content` (markdown) |
+
+Decisión: **el proxy se usa en modo JSON**, con `Accept: application/json` (cabecera segura
+para CORS, sin preflight). El extractor de Jina (`extractJinaProduct`) trabaja sobre el
+markdown, porque el JSON no trae ni JSON-LD ni microdata.
+
+Heurística de precio sobre markdown, en este orden:
+
+1. **Botón de compra** (`Añadir a la cesta`, `Comprar`…): vale el importe inmediatamente anterior.
+2. **Bloque de ficha**: primer grupo de importes seguidos de `IVA incl.` / `envío gratis`
+   (las tarjetas de recomendados repiten el patrón más abajo); dentro del grupo, el último
+   importe es el final y el primero el tachado.
+3. **Resto**: importes con moneda, descartando los `≤ 0 €` y las líneas con cuotas,
+   financiación, `TAE`/`TIN`, envíos, sorteos o `Dto.` (la letra pequeña va en su propia línea).
+
+Medido con enlaces reales (2026-12-08):
+
+| Enlace | Transporte | Resultado |
+|---|---|---|
+| Coolmod (RTX 5070 Ti) | readerProxy | **1.699,95 €** (tachado 1.999,95), título, `og:image`, categoría `gpu` |
+| MediaMarkt (HP OMEN 16) | readerProxy | **1.965 €** (tachado 2.599), título, imagen |
+| PCComponentes | — | challenge «Just a moment…» → se detecta y se cae al formulario manual vacío |
+
 ### Conclusiones
 
 1. **Nadie resuelve "cualquier tienda" con una sola heurística.** Los proyectos serios
