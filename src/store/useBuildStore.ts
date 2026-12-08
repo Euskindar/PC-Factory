@@ -187,17 +187,26 @@ export const useBuildStore = create<BuildState>()(
           customParts: { ...state.customParts, [part.id]: part },
         })),
 
-      deleteCustomPart: (partId) =>
+      deleteCustomPart: (partId) => {
         set((state) => {
+          const partToDelete = state.customParts[partId];
           const customParts = { ...state.customParts };
           delete customParts[partId];
 
           const build: BuildSelection = { ...state.build };
-          for (const category of CATEGORY_ORDER) {
-            if (build[category]?.id === partId) delete build[category];
+          if (partToDelete) {
+            for (const category of CATEGORY_ORDER) {
+              if (
+                build[category]?.id === partId &&
+                build[category]?.category === partToDelete.category
+              ) {
+                delete build[category];
+              }
+            }
           }
           return { customParts, build };
-        }),
+        });
+      },
 
       refreshFromRepository: () =>
         set((state) => {

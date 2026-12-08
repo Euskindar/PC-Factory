@@ -177,6 +177,9 @@ export function cleanseSelection(build: BuildSelection): {
       const rest: BuildSelection = { ...cleaned };
       delete rest[cat];
       if (getCompatibilityIssues(part, rest).length > 0) {
+        // La placa base es la base de la build: nunca se autoelimina.
+        // En un choque con CPU/RAM/disipador, se elimina la otra pieza.
+        if (cat === "motherboard") continue;
         delete cleaned[cat];
         cleared.push(part);
         changed = true;
