@@ -146,7 +146,16 @@ Heurística de precio sobre markdown, en este orden:
    (las tarjetas de recomendados repiten el patrón más abajo); dentro del grupo, el último
    importe es el final y el primero el tachado.
 3. **Resto**: importes con moneda, descartando los `≤ 0 €` y las líneas con cuotas,
-   financiación, `TAE`/`TIN`, envíos, sorteos o `Dto.` (la letra pequeña va en su propia línea).
+   financiación, `TAE`/`TIN`, envíos, sorteos, `Dto.` o carruseles (`offers from`,
+   `otros vendedores`). La letra pequeña va en su propia línea.
+
+Dos detalles que costaron un precio equivocado en Amazon:
+
+- **Dos importes pegados** (`€95.86 95.86`) se cortan en el primer hueco que sigue a
+  decimales, en vez de fusionarse en `95.869586`.
+- A igual confianza gana **el importe que aparece antes** en la página. Antes se ordenaba
+  por precio y un accesorio de 21 € de un carrusel de recomendados ganaba a la ficha real
+  de 95,86 €.
 
 Medido con enlaces reales (2026-12-08):
 
@@ -175,9 +184,11 @@ página de error («Lo sentimos.»), mientras que `/gp/aw/d/ASIN` se lee con el 
 trae el precio (`€263,64` en el Ryzen 7 7800X3D). `readerCandidates` prueba primero la móvil
 y deja la original como respaldo; la pieza y el PDF guardan siempre la URL que pegó el usuario.
 
-**Una lectura fiable bloquea el formulario.** Si el enlace se leyó con precio, nombre y
-categoría quedan fijados y solo se puede confirmar el importe cuando no se obtuvo del enlace
-(`urlFormState`). Sin lectura, el formulario manual sigue completo.
+**La lectura solo prerrellena; nunca bloquea.** Nombre, categoría y precio se rellenan con lo
+leído, pero los tres siguen editables: si la tienda detecta mal la categoría (una placa B650
+leída como CPU por las menciones a procesadores compatibles) o el título viene sucio, el
+usuario lo corrige antes de añadir. `hasProductTitle` solo decide la etiqueta de la tarjeta
+(«leído del enlace» / «datos a mano»), no bloquea campos.
 
 **Miniatura en cascada.** Cada componente usa, por este orden:
 
@@ -204,8 +215,9 @@ Reglas definitivas del formulario:
 - **Sin título real no hay ficha.** Si el lector devuelve solo el dominio de la tienda (o
   nada), `hasProductTitle` lo detecta y el formulario se abre completo. Antes se bloqueaba el
   nombre con el dominio como si fuera el producto.
-- **El precio se ajusta siempre**, venga del enlace o no. Nombre y categoría solo se fijan
-  cuando hay una ficha con título de verdad.
+- **Los datos se pueden corregir.** Nombre, categoría y precio se prerrellenan con lo leído
+  pero siguen editables: una detección equivocada de categoría se arregla en el mismo
+  formulario.
 - **Validación y saneado** (`data/productUrl/manualEntry.ts`, testeado en
   `productManual.test.ts`): nombre de 3 a 140 caracteres con al menos una letra o dígito;
   precio > 0 y ≤ 100.000 €; tienda ≤ 120 caracteres y, si es enlace, `http(s)` con host real;
@@ -260,9 +272,9 @@ Flujo:
    una URL de producto. Solo si hay ruta/parámetros aparece «Leer enlace»; Enter también lee.
 2. Estado de carga en el propio botón (`Leyendo…`) y `role="alert"` para el error.
 3. **Confirmación** (no se añade nada sin confirmar):
-   - Con lectura fiable, la miniatura y la tienda; nombre y categoría fijados, precio editable.
-   - Precio: si hay varios candidatos, chips con origen y confianza
-     («JSON-LD · alta», «meta og:price · media»…).
+   - Con lectura, la miniatura y la tienda; nombre, precio y categoría prerrellenados y
+     editables para corregir cualquier detección equivocada.
+   - Precio: si hay varios candidatos, chips solo con el importe (sin etiquetas técnicas).
    - Categoría: `<select>` de las 8, con la inferida preseleccionada.
    - Botones: **Añadir a la build** / **Cancelar**.
 4. Al confirmar: `addCustomPart(part)` → se selecciona en su categoría → `cleanseSelection`

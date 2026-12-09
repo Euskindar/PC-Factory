@@ -4,7 +4,7 @@ import { CATEGORY_LABELS, CATEGORY_ORDER } from "../types";
 import { fetchProductDraft } from "../data/productUrl/fetch";
 import { parsePrice } from "../data/productUrl/price";
 import { draftToPart } from "../data/productUrl/toPart";
-import { hasProductTitle, urlFormState } from "../data/productUrl/formState";
+import { hasProductTitle } from "../data/productUrl/formState";
 import {
   MANUAL_LIMITS,
   cleanText,
@@ -237,9 +237,7 @@ export function PartUrlInput() {
       : activeDraft.candidates
     : [];
 
-  // Con la ficha leída, el nombre y la categoría no se tocan. El precio
-  // siempre se puede ajustar.
-  const form = urlFormState(activeDraft);
+  // La lectura solo prerrellena: cualquier dato se puede corregir después.
   const draftBadge =
     activeDraft && hasProductTitle(activeDraft) ? "leído del enlace" : "datos a mano";
 
@@ -254,7 +252,6 @@ export function PartUrlInput() {
           maxLength={MANUAL_LIMITS.nameMax}
           autoComplete="off"
           aria-invalid={Boolean(showNameIssue)}
-          readOnly={!form.nameEditable}
         />
         {showNameIssue && <em className="pf-url-field-error">{nameIssue}</em>}
       </label>
@@ -276,11 +273,7 @@ export function PartUrlInput() {
 
       <label className="pf-url-field">
         <span>Categoría</span>
-        <select
-          value={category}
-          onChange={(e) => setCategory(e.target.value as PartCategory)}
-          disabled={!form.categoryEditable}
-        >
+        <select value={category} onChange={(e) => setCategory(e.target.value as PartCategory)}>
           {CATEGORY_ORDER.map((cat) => (
             <option key={cat} value={cat}>
               {CATEGORY_LABELS[cat]}
@@ -308,7 +301,7 @@ export function PartUrlInput() {
         <form className="pf-url-card pf-url-manual-card" onSubmit={handleAdd} noValidate>
           <p className="pf-url-manual-note">
             Nombre, precio y categoría. Si pegas el enlace de la tienda, lo leemos y rellenamos los
-            datos por ti.
+            datos; puedes corregir cualquiera antes de añadirlo.
           </p>
 
           {activeDraft && (
@@ -334,15 +327,6 @@ export function PartUrlInput() {
           {error && (
             <p className="pf-url-error" role="alert">
               {error}
-            </p>
-          )}
-
-          {!form.nameEditable && (
-            <p className="pf-url-lock" role="status">
-              Datos leídos de la tienda: nombre y categoría fijados.
-              {form.priceFromLink
-                ? " El precio viene del enlace, pero puedes ajustarlo."
-                : " Solo falta confirmar el precio."}
             </p>
           )}
 
@@ -402,20 +386,18 @@ export function PartUrlInput() {
             <div className="pf-url-candidates">
               <span className="pf-url-candidates-label">Precios encontrados</span>
               <div className="pf-url-chips">
-                {alternatives.slice(0, 4).map((candidate) => {
+                {alternatives.slice(0, 4).map((candidate, index) => {
                   const selected = priceValue === candidate.value;
                   return (
                     <button
-                      key={`${candidate.value}-${candidate.source}`}
+                      key={`${candidate.value}-${index}`}
                       type="button"
                       className={`pf-url-chip ${selected ? "on" : ""}`}
-                      title={`${candidate.source} · confianza ${candidate.confidence}`}
                       onClick={() => {
                         setPrice(String(candidate.value));
                       }}
                     >
                       {formatMoney(candidate.value)}
-                      <span className="pf-url-chip-source">{candidate.source}</span>
                     </button>
                   );
                 })}

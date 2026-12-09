@@ -157,6 +157,19 @@ describe("extractJinaProduct", () => {
     expect(draft?.candidates).toHaveLength(0);
   });
 
+  it("corta importes pegados y descarta carruseles de recomendados", () => {
+    const draft = extractJinaProduct(
+      readerJson(["95.86€", "95.86€", "23 offers from €2120€21 20", "En stock"].join("\n\n")),
+      URL_,
+    );
+
+    expect(draft?.price).toBe(95.86);
+    const values = draft?.candidates.map((c) => c.value) ?? [];
+    expect(values).toContain(95.86);
+    expect(values).not.toContain(21.2);
+    expect(values.some((value) => value > 1_000_000)).toBe(false);
+  });
+
   it("no confunde un challenge anti-bot con un producto", () => {
     const draft = extractJinaProduct(
       readerJson("Verificando que no eres un robot.", { title: "Just a moment..." }),

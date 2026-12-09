@@ -2,8 +2,7 @@ export { extractJinaProduct, extractProduct } from "./extract";
 export { fetchProductDraft } from "./fetch";
 export type { FetchFailure, FetchOutcome, Transport } from "./fetch";
 export { customPartId, draftToPart } from "./toPart";
-export { hasProductTitle, urlFormState } from "./formState";
-export type { UrlFormState } from "./formState";
+export { hasProductTitle } from "./formState";
 export {
   amazonAsin,
   knownStoreHost,

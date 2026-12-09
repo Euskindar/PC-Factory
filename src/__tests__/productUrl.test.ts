@@ -55,6 +55,8 @@ describe("inferCategory", () => {
     ["Corsair RM850x 850W 80 Plus Gold", "psu"],
     ["Noctua NH-D15 chromax.black", "cooler"],
     ["ASUS ROG STRIX B650E-F GAMING WIFI", "motherboard"],
+    ["Placa base GIGABYTE B650 Eagle compatible con procesadores Ryzen", "motherboard"],
+    ["Procesador AMD Ryzen 9 9950X con placa base recomendada", "cpu"],
     ["NZXT H7 Flow", undefined],
     ["", undefined],
   ];

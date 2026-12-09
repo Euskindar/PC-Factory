@@ -89,6 +89,10 @@ const CONFIDENCE_ORDER: Record<PriceCandidate["confidence"], number> = {
 /**
  * Deduplica por importe y deja primero los de mayor confianza.
  *
+ * Dentro de la misma confianza se conserva el orden en que aparecieron en la
+ * página: el precio del producto suele ir antes que los carruseles de
+ * recomendados, y ordenar por importe elegía el accesorio más barato.
+ *
  * Se deduplica solo por valor (no por moneda) porque el mismo precio
  * suele aparecer con y sin moneda según el extractor; en ese caso se
  * conserva el candidato con moneda y la confianza más alta.
@@ -115,6 +119,6 @@ export function rankCandidates(candidates: PriceCandidate[]): PriceCandidate[] {
   }
 
   return [...byValue.values()].sort(
-    (a, b) => CONFIDENCE_ORDER[a.confidence] - CONFIDENCE_ORDER[b.confidence] || a.value - b.value,
+    (a, b) => CONFIDENCE_ORDER[a.confidence] - CONFIDENCE_ORDER[b.confidence],
   );
 }

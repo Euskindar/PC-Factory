@@ -188,13 +188,30 @@ interface ScannedPrice {
   value: number;
 }
 
+/**
+ * Un importe pegado a otro ("95.86 95.86", dos precios sin separador) se
+ * corta en el primer hueco que ya sigue a decimales. Los miles con espacio
+ * ("1.699 95" o "1 299,95") no se rompen: ahí el tramo izquierdo no termina
+ * en dos decimales.
+ */
+function trimGluedAmount(amount: string): string {
+  const parts = amount.split(/[ \u00a0\u202f\u2009]+/);
+  if (parts.length < 2) return amount;
+  let kept = parts[0];
+  for (let i = 1; i < parts.length; i++) {
+    if (/[.,]\d{1,2}$/.test(kept)) break;
+    kept += " " + parts[i];
+  }
+  return kept;
+}
+
 function scanMarkdownPrices(text: string): ScannedPrice[] {
   const out: ScannedPrice[] = [];
   for (const pattern of PRICE_PATTERNS) {
     pattern.re.lastIndex = 0;
     let match: RegExpExecArray | null;
     while ((match = pattern.re.exec(text))) {
-      const amount = match[pattern.amount] ?? "";
+      const amount = trimGluedAmount(match[pattern.amount] ?? "");
       const currencyText = match[pattern.currency];
       const value = parseLoosePrice(amount);
       // Un 0 € casi siempre es un artefacto (financiación, "coste 0€").
@@ -225,7 +242,7 @@ function parseLoosePrice(raw: string): number | null {
 }
 
 const PRICE_NOISE =
-  /(\bmes\b|meses|cuota|financ|cr[eé]dito|\btae\b|\btin\b|monthly|installment|gastos de env[ií]o|shipping|delivery|entrega|ahorro|descuento|dto\.?|impuesto|por ciento|sorteo|plan renove|seguro|garant[ií]a extendida|coste total|importe|\d\s*%|%\s*$)/i;
+  /(\bmes\b|meses|cuota|financ|cr[eé]dito|\btae\b|\btin\b|monthly|installment|gastos de env[ií]o|shipping|delivery|entrega|ahorro|descuento|dto\.?|impuesto|por ciento|sorteo|plan renove|seguro|garant[ií]a extendida|coste total|importe|\d\s*%|%\s*$|offers?\s+from|otros vendedores|tambi[eé]n comprado)/i;
 
 /**
  * Señales de que un importe está en la ficha de compra y no en un banner:

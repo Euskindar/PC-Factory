@@ -55,9 +55,12 @@ describe("PartUrlInput", () => {
     );
     expect(screen.getByText("coolmod.com")).toBeInTheDocument();
     expect(screen.getByText("leído del enlace")).toBeInTheDocument();
-    // El nombre viene de la tienda y no se toca; el precio sí.
-    expect(screen.getByLabelText("Nombre")).toHaveAttribute("readonly");
+    // La lectura prerrellena, pero todo queda editable para corregirla.
+    expect(screen.getByLabelText("Nombre")).not.toHaveAttribute("readonly");
     expect(screen.getByLabelText("Precio")).not.toHaveAttribute("readonly");
+    expect(screen.getByLabelText("Categoría")).toBeEnabled();
+    // Los chips de precio muestran solo el importe, sin origen técnico.
+    expect(screen.queryByText("jina")).toBeNull();
     expect(useBuildStore.getState().build.gpu).toBeUndefined();
 
     fireEvent.click(screen.getByRole("button", { name: "Añadir a la build" }));
@@ -94,6 +97,36 @@ describe("PartUrlInput", () => {
     fireEvent.click(screen.getByRole("button", { name: "Añadir a la build" }));
 
     expect(useBuildStore.getState().build.gpu?.price).toBe(1499.95);
+  });
+
+  it("permite corregir nombre y categoría cuando la lectura se equivoca", async () => {
+    stubFetch(() => ({
+      ok: true,
+      status: 200,
+      text: async () => PAGE,
+    }));
+
+    render(<PartUrlInput />);
+    const source = openManual();
+
+    // La tienda devuelve una gráfica, pero el usuario quería una placa base:
+    // debe poder arreglar nombre y categoría antes de añadirla.
+    fireEvent.change(source, { target: { value: URL_ } });
+    fireEvent.click(screen.getByRole("button", { name: "Leer enlace" }));
+
+    await waitFor(() =>
+      expect(screen.getByDisplayValue(/MSI GeForce RTX 5070 Ti/)).toBeInTheDocument(),
+    );
+
+    fireEvent.change(screen.getByLabelText("Nombre"), {
+      target: { value: "GIGABYTE B650 Eagle" },
+    });
+    fireEvent.change(screen.getByLabelText("Categoría"), { target: { value: "motherboard" } });
+    fireEvent.click(screen.getByRole("button", { name: "Añadir a la build" }));
+
+    const board = useBuildStore.getState().build.motherboard;
+    expect(board?.name).toBe("GIGABYTE B650 Eagle");
+    expect(useBuildStore.getState().build.gpu).toBeUndefined();
   });
 
   it("ofrece rellenar a mano cuando la tienda bloquea la lectura", async () => {
