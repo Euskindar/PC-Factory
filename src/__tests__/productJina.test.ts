@@ -170,6 +170,34 @@ describe("extractJinaProduct", () => {
     expect(values.some((value) => value > 1_000_000)).toBe(false);
   });
 
+  it("añade el IVA cuando Amazon sirve el precio con envío a EE. UU.", () => {
+    const draft = extractJinaProduct(
+      readerJson(
+        ["Deliver to United States", "€95.86€95.86", "New (3) from €115.99 + €3.99 delivery"].join(
+          "\n\n",
+        ),
+        { title: "GIGABYTE B650 Eagle Placa Base" },
+      ),
+      "https://www.amazon.es/GIGABYTE-B650-Eagle-Placa-Base/dp/B0DBM78F2D/",
+    );
+
+    // 95,86 € sin IVA × 1,21 = 115,99 €, el precio que ve un comprador español.
+    expect(draft?.price).toBe(115.99);
+    expect(draft?.currency).toBe("EUR");
+    expect(draft?.candidates.map((c) => c.value)).toContain(95.86);
+  });
+
+  it("no toca el precio si Amazon ya envía a España", () => {
+    const draft = extractJinaProduct(
+      readerJson(["Deliver to Spain", "€95.86€95.86"].join("\n\n"), {
+        title: "GIGABYTE B650 Eagle Placa Base",
+      }),
+      "https://www.amazon.es/GIGABYTE-B650-Eagle-Placa-Base/dp/B0DBM78F2D/",
+    );
+
+    expect(draft?.price).toBe(95.86);
+  });
+
   it("no confunde un challenge anti-bot con un producto", () => {
     const draft = extractJinaProduct(
       readerJson("Verificando que no eres un robot.", { title: "Just a moment..." }),

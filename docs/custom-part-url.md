@@ -184,6 +184,13 @@ página de error («Lo sentimos.»), mientras que `/gp/aw/d/ASIN` se lee con el 
 trae el precio (`€263,64` en el Ryzen 7 7800X3D). `readerCandidates` prueba primero la móvil
 y deja la original como respaldo; la pieza y el PDF guardan siempre la URL que pegó el usuario.
 
+**Amazon.es sirve el precio sin IVA al lector.** El lector sale desde EE. UU., así que la
+página (que muestra «Deliver to United States») trae el importe sin el 21 % español:
+95,86 € × 1,21 = 115,99 €, que es lo que ve un comprador en España. Como la app asume
+siempre envío a España, `spanishVatPrice` añade el IVA como precio principal y deja el
+importe sin IVA como alternativa; si la página ya dice «Deliver to Spain» o «IVA incluido»,
+no toca nada.
+
 **La lectura solo prerrellena; nunca bloquea.** Nombre, categoría y precio se rellenan con lo
 leído, pero los tres siguen editables: si la tienda detecta mal la categoría (una placa B650
 leída como CPU por las menciones a procesadores compatibles) o el título viene sucio, el

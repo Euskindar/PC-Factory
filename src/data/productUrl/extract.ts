@@ -143,10 +143,16 @@ export function extractJinaProduct(data: unknown, rawUrl: string): ProductDraft 
   if (STORE_ERROR_TITLE.test(rawTitle)) return null;
 
   const candidates = jinaPriceCandidates(content, metadata);
-  const ranked = rankCandidates(candidates);
+  // Amazon sirve a EE. UU. desde el lector: en Amazon.es eso implica precio
+  // sin IVA (95,86 × 1,21 = 115,99), que no es lo que paga un comprador
+  // español. Se añade el importe con IVA como precio principal y se conserva
+  // el original como alternativa.
+  const vatPrice = spanishVatPrice(content, url, candidates);
+  const ranked = rankCandidates(vatPrice ? [...candidates, vatPrice] : candidates);
   // `jinaPriceCandidates` añade al final las señales más fiables (buy box y,
   // después, el botón de compra): la última de ellas es el precio elegido.
-  const best = [...candidates].reverse().find((c) => c.confidence === "high") ?? ranked[0];
+  const best =
+    vatPrice ?? [...candidates].reverse().find((c) => c.confidence === "high") ?? ranked[0];
 
   if (!rawTitle && ranked.length === 0) return null;
 
@@ -282,6 +288,38 @@ function firstBuyBoxPrice(content: string, plausible: ScannedPrice[]): ScannedPr
 
   const first = clusters[0];
   return first[first.length - 1];
+}
+
+/**
+ * Amazon.es sirve al lector los precios **sin IVA** cuando el envío es a
+ * EE. UU. (el lector sale desde allí): 95,86 € × 1,21 = 115,99 €, que es lo
+ * que paga un comprador español. Como la app asume siempre envío a España,
+ * se añade el 21 % cuando la página declara otro destino.
+ */
+function spanishVatPrice(
+  content: string,
+  url: URL,
+  candidates: PriceCandidate[],
+): PriceCandidate | undefined {
+  if (!/(^|\.)amazon\.es$/i.test(url.hostname)) return undefined;
+  if (!/deliver to (?!spain|españa)/i.test(content)) return undefined;
+  if (/\biva\s+incl/i.test(content)) return undefined;
+
+  const base =
+    [...candidates].reverse().find((candidate) => candidate.confidence === "high") ??
+    rankCandidates(candidates)[0];
+  if (!base || (base.currency && base.currency !== "EUR")) return undefined;
+
+  const value = Math.round(base.value * 121) / 100;
+  if (!Number.isFinite(value) || value <= base.value) return undefined;
+
+  return {
+    value,
+    currency: "EUR",
+    raw: value.toFixed(2).replace(".", ",") + " €",
+    source: "jina",
+    confidence: "high",
+  };
 }
 
 function jinaPriceCandidates(content: string, metadata: Record<string, unknown>): PriceCandidate[] {
