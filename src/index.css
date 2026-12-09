@@ -1767,24 +1767,99 @@ html {
   line-height: 1.4;
 }
 
-/* Alta sin enlace: mismo formulario, con las características a mano. */
+/* ── Alta manual (desplegable) ── */
+
 .pf-url-manual {
-  display: inline-block;
-  margin: 8px 0 0;
-  padding: 0;
-  background: none;
-  border: 0;
-  color: var(--accent);
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  letter-spacing: 0.04em;
+  margin-top: 10px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r-md);
+  background: var(--panel);
+}
+
+.pf-url-manual-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
   cursor: pointer;
+  list-style: none;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.03em;
+  color: var(--text-dim);
+  transition: color 0.2s;
 }
 
-.pf-url-manual:hover {
-  text-decoration: underline;
+.pf-url-manual-head::-webkit-details-marker {
+  display: none;
 }
 
+.pf-url-manual-head:hover {
+  color: var(--text);
+}
+
+.pf-url-manual-chevron {
+  display: inline-block;
+  font-size: 0.95rem;
+  line-height: 1;
+  transition: transform 0.2s;
+}
+
+.pf-url-manual[open] .pf-url-manual-chevron {
+  transform: rotate(90deg);
+}
+
+.pf-url-manual-card {
+  margin-top: 0;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--border-soft);
+  border-radius: 0 0 var(--r-md) var(--r-md);
+}
+
+.pf-url-manual-note {
+  margin: 0 0 12px;
+  font-size: 0.78rem;
+  color: var(--text-faint);
+  line-height: 1.45;
+}
+
+/* Tienda o enlace, con su icono al lado cuando la tienda se reconoce. */
+
+.pf-url-store-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.pf-url-store-row .pf-url-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.pf-url-store-logo {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel-2);
+  object-fit: contain;
+}
+
+.pf-url-field-error {
+  margin-top: 2px;
+  font-family: var(--font-body);
+  font-size: 0.72rem;
+  font-style: normal;
+  color: var(--err);
+}
+
+.pf-url-field input[aria-invalid="true"] {
+  border-color: var(--err);
+}
 /* ── Tarjeta de confirmación ── */
 
 .pf-url-card {
@@ -1967,25 +2042,6 @@ html {
   border-radius: 0 var(--r-sm) var(--r-sm) 0;
   font-size: 0.78rem;
   color: var(--text-dim);
-}
-
-/* Características del alta manual: mismas celdas que nombre/precio/categoría. */
-.pf-url-specs {
-  margin-bottom: 14px;
-}
-
-.pf-url-specs-label {
-  display: block;
-  margin-bottom: 8px;
-  font-family: var(--font-mono);
-  font-size: 0.64rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text-dim);
-}
-
-.pf-url-specs .pf-url-fields {
-  margin-bottom: 0;
 }
 
 /* ── Chips de candidatos ── */

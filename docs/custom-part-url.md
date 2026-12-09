@@ -193,19 +193,26 @@ misma caja, la foto nueva se intenta otra vez.
 
 Reglas definitivas del formulario:
 
+- **Una sola entrada, dos caminos.** La barra superior sigue siendo el enlace; debajo, un
+  desplegable cerrado («¿Sin enlace? Añade el componente a mano») abre el alta manual. Si el
+  enlace falla sin devolver nada, ese desplegable se abre solo con la tienda ya puesta.
+- **Solo tres datos.** El alta manual pide nombre, precio y categoría. La tienda es opcional:
+  acepta un nombre conocido («Coolmod», con su icono), un dominio (`coolmod.com`) o la URL
+  del producto, que además se guarda como enlace de compra en el PDF.
 - **Sin título real no hay ficha.** Si el lector devuelve solo el dominio de la tienda (o
-  nada), `hasProductTitle` lo detecta y el formulario se abre completo: nombre, precio,
-  categoría, tienda y características. Antes se bloqueaba el nombre con el dominio como si
-  fuera el producto.
+  nada), `hasProductTitle` lo detecta y el formulario se abre completo. Antes se bloqueaba el
+  nombre con el dominio como si fuera el producto.
 - **El precio se ajusta siempre**, venga del enlace o no. Nombre y categoría solo se fijan
   cuando hay una ficha con título de verdad.
-- **Alta manual.** El botón «Sin enlace: añadir a mano» abre el mismo formulario con los
-  campos de características de la categoría (`SPEC_FIELDS`). `parseSpecs` los convierte en
-  campos de `Part` (socket, RAM, longitud, potencia…) y el motor de compatibilidad los usa
-  igual que los del catálogo. Las piezas manuales guardan `source.url` vacío (el PDF no pinta
-  enlace) y `confidence: "manual"`; su id se deriva de categoría, marca y nombre para no
-  duplicarlas.
-
+- **Validación y saneado** (`data/productUrl/manualEntry.ts`, testeado en
+  `productManual.test.ts`): nombre de 3 a 140 caracteres con al menos una letra o dígito;
+  precio > 0 y ≤ 100.000 €; tienda ≤ 120 caracteres y, si es enlace, `http(s)` con host real;
+  el enlace de la barra acepta dominios sin esquema pero rechaza `javascript:`, `data:` y
+  textos sueltos. Se quitan caracteres de control e invisibles, y los campos llevan
+  `maxLength`, `autoComplete="off"` y `aria-invalid`.
+- Las piezas manuales guardan `source.url` vacío (o el enlace pegado en la tienda),
+  `confidence: "manual"` y la etiqueta «añadido a mano»; su id se deriva de categoría, marca
+  y nombre para no duplicarlas.
 ### Conclusiones
 
 1. **Nadie resuelve "cualquier tienda" con una sola heurística.** Los proyectos serios
@@ -434,8 +441,8 @@ Decisión propuesta: **permisivas + transparentes**.
 - `getCompatibilityIssues` ya ignora campos `undefined` → una pieza custom no bloquea nada.
 - La tarjeta y el `PartBox` muestran la etiqueta **«specs sin verificar»**.
 - El resumen añade un aviso discreto: «N componentes sin especificaciones verificadas».
-- Fase opcional: formulario de specs manuales (socket, vatios, longitud) para que el motor
-  las tenga en cuenta.
+- **Descartado**: formulario de specs manuales (socket, vatios, longitud). El alta manual
+  pide solo nombre, precio y categoría; las piezas quedan como «specs sin verificar».
 
 Esto evita el peor resultado posible: que la app **bloquee** un componente que el usuario
 sabe que es correcto porque no pudo leer su socket.
@@ -456,7 +463,7 @@ el resumen muestra «consumo estimado con valores por defecto» en vez de un nú
 | **F2 · UI + store** ✅ (hecho) | `PartUrlInput` (barra + tarjeta editable + formulario manual), `addCustomPart`/`deleteCustomPart`, persistencia v2, **multi-moneda** | `components/PartUrlInput.tsx`, `data/money.ts`, `store/useBuildStore.ts`, `App.tsx`, `components/{PartBox,AssemblyBox,SummarySidebar,PartThumb}.tsx`, `index.css` | Hecho: cascada de transporte probada (5 tests), pieza custom persistida y rehidratada (test), totales agrupados por moneda |
 | **F3 · PDF** ✅ (hecho) | Columna TIENDA + `doc.link`, `buildBudgetRows` puro, subtotales por moneda | `data/pdf.ts`, `__tests__/pdf.test.ts` | Hecho: el PDF pinta el dominio, la celda es clicable y hay test de filas con y sin enlace |
 | **F4 · Reutilización** ✅ (hecho) | Grupo «Añadidos por enlace» en `PartBox`, borrar custom, caché 24 h | `PartBox.tsx`, store | Una pieza custom aparece en builds nuevas y se puede borrar |
-| **F5 · Opcional** | `ownProxy`, moneda multidivisa, specs manuales | — | — |
+| **F5 · Opcional** | `ownProxy`, moneda multidivisa | — | — |
 
 #### Notas de implementación de F1
 
@@ -526,4 +533,4 @@ PCComponentes, hay que añadir F5.1 (proxy propio) al MVP: +1-3 jornadas según 
    Queda abierto si el proxy propio entra en el MVP (necesario para MediaMarkt/PCComponentes).
 2. ~~**Moneda**~~ → **decidido**: € y $ desde el MVP, sin conversión, totales agrupados por moneda (§5.7).
 3. **Precio**: ¿se permite añadir sin precio (0) o es obligatorio confirmarlo?
-4. **Specs**: ¿basta con «sin verificar», o se quiere el formulario manual en el MVP?
+4. ~~**Specs**~~ → **decidido**: basta con «sin verificar». El alta manual no pide specs.

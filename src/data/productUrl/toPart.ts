@@ -1,4 +1,4 @@
-import type { Part, PartCategory } from "../../types";
+import type { Part, PartCategory, PartSource } from "../../types";
 import { DEFAULT_CURRENCY } from "../money";
 import { detectBrand } from "./brand";
 import type { ProductDraft } from "./types";
@@ -34,8 +34,6 @@ export interface PartEdits {
   category?: PartCategory;
   currency?: string;
   brand?: string;
-  /** Características escritas a mano (solo en el alta manual). */
-  specs?: Partial<Part>;
 }
 
 /**
@@ -58,13 +56,14 @@ export function draftToPart(draft: ProductDraft, edits: PartEdits = {}): Part {
       detectBrand(edits.name) ??
       detectBrand(draft.title) ??
       "").trim() || draft.store;
-  const specs = edits.specs ?? {};
   // Sin URL (alta manual) el id se deriva de los datos para que el mismo
   // componente no se duplique al añadirlo dos veces.
   const idBase = draft.url.trim() || ["manual", category, brand, name].join("|");
+  const confidence: PartSource["confidence"] = draft.candidates[0]
+    ? draft.candidates[0].source
+    : "manual";
 
   return {
-    ...specs,
     id: customPartId(idBase),
     name,
     category,
@@ -75,7 +74,10 @@ export function draftToPart(draft: ProductDraft, edits: PartEdits = {}): Part {
     currency: edits.currency ?? DEFAULT_CURRENCY,
     image: brand.toLowerCase(),
     accent: ACCENTS[category],
-    highlights: [draft.store, Object.keys(specs).length > 0 ? "specs manuales" : "specs sin verificar"],
+    highlights: [
+      draft.store,
+      confidence === "manual" ? "añadido a mano" : "specs sin verificar",
+    ],
     released: draft.url || new Date().toISOString().slice(0, 10),
     isCustom: true,
     imageUrl: draft.imageUrl,
@@ -83,7 +85,7 @@ export function draftToPart(draft: ProductDraft, edits: PartEdits = {}): Part {
       url: draft.url,
       store: draft.store,
       fetchedAt: new Date().toISOString(),
-      confidence: draft.candidates[0]?.source ?? "manual",
+      confidence,
       priceText: draft.priceText,
     },
   };

@@ -4,9 +4,30 @@ export type { FetchFailure, FetchOutcome, Transport } from "./fetch";
 export { customPartId, draftToPart } from "./toPart";
 export { hasProductTitle, urlFormState } from "./formState";
 export type { UrlFormState } from "./formState";
-export { SPEC_FIELDS, parseSpecs } from "./specFields";
-export type { SpecField, SpecKind } from "./specFields";
-export { amazonAsin, readerCandidates, storeLogoUrl } from "./stores";
+export {
+  amazonAsin,
+  knownStoreHost,
+  readerCandidates,
+  resolveStoreHost,
+  storeLogoUrl,
+} from "./stores";
+export {
+  MANUAL_LIMITS,
+  cleanText,
+  normalizeHttpUrl,
+  resolveStoreInput,
+  validateManualEntry,
+  validateName,
+  validatePrice,
+  validateStoreInput,
+} from "./manualEntry";
+export type {
+  ManualEntryErrors,
+  ManualEntryInput,
+  ManualEntryResult,
+  ManualEntryValues,
+  StoreResolution,
+} from "./manualEntry";
 export { brandLabel, detectBrand } from "./brand";
 export type { PartEdits } from "./toPart";
 export { inferCategory } from "./category";
