@@ -198,6 +198,27 @@ describe("extractJinaProduct", () => {
     expect(draft?.price).toBe(95.86);
   });
 
+  it("descarta píxeles de seguimiento y elige la foto grande del producto", () => {
+    const draft = extractJinaProduct(
+      readerJson(
+        [
+          "![Image 4](https://m.media-amazon.com/images/I/412Hg1L0jPL.jpg)",
+          "![Image 16](https://m.media-amazon.com/images/I/8175XyKHRtL._AC_SX679_.jpg)",
+        ].join("\n\n"),
+        {
+          title: "GIGABYTE B650 Eagle Placa Base",
+          metadata: {
+            "og:image":
+              "https://fls-eu.amazon.es/1/batch/1/OP/A1RKKUPIHCS9HS:520-5162544-8060563:NBDXXPX$uedata=s:%2Frd%2Fuedata",
+          },
+        },
+      ),
+      "https://www.amazon.es/GIGABYTE-B650-Eagle-Placa-Base/dp/B0DBM78F2D/",
+    );
+
+    expect(draft?.imageUrl).toBe("https://m.media-amazon.com/images/I/8175XyKHRtL._AC_SX679_.jpg");
+  });
+
   it("no confunde un challenge anti-bot con un producto", () => {
     const draft = extractJinaProduct(
       readerJson("Verificando que no eres un robot.", { title: "Just a moment..." }),

@@ -51,6 +51,15 @@ export function PartThumb({
         loading="lazy"
         className="part-thumb part-thumb-img"
         onError={() => setFailedPhoto(imageUrl)}
+        onLoad={(event) => {
+          // Un píxel de seguimiento (1×1) carga bien pero no es una foto:
+          // se trata como fallo para pasar al logo de la tienda.
+          const img = event.currentTarget;
+          const ratio = img.naturalWidth / img.naturalHeight;
+          if (img.naturalWidth <= 2 || img.naturalHeight <= 2 || ratio < 0.25 || ratio > 4) {
+            setFailedPhoto(imageUrl);
+          }
+        }}
         style={{ objectFit: "contain", borderRadius: 6 }}
       />
     );

@@ -134,9 +134,9 @@ export function extractJinaProduct(data: unknown, rawUrl: string): ProductDraft 
     "";
 
   const imageRaw =
-    asText(metadata["og:image"]) ??
-    asText(metadata["twitter:image"]) ??
-    firstMarkdownImage(content);
+    [asText(metadata["og:image"]), asText(metadata["twitter:image"]), ...markdownImages(content)]
+      .filter((src): src is string => Boolean(src) && isProductImage(src!))
+      .sort((a, b) => amazonImageSize(b) - amazonImageSize(a))[0] ?? undefined;
 
   // Muro anti-bot o página de mantenimiento servida como "normal".
   if (CHALLENGE.test(rawTitle + " " + content.slice(0, 2000))) return null;
@@ -172,12 +172,36 @@ export function extractJinaProduct(data: unknown, rawUrl: string): ProductDraft 
 
 const MARKDOWN_IMAGE = /!\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
 
-function firstMarkdownImage(markdown: string): string | undefined {
+function markdownImages(markdown: string): string[] {
+  const out: string[] = [];
   for (const match of markdown.matchAll(MARKDOWN_IMAGE)) {
     const src = match[1];
-    if (/^https?:\/\//i.test(src)) return src;
+    if (/^https?:\/\//i.test(src)) out.push(src);
   }
-  return undefined;
+  return out;
+}
+
+/**
+ * Amazon mete píxeles de seguimiento (`fls-eu.amazon.es/1/batch/1/OP/…uedata`)
+ * como `og:image`. Cargarlos deja un cuadrado blanco de 1×1, así que no
+ * cuentan como foto del producto.
+ */
+function isProductImage(src: string): boolean {
+  if (!/^https?:\/\//i.test(src)) return false;
+  return !/(uedata|\/batch\/1\/OP\/|fls-eu\.amazon|transparent|spacer|pixel|\/1x1[./]|analytics|doubleclick|\/images\/G\/|\/sash\/|\.svg(\?|$))/i.test(
+    src,
+  );
+}
+
+/**
+ * Tamaño que Amazon declara en el nombre de la imagen (`_AC_SX679_`,
+ * `_AC_SL1500_`, `_AC_US40_`). La principal es la más grande; las de los
+ * carruseles van a 40 px y las franjas promocionales no llevan marca.
+ * Devolver 0 deja las imágenes normales por delante de las pequeñas.
+ */
+function amazonImageSize(src: string): number {
+  const match = /_AC_[A-Z]{2}(\d{2,4})/.exec(src);
+  return match ? Number(match[1]) : 0;
 }
 
 const PRICE_AMOUNT = "\\d[\\d.,\\u00a0\\u202f\\u2009 ]*\\d|\\d";

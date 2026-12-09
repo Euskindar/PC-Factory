@@ -198,7 +198,11 @@ usuario lo corrige antes de añadir. `hasProductTitle` solo decide la etiqueta d
 
 **Miniatura en cascada.** Cada componente usa, por este orden:
 
-1. La foto del producto (`imageUrl`) si la tienda la publica.
+1. La foto del producto (`imageUrl`) si la tienda la publica. Se descartan píxeles de
+   seguimiento (`…uedata`, `/batch/1/OP/`), gráficos de plantilla (`/images/G/`, `/sash/`,
+   SVG) y, en Amazon, se prefiere la imagen más grande (`_AC_SX679_` frente a los 40 px de
+   los carruseles). Al cargar también se descarta lo que mida menos de 3 px o tenga una
+   proporción extrema (más de 4:1), típico de banners y píxeles.
 2. El logo de la tienda del enlace (favicon del dominio) si la foto no carga.
 3. El icono SVG de la categoría con la marca detectada en el título debajo
    (`detectBrand`: «ASUS» en una gráfica ASUS, «Intel» en un procesador Intel).
