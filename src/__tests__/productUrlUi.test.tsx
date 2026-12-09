@@ -59,8 +59,8 @@ describe("PartUrlInput", () => {
     expect(screen.getByLabelText("Nombre")).not.toHaveAttribute("readonly");
     expect(screen.getByLabelText("Precio")).not.toHaveAttribute("readonly");
     expect(screen.getByLabelText("Categoría")).toBeEnabled();
-    // Los chips de precio muestran solo el importe, sin origen técnico.
-    expect(screen.queryByText("jina")).toBeNull();
+    // Sin lista de precios alternativos: solo el más probable, y editable.
+    expect(screen.queryByText("Precios encontrados")).toBeNull();
     expect(useBuildStore.getState().build.gpu).toBeUndefined();
 
     fireEvent.click(screen.getByRole("button", { name: "Añadir a la build" }));

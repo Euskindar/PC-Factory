@@ -187,9 +187,8 @@ y deja la original como respaldo; la pieza y el PDF guardan siempre la URL que p
 **Amazon.es sirve el precio sin IVA al lector.** El lector sale desde EE. UU., así que la
 página (que muestra «Deliver to United States») trae el importe sin el 21 % español:
 95,86 € × 1,21 = 115,99 €, que es lo que ve un comprador en España. Como la app asume
-siempre envío a España, `spanishVatPrice` añade el IVA como precio principal y deja el
-importe sin IVA como alternativa; si la página ya dice «Deliver to Spain» o «IVA incluido»,
-no toca nada.
+siempre envío a España, `spanishVatPrice` añade el IVA y se queda con ese precio; si la página
+ya dice «Deliver to Spain» o «IVA incluido», no toca nada.
 
 **La lectura solo prerrellena; nunca bloquea.** Nombre, categoría y precio se rellenan con lo
 leído, pero los tres siguen editables: si la tienda detecta mal la categoría (una placa B650
@@ -281,7 +280,7 @@ Flujo:
 3. **Confirmación** (no se añade nada sin confirmar):
    - Con lectura, la miniatura y la tienda; nombre, precio y categoría prerrellenados y
      editables para corregir cualquier detección equivocada.
-   - Precio: si hay varios candidatos, chips solo con el importe (sin etiquetas técnicas).
+   - Precio: el más probable de la lectura, sin listas de candidatos; siempre editable.
    - Categoría: `<select>` de las 8, con la inferida preseleccionada.
    - Botones: **Añadir a la build** / **Cancelar**.
 4. Al confirmar: `addCustomPart(part)` → se selecciona en su categoría → `cleanseSelection`

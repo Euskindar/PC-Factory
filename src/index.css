@@ -1996,48 +1996,6 @@ html {
   color: var(--text-dim);
 }
 
-.pf-url-candidates {
-  margin-bottom: 14px;
-}
-
-.pf-url-candidates-label {
-  font-family: var(--font-mono);
-  font-size: 0.65rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text-faint);
-  margin-bottom: 6px;
-}
-
-.pf-url-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.pf-url-chip {
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: var(--r-sm);
-  padding: 6px 10px;
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  color: var(--text);
-  cursor: pointer;
-  transition:
-    border-color 0.2s,
-    background 0.2s;
-}
-
-.pf-url-chip:hover {
-  border-color: var(--accent);
-}
-
-.pf-url-chip.on {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 12%, var(--panel));
-}
-
 /* ── Pie de tarjeta ── */
 
 .pf-url-card-foot {

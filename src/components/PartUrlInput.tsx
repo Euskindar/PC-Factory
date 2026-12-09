@@ -228,15 +228,6 @@ export function PartUrlInput() {
     resetForm();
   }
 
-  // Alternativas de precio del mismo producto: el precio tachado o el PVP
-  // pueden interesar, pero un accesorio o una cuota (28 € en una tarjeta de
-  // 1.699 €) solo confunde. Se descarta lo que no llega a la mitad.
-  const alternatives = activeDraft
-    ? activeDraft.price !== null
-      ? activeDraft.candidates.filter((c) => c.value >= activeDraft.price! / 2)
-      : activeDraft.candidates
-    : [];
-
   // La lectura solo prerrellena: cualquier dato se puede corregir después.
   const draftBadge =
     activeDraft && hasProductTitle(activeDraft) ? "leído del enlace" : "datos a mano";
@@ -382,28 +373,6 @@ export function PartUrlInput() {
           </div>
 
           {fields}
-          {alternatives.length > 1 && (
-            <div className="pf-url-candidates">
-              <span className="pf-url-candidates-label">Precios encontrados</span>
-              <div className="pf-url-chips">
-                {alternatives.slice(0, 4).map((candidate, index) => {
-                  const selected = priceValue === candidate.value;
-                  return (
-                    <button
-                      key={`${candidate.value}-${index}`}
-                      type="button"
-                      className={`pf-url-chip ${selected ? "on" : ""}`}
-                      onClick={() => {
-                        setPrice(String(candidate.value));
-                      }}
-                    >
-                      {formatMoney(candidate.value)}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
 
           <div className="pf-url-card-foot">
             <span className="pf-url-preview">
