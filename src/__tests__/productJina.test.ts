@@ -10,7 +10,8 @@ function readerJson(content: string, extra: Record<string, unknown> = {}) {
     status: 20000,
     data: {
       title: "Tarjeta Gráfica MSI GeForce RTX 5070 Ti VENTUS 3X OC 16GB GDDR7",
-      description: "Compra la Tarjeta Gráfica MSI GeForce RTX 5070 Ti VENTUS 3X OC 16GB GDDR7 DLSS4",
+      description:
+        "Compra la Tarjeta Gráfica MSI GeForce RTX 5070 Ti VENTUS 3X OC 16GB GDDR7 DLSS4",
       url: URL_,
       finalUrl: URL_,
       metadata: { "og:image": "https://cdn.example/img/PROD-1.jpg" },
@@ -28,9 +29,7 @@ describe("extractJinaProduct", () => {
     );
 
     expect(draft).not.toBeNull();
-    expect(draft?.title).toBe(
-      "Tarjeta Gráfica MSI GeForce RTX 5070 Ti VENTUS 3X OC 16GB GDDR7",
-    );
+    expect(draft?.title).toBe("Tarjeta Gráfica MSI GeForce RTX 5070 Ti VENTUS 3X OC 16GB GDDR7");
     expect(draft?.store).toBe("coolmod.com");
     expect(draft?.price).toBe(1699.95);
     expect(draft?.currency).toBe("EUR");
@@ -150,10 +149,7 @@ describe("extractJinaProduct", () => {
   });
 
   it("devuelve un borrador sin precio si la página no publica importe", () => {
-    const draft = extractJinaProduct(
-      readerJson("Producto agotado. Vuelve pronto."),
-      URL_,
-    );
+    const draft = extractJinaProduct(readerJson("Producto agotado. Vuelve pronto."), URL_);
 
     expect(draft).not.toBeNull();
     expect(draft?.title).toContain("RTX 5070 Ti");

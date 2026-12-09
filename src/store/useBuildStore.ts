@@ -1,11 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type {
-  BuildIds,
-  BuildSelection,
-  Part,
-  PartCategory,
-} from "../types";
+import type { BuildIds, BuildSelection, Part, PartCategory } from "../types";
 import { CATEGORY_ORDER } from "../types";
 import { cleanseSelection } from "../data/compatibility";
 import { getPartRepository } from "../data/repository";
@@ -151,8 +146,7 @@ export const useBuildStore = create<BuildState>()(
       clearedParts: [],
       toast: null,
 
-      selectPart: (part) =>
-        set((state) => selectWithCompatibility(state.build, part)),
+      selectPart: (part) => set((state) => selectWithCompatibility(state.build, part)),
 
       removePart: (category) =>
         set((state) => {
@@ -171,12 +165,10 @@ export const useBuildStore = create<BuildState>()(
 
       setOpenCategory: (category) =>
         set((state) => ({
-          openCategory:
-            state.openCategory === category ? null : category,
+          openCategory: state.openCategory === category ? null : category,
         })),
 
-      setAssemblyService: (enabled) =>
-        set({ assemblyService: enabled }),
+      setAssemblyService: (enabled) => set({ assemblyService: enabled }),
 
       dismissCleared: () => set({ clearedParts: [] }),
 
@@ -212,11 +204,7 @@ export const useBuildStore = create<BuildState>()(
       refreshFromRepository: () =>
         set((state) => {
           const ids = idsFromBuild(state.build);
-          const { build, clearedParts } = buildFromIds(
-            ids,
-            state.customParts,
-            state.clearedParts,
-          );
+          const { build, clearedParts } = buildFromIds(ids, state.customParts, state.clearedParts);
           return { build, clearedParts };
         }),
 
@@ -248,11 +236,7 @@ export const useBuildStore = create<BuildState>()(
         assemblyService: state.assemblyService,
       }),
       merge: (persisted, current) => {
-        const saved = (
-          persisted && typeof persisted === "object"
-            ? persisted
-            : {}
-        ) as {
+        const saved = (persisted && typeof persisted === "object" ? persisted : {}) as {
           buildIds?: BuildIds;
           /** Shape legado v0: objetos completos. */
           build?: BuildSelection;
@@ -262,14 +246,8 @@ export const useBuildStore = create<BuildState>()(
         // v2 usa `buildIds`; el v0 (sin `version` guardado) se convierte
         // aquí: solo importan los ids, los datos vivos vienen del repo.
         const customParts = saved.customParts ?? {};
-        const ids =
-          saved.buildIds ??
-          (saved.build ? idsFromBuild(saved.build) : {});
-        const { build, clearedParts } = buildFromIds(
-          ids,
-          customParts,
-          current.clearedParts,
-        );
+        const ids = saved.buildIds ?? (saved.build ? idsFromBuild(saved.build) : {});
+        const { build, clearedParts } = buildFromIds(ids, customParts, current.clearedParts);
         return {
           ...current,
           build,

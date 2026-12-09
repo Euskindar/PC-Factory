@@ -1,9 +1,5 @@
 import type { BuildSelection } from "../types";
-import {
-  estimateGames,
-  estimateTools,
-  scoreColor,
-} from "../data/performance";
+import { estimateGames, estimateTools, scoreColor } from "../data/performance";
 import type { GameEstimate } from "../data/performance";
 
 interface PerformancePanelProps {
@@ -28,9 +24,8 @@ export function PerformancePanel({ build }: PerformancePanelProps) {
             ⚡
           </span>
           <p>
-            Selecciona al menos una <strong>CPU</strong> y una{" "}
-            <strong>tarjeta gráfica</strong> para ver el rendimiento esperado
-            en juegos y herramientas.
+            Selecciona al menos una <strong>CPU</strong> y una <strong>tarjeta gráfica</strong> para
+            ver el rendimiento esperado en juegos y herramientas.
           </p>
         </div>
       ) : (

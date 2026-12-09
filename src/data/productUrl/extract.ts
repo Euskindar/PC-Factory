@@ -174,8 +174,7 @@ function firstMarkdownImage(markdown: string): string | undefined {
   return undefined;
 }
 
-const PRICE_AMOUNT =
-  "\\d[\\d.,\\u00a0\\u202f\\u2009 ]*\\d|\\d";
+const PRICE_AMOUNT = "\\d[\\d.,\\u00a0\\u202f\\u2009 ]*\\d|\\d";
 const CURRENCY = "(€|EUR|USD|GBP|£|\\$)";
 const PRICE_PATTERNS: Array<{ re: RegExp; amount: number; currency: number }> = [
   { re: new RegExp("(" + PRICE_AMOUNT + ")\\s*" + CURRENCY, "gi"), amount: 1, currency: 2 },
@@ -248,7 +247,10 @@ function readMetadataCurrency(metadata: Record<string, unknown>): string | undef
 /** Importes seguidos de "IVA incl." / "envío gratis", agrupados por bloque. */
 function firstBuyBoxPrice(content: string, plausible: ScannedPrice[]): ScannedPrice | null {
   const hits = plausible.filter((price) => {
-    const after = content.slice(price.index + price.raw.length, price.index + price.raw.length + 90);
+    const after = content.slice(
+      price.index + price.raw.length,
+      price.index + price.raw.length + 90,
+    );
     return BUYBOX.test(after);
   });
   if (hits.length === 0) return null;
@@ -265,10 +267,7 @@ function firstBuyBoxPrice(content: string, plausible: ScannedPrice[]): ScannedPr
   return first[first.length - 1];
 }
 
-function jinaPriceCandidates(
-  content: string,
-  metadata: Record<string, unknown>,
-): PriceCandidate[] {
+function jinaPriceCandidates(content: string, metadata: Record<string, unknown>): PriceCandidate[] {
   const out: PriceCandidate[] = [];
   const metaCurrency = readMetadataCurrency(metadata);
 

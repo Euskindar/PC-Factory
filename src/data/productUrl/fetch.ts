@@ -232,7 +232,6 @@ export async function fetchProductDraft(rawUrl: string): Promise<FetchOutcome> {
   return {
     status: "error",
     reason: "blocked",
-    message:
-      "La tienda ha bloqueado la lectura automática. Rellena los datos a mano.",
+    message: "La tienda ha bloqueado la lectura automática. Rellena los datos a mano.",
   };
 }

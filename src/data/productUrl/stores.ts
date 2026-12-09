@@ -12,7 +12,9 @@ const AMAZON_HOST = /^(?:www\.)?amazon\.(?:es|com|de|fr|it|co\.uk|nl|se|pl)$/i;
 /** Código ASIN de un producto de Amazon (`/dp/B0BTZB7F88`). */
 export function amazonAsin(url: URL): string | undefined {
   if (!AMAZON_HOST.test(url.hostname)) return undefined;
-  const match = /\/(?:dp|gp\/product|gp\/aw\/d)\/([A-Z0-9]{10})(?:[/?]|$)/i.exec(url.pathname + url.search);
+  const match = /\/(?:dp|gp\/product|gp\/aw\/d)\/([A-Z0-9]{10})(?:[/?]|$)/i.exec(
+    url.pathname + url.search,
+  );
   return match?.[1]?.toUpperCase();
 }
 

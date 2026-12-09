@@ -26,9 +26,7 @@ describe("cleanText", () => {
 
 describe("normalizeHttpUrl", () => {
   it("añade https a un dominio pegado sin esquema", () => {
-    expect(normalizeHttpUrl("www.coolmod.com/producto")).toBe(
-      "https://www.coolmod.com/producto",
-    );
+    expect(normalizeHttpUrl("www.coolmod.com/producto")).toBe("https://www.coolmod.com/producto");
   });
 
   it("respeta los enlaces http y https", () => {

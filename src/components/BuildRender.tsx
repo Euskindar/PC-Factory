@@ -27,7 +27,12 @@ export function BuildRender({ build }: BuildRenderProps) {
       </div>
 
       <div className="pf-render-stage">
-        <svg viewBox="0 0 340 380" className="pf-render-svg" role="img" aria-label="Render de la build">
+        <svg
+          viewBox="0 0 340 380"
+          className="pf-render-svg"
+          role="img"
+          aria-label="Render de la build"
+        >
           <defs>
             <linearGradient id="caseGlow" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0" stopColor="#8b5cf6" stopOpacity="0.5" />
@@ -56,11 +61,28 @@ export function BuildRender({ build }: BuildRenderProps) {
               strokeDasharray={cs ? undefined : "6 6"}
             />
             {/* Borde superior brillante */}
-            <rect x="30" y="18" width="280" height="4" rx="2" fill={cs ? "#e8e8f2" : "#3f3f52"} opacity="0.8" />
+            <rect
+              x="30"
+              y="18"
+              width="280"
+              height="4"
+              rx="2"
+              fill={cs ? "#e8e8f2" : "#3f3f52"}
+              opacity="0.8"
+            />
             {/* Glow interior inferior */}
             {cs && <rect x="32" y="330" width="276" height="22" rx="8" fill="url(#caseGlow)" />}
             {/* Panel de vidrio */}
-            <rect x="44" y="32" width="252" height="290" rx="10" fill="url(#glass)" stroke="#2a2a38" strokeWidth="1" />
+            <rect
+              x="44"
+              y="32"
+              width="252"
+              height="290"
+              rx="10"
+              fill="url(#glass)"
+              stroke="#2a2a38"
+              strokeWidth="1"
+            />
           </g>
 
           {!cs && (
@@ -88,7 +110,15 @@ export function BuildRender({ build }: BuildRenderProps) {
           <PsuBox x={210} y={292} present={!!psu} accent={psu?.accent} />
 
           {/* Pegatinas de esquina: ventiladores */}
-          <circle cx="286" cy="52" r="9" fill="none" stroke={cs ? "#8b5cf6" : "#3f3f52"} strokeWidth="1.4" strokeDasharray={cs ? undefined : "3 3"} />
+          <circle
+            cx="286"
+            cy="52"
+            r="9"
+            fill="none"
+            stroke={cs ? "#8b5cf6" : "#3f3f52"}
+            strokeWidth="1.4"
+            strokeDasharray={cs ? undefined : "3 3"}
+          />
           <circle cx="286" cy="52" r="3" fill={cs ? "#8b5cf6" : "#3f3f52"} />
         </svg>
       </div>
@@ -125,7 +155,7 @@ interface PresentProps {
 }
 
 function Motherboard({ x, y, present, accent }: PresentProps & { x: number; y: number }) {
-  const stroke = present ? accent ?? "#8b5cf6" : "#3f3f52";
+  const stroke = present ? (accent ?? "#8b5cf6") : "#3f3f52";
   return (
     <g>
       <rect
@@ -149,7 +179,16 @@ function Motherboard({ x, y, present, accent }: PresentProps & { x: number; y: n
             opacity="0.35"
             fill="none"
           />
-          <rect x={x + 170} y={y + 120} width="26" height="26" rx="3" fill="#1b2331" stroke="#2a3448" strokeWidth="1" />
+          <rect
+            x={x + 170}
+            y={y + 120}
+            width="26"
+            height="26"
+            rx="3"
+            fill="#1b2331"
+            stroke="#2a3448"
+            strokeWidth="1"
+          />
         </>
       )}
       {!present && (
@@ -161,7 +200,17 @@ function Motherboard({ x, y, present, accent }: PresentProps & { x: number; y: n
   );
 }
 
-function CoolerGroup({ x, y, cpu, cooler }: { x: number; y: number; cpu?: BuildSelection["cpu"]; cooler?: BuildSelection["cooler"] }) {
+function CoolerGroup({
+  x,
+  y,
+  cpu,
+  cooler,
+}: {
+  x: number;
+  y: number;
+  cpu?: BuildSelection["cpu"];
+  cooler?: BuildSelection["cooler"];
+}) {
   const cpuPresent = !!cpu;
   const coolerPresent = !!cooler;
   return (
@@ -202,7 +251,14 @@ function CoolerGroup({ x, y, cpu, cooler }: { x: number; y: number; cpu?: BuildS
         />
         {coolerPresent && (
           <>
-            <circle cx={x + 8} cy={y - 21} r="8" fill="none" stroke={cooler.accent} strokeWidth="1.5" />
+            <circle
+              cx={x + 8}
+              cy={y - 21}
+              r="8"
+              fill="none"
+              stroke={cooler.accent}
+              strokeWidth="1.5"
+            />
             <circle cx={x + 8} cy={y - 21} r="2.5" fill={cooler.accent} />
           </>
         )}
@@ -217,7 +273,7 @@ function CoolerGroup({ x, y, cpu, cooler }: { x: number; y: number; cpu?: BuildS
 }
 
 function RamGroup({ x, y, present, accent }: PresentProps & { x: number; y: number }) {
-  const stroke = present ? accent ?? "#38bdf8" : "#3f3f52";
+  const stroke = present ? (accent ?? "#38bdf8") : "#3f3f52";
   return (
     <g>
       {[0, 12, 24, 36].map((dx, i) => (
@@ -245,7 +301,7 @@ function RamGroup({ x, y, present, accent }: PresentProps & { x: number; y: numb
 }
 
 function GpuBar({ x, y, present, accent }: PresentProps & { x: number; y: number }) {
-  const stroke = present ? accent ?? "#76b900" : "#3f3f52";
+  const stroke = present ? (accent ?? "#76b900") : "#3f3f52";
   return (
     <g>
       <rect
@@ -279,7 +335,7 @@ function GpuBar({ x, y, present, accent }: PresentProps & { x: number; y: number
 }
 
 function StorageBar({ x, y, present, accent }: PresentProps & { x: number; y: number }) {
-  const stroke = present ? accent ?? "#5ea8ff" : "#3f3f52";
+  const stroke = present ? (accent ?? "#5ea8ff") : "#3f3f52";
   return (
     <g>
       <rect
@@ -309,7 +365,7 @@ function StorageBar({ x, y, present, accent }: PresentProps & { x: number; y: nu
 }
 
 function PsuBox({ x, y, present, accent }: PresentProps & { x: number; y: number }) {
-  const stroke = present ? accent ?? "#38bdf8" : "#3f3f52";
+  const stroke = present ? (accent ?? "#38bdf8") : "#3f3f52";
   return (
     <g>
       <rect

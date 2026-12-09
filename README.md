@@ -1,4 +1,5 @@
 # 🖥️ PC Factory
+
 > **El constructor de PCs definitivo: Potencia, Estética y Compatibilidad en un solo lugar.**
 
 ![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react)
@@ -14,20 +15,24 @@ PC Factory es una experiencia web de alta gama diseñada para entusiastas del ha
 ## ✨ Características Principales
 
 ### 🧩 Configuración Inteligente
+
 - **8 Categorías Críticas**: Selección optimizada de CPU, Placa Base, GPU, RAM, Almacenamiento, Fuente, Chasis y Refrigeración.
 - **Compatibilidad en Vivo** ✅: El sistema bloquea automáticamente piezas incompatibles y muestra el motivo exacto (Socket, dimensiones, vatios, etc.).
 - **Priorización Visual**: Las piezas compatibles aparecen siempre primero; las incompatibles se desplazan al final del desplegable.
 
 ### 🖥️ Experiencia Visual y Técnica
+
 - **Render SVG Interactivo**: Visualiza tu torre en tiempo real. Las piezas se iluminan al ser seleccionadas y las zonas vacías se indican con punteado.
-- **Estética Retro-Moderna**: Tema oscuro "Negro Espejo" con acentos en "Violeta Glow". Tipografías seleccionadas: *Chakra Petch*, *JetBrains Mono* y *Space Grotesk*.
+- **Estética Retro-Moderna**: Tema oscuro "Negro Espejo" con acentos en "Violeta Glow". Tipografías seleccionadas: _Chakra Petch_, _JetBrains Mono_ y _Space Grotesk_.
 - **Layout Fluido**: Diseño de 3 columnas (`Render` ➔ `Componentes` ➔ `Resumen`) que se adapta dinámicamente mediante `clamp()`.
 
 ### ⚡ Análisis de Rendimiento
+
 - **FPS Estimados**: Predicciones para 8 juegos top en resoluciones 1080p, 1440p y 4K.
 - **Scores de Productividad**: Puntuación (0-100) en herramientas como Blender, Premiere, DaVinci Resolve y OBS.
 
 ### 📄 Gestión y Exportación
+
 - **Presupuesto Detallado**: Cálculo de total, consumo eléctrico (W) y validación de la fuente de alimentación.
 - **Servicio de Montaje**: Opción de añadir montaje profesional por **+30$** directamente en la build.
 - **Exportación Profesional**: Generación de PDF vectorial limpio con el desglose completo de la configuración.
@@ -47,6 +52,7 @@ PC Factory es una experiencia web de alta gama diseñada para entusiastas del ha
 ## 📦 Datos y Fuentes (TechPowerUp)
 
 La aplicación utiliza un enfoque híbrido para los datos:
+
 - **MCP TechPowerUp**: Carga de especificaciones reales para **CPU, GPU y SSD** desde el subconjunto gratuito de la base de datos de TechPowerUp.
 - **Catálogo Local**: Datos curados para Placas, RAM, Fuentes, Chasis y Refrigeración.
 - **Fallback**: Si el endpoint de TPU falla, la app recurre automáticamente al catálogo estático local.
@@ -87,16 +93,19 @@ src/
 Sigue estos pasos para ejecutar el proyecto localmente:
 
 1. **Instalar dependencias**
+
    ```bash
    npm install
    ```
 
 2. **Iniciar modo desarrollo**
+
    ```bash
    npm run dev
    ```
 
 3. **Construir para producción**
+
    ```bash
    npm run build
    ```
@@ -107,9 +116,10 @@ Sigue estos pasos para ejecutar el proyecto localmente:
    ```
 
 ### Otros scripts disponibles
-| Comando | Descripción |
-| :--- | :--- |
-| `npm run lint` | Análisis de código con ESLint |
+
+| Comando           | Descripción                              |
+| :---------------- | :--------------------------------------- |
+| `npm run lint`    | Análisis de código con ESLint            |
 | `npm run preview` | Previsualización del build de producción |
 
 ---
@@ -120,11 +130,14 @@ Sigue estos pasos para ejecutar el proyecto localmente:
 > **Precios y Rendimiento**: Todos los valores de precios, consumos y FPS son **orientativos** y basados en datos de demostración; no constituyen una garantía de compra.
 
 ### Sobre la exportación a PDF
+
 El sistema utiliza `WinAnsiEncoding` para garantizar la compatibilidad vectorial. Para evitar errores de renderizado en el PDF:
+
 - Se utilizan guiones cortos (`-`) en lugar de guiones largos (`—`).
 - El texto se trunca automáticamente mediante `splitTextToSize` para mantener la limpieza de las columnas.
 
 ### Extensibilidad
+
 Toda la lectura de datos pasa por `PartRepository`. Para conectar la app a una base de datos externa en el futuro, solo es necesario implementar una nueva versión de este repositorio sin afectar la UI ni la lógica de compatibilidad.
 
 ---
@@ -135,12 +148,12 @@ Identificar los componentes **ya instalados** en la máquina del usuario y prell
 
 Límite de la plataforma (lo que condiciona cualquier diseño):
 
-| Dato | ¿Visible desde el navegador? | Fuente |
-|---|---|---|
-| GPU (modelo) | ✅ | WebGL `UNMASKED_RENDERER_WEBGL` / WebGPU `requestAdapterInfo({unmask})` |
-| CPU (núcleos) | ✅ | `navigator.hardwareConcurrency` (solo nº de hilos) |
-| RAM | ⚠️ | `navigator.deviceMemory` (deprecada, muy gruesa) |
-| Modelo CPU / placa / SSD / PSU / chasis / cooler | ❌ | Invisible desde el navegador |
+| Dato                                             | ¿Visible desde el navegador? | Fuente                                                                  |
+| ------------------------------------------------ | ---------------------------- | ----------------------------------------------------------------------- |
+| GPU (modelo)                                     | ✅                           | WebGL `UNMASKED_RENDERER_WEBGL` / WebGPU `requestAdapterInfo({unmask})` |
+| CPU (núcleos)                                    | ✅                           | `navigator.hardwareConcurrency` (solo nº de hilos)                      |
+| RAM                                              | ⚠️                           | `navigator.deviceMemory` (deprecada, muy gruesa)                        |
+| Modelo CPU / placa / SSD / PSU / chasis / cooler | ❌                           | Invisible desde el navegador                                            |
 
 Opciones barajadas (resumen para el proyecto futuro):
 

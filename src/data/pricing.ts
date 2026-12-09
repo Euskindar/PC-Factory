@@ -7,9 +7,6 @@ export function partsTotal(build: BuildSelection): number {
 }
 
 /** Total del presupuesto: piezas + servicio de montaje (si está activo). */
-export function budgetTotal(
-  build: BuildSelection,
-  assemblyService: boolean,
-): number {
+export function budgetTotal(build: BuildSelection, assemblyService: boolean): number {
   return partsTotal(build) + (assemblyService ? ASSEMBLY_SERVICE.price : 0);
 }

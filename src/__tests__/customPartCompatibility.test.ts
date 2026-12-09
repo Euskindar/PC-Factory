@@ -31,7 +31,12 @@ function emptyBuild(): BuildSelection {
 describe("getCompatibilityIssues — reglas de compatibilidad", () => {
   it("detecta socket mismatch CPU ↔ placa base", () => {
     const cpu = makePart({ category: "cpu", socket: "AM5", tdp: 170 });
-    const mb = makePart({ category: "motherboard", socket: "AM4", ramType: "DDR4", formFactor: "ATX" });
+    const mb = makePart({
+      category: "motherboard",
+      socket: "AM4",
+      ramType: "DDR4",
+      formFactor: "ATX",
+    });
     const build: BuildSelection = { cpu, motherboard: mb };
 
     const issues = getCompatibilityIssues(cpu, build);
@@ -39,7 +44,12 @@ describe("getCompatibilityIssues — reglas de compatibilidad", () => {
   });
 
   it("detecta socket mismatch placa base ↔ CPU", () => {
-    const mb = makePart({ category: "motherboard", socket: "AM5", ramType: "DDR5", formFactor: "ATX" });
+    const mb = makePart({
+      category: "motherboard",
+      socket: "AM5",
+      ramType: "DDR5",
+      formFactor: "ATX",
+    });
     const cpu = makePart({ category: "cpu", socket: "LGA1700", tdp: 125 });
     const build: BuildSelection = { cpu, motherboard: mb };
 
@@ -48,7 +58,12 @@ describe("getCompatibilityIssues — reglas de compatibilidad", () => {
   });
 
   it("detecta RAM mismatch placa base ↔ RAM", () => {
-    const mb = makePart({ category: "motherboard", socket: "AM5", ramType: "DDR5", formFactor: "ATX" });
+    const mb = makePart({
+      category: "motherboard",
+      socket: "AM5",
+      ramType: "DDR5",
+      formFactor: "ATX",
+    });
     const ram = makePart({ category: "ram", ramType: "DDR4" });
     const build: BuildSelection = { motherboard: mb, ram };
 
@@ -57,9 +72,19 @@ describe("getCompatibilityIssues — reglas de compatibilidad", () => {
   });
 
   it("detecta formato placa base incompatible con chasis", () => {
-    const mb = makePart({ category: "motherboard", socket: "AM5", ramType: "DDR5", formFactor: "ATX" });
-    const cs = makePart({ category: "case", caseFormFactors: ["ITX"], maxGpuLength: 300, maxCoolerHeight: 150 });
-    const build: BuildSelection = { motherboard: mb, "case": cs };
+    const mb = makePart({
+      category: "motherboard",
+      socket: "AM5",
+      ramType: "DDR5",
+      formFactor: "ATX",
+    });
+    const cs = makePart({
+      category: "case",
+      caseFormFactors: ["ITX"],
+      maxGpuLength: 300,
+      maxCoolerHeight: 150,
+    });
+    const build: BuildSelection = { motherboard: mb, case: cs };
 
     const issues = getCompatibilityIssues(mb, build);
     expect(issues).toContain("Formato ATX no cabe en el chasis");
@@ -68,7 +93,7 @@ describe("getCompatibilityIssues — reglas de compatibilidad", () => {
   it("detecta GPU demasiado larga para el chasis", () => {
     const gpu = makePart({ category: "gpu", length: 380, tdp: 575 });
     const cs = makePart({ category: "case", maxGpuLength: 330, maxCoolerHeight: 150 });
-    const build: BuildSelection = { gpu, "case": cs };
+    const build: BuildSelection = { gpu, case: cs };
 
     const issues = getCompatibilityIssues(gpu, build);
     expect(issues).toContain("Mide 380 mm y la caja admite GPUs hasta 330 mm");
@@ -86,7 +111,13 @@ describe("getCompatibilityIssues — reglas de compatibilidad", () => {
 
   it("detecta disipador sin soporte para socket de la CPU", () => {
     const cpu = makePart({ category: "cpu", socket: "AM5", tdp: 170 });
-    const cooler = makePart({ category: "cooler", supportedSockets: ["AM4", "LGA1700"], tdpRating: 200, coolerType: "air", height: 158 });
+    const cooler = makePart({
+      category: "cooler",
+      supportedSockets: ["AM4", "LGA1700"],
+      tdpRating: 200,
+      coolerType: "air",
+      height: 158,
+    });
     const build: BuildSelection = { cpu, cooler };
 
     const issues = getCompatibilityIssues(cooler, build);
@@ -95,7 +126,13 @@ describe("getCompatibilityIssues — reglas de compatibilidad", () => {
 
   it("detecta disipador con TDP insuficiente para la CPU", () => {
     const cpu = makePart({ category: "cpu", socket: "AM5", tdp: 170 });
-    const cooler = makePart({ category: "cooler", supportedSockets: ["AM5", "LGA1700"], tdpRating: 150, coolerType: "air", height: 155 });
+    const cooler = makePart({
+      category: "cooler",
+      supportedSockets: ["AM5", "LGA1700"],
+      tdpRating: 150,
+      coolerType: "air",
+      height: 155,
+    });
     const build: BuildSelection = { cpu, cooler };
 
     const issues = getCompatibilityIssues(cooler, build);
@@ -103,9 +140,20 @@ describe("getCompatibilityIssues — reglas de compatibilidad", () => {
   });
 
   it("detecta disipador de aire demasiado alto para el chasis", () => {
-    const cs = makePart({ category: "case", caseFormFactors: ["ITX"], maxGpuLength: 300, maxCoolerHeight: 150 });
-    const cooler = makePart({ category: "cooler", supportedSockets: ["AM5", "LGA1700"], tdpRating: 250, coolerType: "air", height: 165 });
-    const build: BuildSelection = { cooler, "case": cs };
+    const cs = makePart({
+      category: "case",
+      caseFormFactors: ["ITX"],
+      maxGpuLength: 300,
+      maxCoolerHeight: 150,
+    });
+    const cooler = makePart({
+      category: "cooler",
+      supportedSockets: ["AM5", "LGA1700"],
+      tdpRating: 250,
+      coolerType: "air",
+      height: 165,
+    });
+    const build: BuildSelection = { cooler, case: cs };
 
     const issues = getCompatibilityIssues(cooler, build);
     expect(issues).toContain("Altura de 165 mm: la caja permite 150 mm");
@@ -123,7 +171,12 @@ describe("getCompatibilityIssues — reglas de compatibilidad", () => {
 
   it("build compatible → issues vacía", () => {
     const cpu = makePart({ category: "cpu", socket: "AM5", tdp: 120 });
-    const mb = makePart({ category: "motherboard", socket: "AM5", ramType: "DDR5", formFactor: "ATX" });
+    const mb = makePart({
+      category: "motherboard",
+      socket: "AM5",
+      ramType: "DDR5",
+      formFactor: "ATX",
+    });
     const ram = makePart({ category: "ram", ramType: "DDR5" });
     const gpu = makePart({ category: "gpu", tdp: 300 });
     const psu = makePart({ category: "psu", wattage: 850 });
@@ -147,7 +200,12 @@ describe("getCompatibilityIssues — reglas de compatibilidad", () => {
 describe("cleanseSelection — limpieza iterativa", () => {
   it("elimina la pieza incompatible y deja el resto", () => {
     const cpu = makePart({ category: "cpu", socket: "AM5", tdp: 170 });
-    const mb = makePart({ category: "motherboard", socket: "AM4", ramType: "DDR4", formFactor: "ATX" });
+    const mb = makePart({
+      category: "motherboard",
+      socket: "AM4",
+      ramType: "DDR4",
+      formFactor: "ATX",
+    });
     const build: BuildSelection = { cpu, motherboard: mb };
 
     const { cleaned, cleared } = cleanseSelection(build);
@@ -159,7 +217,12 @@ describe("cleanseSelection — limpieza iterativa", () => {
 
   it("mantiene build compatible sin cambios", () => {
     const cpu = makePart({ category: "cpu", socket: "AM5", tdp: 120 });
-    const mb = makePart({ category: "motherboard", socket: "AM5", ramType: "DDR5", formFactor: "ATX" });
+    const mb = makePart({
+      category: "motherboard",
+      socket: "AM5",
+      ramType: "DDR5",
+      formFactor: "ATX",
+    });
     const build: BuildSelection = { cpu, motherboard: mb };
 
     const { cleaned, cleared } = cleanseSelection(build);
@@ -169,7 +232,12 @@ describe("cleanseSelection — limpieza iterativa", () => {
   });
 
   it("cadena de incompatibilidades: RAM DDR4 incompatible con placa DDR5", () => {
-    const mb = makePart({ category: "motherboard", socket: "AM5", ramType: "DDR5", formFactor: "ATX" });
+    const mb = makePart({
+      category: "motherboard",
+      socket: "AM5",
+      ramType: "DDR5",
+      formFactor: "ATX",
+    });
     const ram = makePart({ category: "ram", ramType: "DDR4" });
     const build: BuildSelection = { motherboard: mb, ram };
 
@@ -191,7 +259,12 @@ describe("cleanseSelection — limpieza iterativa", () => {
 describe("buildProgress", () => {
   it("cuenta categorías con pieza", () => {
     const cpu = makePart({ category: "cpu", socket: "AM5", tdp: 120 });
-    const mb = makePart({ category: "motherboard", socket: "AM5", ramType: "DDR5", formFactor: "ATX" });
+    const mb = makePart({
+      category: "motherboard",
+      socket: "AM5",
+      ramType: "DDR5",
+      formFactor: "ATX",
+    });
     const build: BuildSelection = { cpu, motherboard: mb };
 
     const { filled, total } = buildProgress(build);
@@ -206,13 +279,24 @@ describe("buildProgress", () => {
   it("build completa → 8/8", () => {
     const build: BuildSelection = {
       cpu: makePart({ category: "cpu", socket: "AM5", tdp: 120 }),
-      motherboard: makePart({ category: "motherboard", socket: "AM5", ramType: "DDR5", formFactor: "ATX" }),
+      motherboard: makePart({
+        category: "motherboard",
+        socket: "AM5",
+        ramType: "DDR5",
+        formFactor: "ATX",
+      }),
       gpu: makePart({ category: "gpu", tdp: 300 }),
       ram: makePart({ category: "ram", ramType: "DDR5" }),
       storage: makePart({ category: "storage" }),
       psu: makePart({ category: "psu", wattage: 850 }),
-      "case": makePart({ category: "case", caseFormFactors: ["ATX"] }),
-      cooler: makePart({ category: "cooler", supportedSockets: ["AM5"], tdpRating: 250, coolerType: "air", height: 155 }),
+      case: makePart({ category: "case", caseFormFactors: ["ATX"] }),
+      cooler: makePart({
+        category: "cooler",
+        supportedSockets: ["AM5"],
+        tdpRating: 250,
+        coolerType: "air",
+        height: 155,
+      }),
     };
     expect(buildProgress(build)).toEqual({ filled: 8, total: 8 });
   });
@@ -267,7 +351,13 @@ describe("addCustomPart / deleteCustomPart — comportamiento del store", () => 
 
   it("no borra pieza de otra categoría", () => {
     const cpu = makePart({ id: "custom:cpu", category: "cpu", socket: "AM5", tdp: 170 });
-    const mb = makePart({ id: "custom:mb", category: "motherboard", socket: "AM5", ramType: "DDR5", formFactor: "ATX" });
+    const mb = makePart({
+      id: "custom:mb",
+      category: "motherboard",
+      socket: "AM5",
+      ramType: "DDR5",
+      formFactor: "ATX",
+    });
 
     useBuildStore.getState().addCustomPart(cpu);
     useBuildStore.getState().addCustomPart(mb);
@@ -281,7 +371,12 @@ describe("addCustomPart / deleteCustomPart — comportamiento del store", () => 
   });
 
   it("aplica compatibilidad al añadir pieza", () => {
-    const mb = makePart({ category: "motherboard", socket: "AM4", ramType: "DDR4", formFactor: "ATX" });
+    const mb = makePart({
+      category: "motherboard",
+      socket: "AM4",
+      ramType: "DDR4",
+      formFactor: "ATX",
+    });
     useBuildStore.getState().addCustomPart(mb);
 
     const cpu = makePart({ category: "cpu", socket: "AM5", tdp: 170 });
@@ -372,7 +467,10 @@ describe("urlCache — TTL 24h", () => {
     const cache = { ...state.urlCache };
     const cachedEntry = cache[url];
     if (cachedEntry) {
-      cache[url] = { ...cachedEntry, fetchedAt: new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString() };
+      cache[url] = {
+        ...cachedEntry,
+        fetchedAt: new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString(),
+      };
     }
     useBuildStore.setState({ urlCache: cache });
 
@@ -397,7 +495,10 @@ describe("urlCache — TTL 24h", () => {
     const cache = { ...state.urlCache };
     const cachedEntry = cache[url];
     if (cachedEntry) {
-      cache[url] = { ...cachedEntry, fetchedAt: new Date(Date.now() - 23 * 60 * 60 * 1000 - 59 * 60 * 1000).toISOString() };
+      cache[url] = {
+        ...cachedEntry,
+        fetchedAt: new Date(Date.now() - 23 * 60 * 60 * 1000 - 59 * 60 * 1000).toISOString(),
+      };
     }
     useBuildStore.setState({ urlCache: cache });
 
@@ -449,7 +550,12 @@ describe("custom part + compatibilidad con build existente", () => {
   });
 
   it("Placa base custom AM5 + RAM catálogo DDR4 → incompatible", () => {
-    const mb = makePart({ category: "motherboard", socket: "AM5", ramType: "DDR5", formFactor: "ATX" });
+    const mb = makePart({
+      category: "motherboard",
+      socket: "AM5",
+      ramType: "DDR5",
+      formFactor: "ATX",
+    });
     const ram: Part = {
       id: "cat:ddr4-ram",
       name: "Corsair Vengeance DDR4",
@@ -481,7 +587,7 @@ describe("custom part + compatibilidad con build existente", () => {
       maxCoolerHeight: 150,
       caseFormFactors: ["ITX"],
     };
-    const build: BuildSelection = { gpu, "case": cs };
+    const build: BuildSelection = { gpu, case: cs };
     const issues = getCompatibilityIssues(gpu, build);
     expect(issues).toContain("Mide 380 mm y la caja admite GPUs hasta 300 mm");
   });
@@ -497,7 +603,13 @@ describe("custom part + compatibilidad con build existente", () => {
 
   it("Disipador custom sin soporte AM5 + CPU AM5 → incompatible", () => {
     const cpu = makePart({ category: "cpu", socket: "AM5", tdp: 170 });
-    const cooler = makePart({ category: "cooler", supportedSockets: ["AM4", "LGA1700"], tdpRating: 200, coolerType: "air", height: 158 });
+    const cooler = makePart({
+      category: "cooler",
+      supportedSockets: ["AM4", "LGA1700"],
+      tdpRating: 200,
+      coolerType: "air",
+      height: 158,
+    });
     const build: BuildSelection = { cpu, cooler };
     const issues = getCompatibilityIssues(cooler, build);
     expect(issues).toContain("No soporta el socket AM5");
@@ -505,24 +617,51 @@ describe("custom part + compatibilidad con build existente", () => {
 
   it("Disipador custom con TDP bajo + CPU AM5 alta TDP → incompatible", () => {
     const cpu = makePart({ category: "cpu", socket: "AM5", tdp: 170 });
-    const cooler = makePart({ category: "cooler", supportedSockets: ["AM5", "LGA1700"], tdpRating: 150, coolerType: "air", height: 155 });
+    const cooler = makePart({
+      category: "cooler",
+      supportedSockets: ["AM5", "LGA1700"],
+      tdpRating: 150,
+      coolerType: "air",
+      height: 155,
+    });
     const build: BuildSelection = { cpu, cooler };
     const issues = getCompatibilityIssues(cooler, build);
     expect(issues).toContain("Solo rinde hasta 150W y la CPU disipa 170W");
   });
 
   it("Chasis custom ITX + placa base ATX → incompatible", () => {
-    const mb = makePart({ category: "motherboard", socket: "AM5", ramType: "DDR5", formFactor: "ATX" });
-    const cs = makePart({ category: "case", caseFormFactors: ["ITX"], maxGpuLength: 300, maxCoolerHeight: 150 });
-    const build: BuildSelection = { motherboard: mb, "case": cs };
+    const mb = makePart({
+      category: "motherboard",
+      socket: "AM5",
+      ramType: "DDR5",
+      formFactor: "ATX",
+    });
+    const cs = makePart({
+      category: "case",
+      caseFormFactors: ["ITX"],
+      maxGpuLength: 300,
+      maxCoolerHeight: 150,
+    });
+    const build: BuildSelection = { motherboard: mb, case: cs };
     const issues = getCompatibilityIssues(mb, build);
     expect(issues).toContain("Formato ATX no cabe en el chasis");
   });
 
   it("Disipador custom alto + chasis custom bajo → incompatible", () => {
-    const cs = makePart({ category: "case", caseFormFactors: ["ITX"], maxGpuLength: 300, maxCoolerHeight: 150 });
-    const cooler = makePart({ category: "cooler", supportedSockets: ["AM5", "LGA1700"], tdpRating: 250, coolerType: "air", height: 165 });
-    const build: BuildSelection = { cooler, "case": cs };
+    const cs = makePart({
+      category: "case",
+      caseFormFactors: ["ITX"],
+      maxGpuLength: 300,
+      maxCoolerHeight: 150,
+    });
+    const cooler = makePart({
+      category: "cooler",
+      supportedSockets: ["AM5", "LGA1700"],
+      tdpRating: 250,
+      coolerType: "air",
+      height: 165,
+    });
+    const build: BuildSelection = { cooler, case: cs };
     const issues = getCompatibilityIssues(cooler, build);
     expect(issues).toContain("Altura de 165 mm: la caja permite 150 mm");
   });

@@ -1,11 +1,7 @@
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import type { BuildSelection, Part } from "../types";
-import {
-  ASSEMBLY_SERVICE,
-  CATEGORY_LABELS,
-  CATEGORY_ORDER,
-} from "../types";
+import { ASSEMBLY_SERVICE, CATEGORY_LABELS, CATEGORY_ORDER } from "../types";
 import { formatMoney, totalsByCurrency } from "./money";
 import { getPdfTokens } from "./pdfTokens";
 
@@ -61,10 +57,7 @@ function partSpec(part: Part): string {
  * Filas del presupuesto, sin tocar jsPDF. Permite testear nombres,
  * tiendas, precios y enlaces sin renderizar el documento.
  */
-export function buildBudgetRows(
-  build: BuildSelection,
-  assemblyService: boolean,
-): BudgetRow[] {
+export function buildBudgetRows(build: BuildSelection, assemblyService: boolean): BudgetRow[] {
   const rows: BudgetRow[] = [];
 
   for (const cat of CATEGORY_ORDER) {
@@ -94,10 +87,7 @@ export function buildBudgetRows(
 }
 
 /** Documento listo para inspeccionar en tests; sin descarga ni efectos. */
-export function buildBudgetDocument(
-  build: BuildSelection,
-  assemblyService: boolean,
-): jsPDF {
+export function buildBudgetDocument(build: BuildSelection, assemblyService: boolean): jsPDF {
   const doc = new jsPDF({ unit: "mm", format: "a4" }) as BudgetDoc;
   const tokens = getPdfTokens();
   const rgb = {
@@ -137,8 +127,7 @@ export function buildBudgetDocument(
     doc.setFontSize(9);
     doc.setTextColor(...rgb.dim);
     doc.text(
-      "Presupuesto de la build · generado el " +
-        new Date().toLocaleDateString("es-ES"),
+      "Presupuesto de la build · generado el " + new Date().toLocaleDateString("es-ES"),
       margin + 8,
       margin + 18,
     );
@@ -164,13 +153,7 @@ export function buildBudgetDocument(
   };
 
   const rows = buildBudgetRows(build, assemblyService);
-  const body = rows.map((row) => [
-    row.category,
-    row.name,
-    row.store,
-    row.detail,
-    row.price,
-  ]);
+  const body = rows.map((row) => [row.category, row.name, row.store, row.detail, row.price]);
 
   autoTable(doc, {
     head: [["CATEGORÍA", "COMPONENTE", "TIENDA", "DETALLE", "PRECIO"]],
@@ -253,12 +236,7 @@ export function buildBudgetDocument(
 
   const labelX = margin + 50;
   const valX = margin + contentW - 8;
-  const totalRow = (
-    label: string,
-    value: number,
-    strong: boolean,
-    currency?: string,
-  ) => {
+  const totalRow = (label: string, value: number, strong: boolean, currency?: string) => {
     doc.setFont("helvetica", strong ? "bold" : "normal");
     doc.setFontSize(strong ? 11 : 9);
     doc.setTextColor(...(strong ? rgb.ink : rgb.dim));
@@ -308,9 +286,5 @@ export async function exportBuildPdf(
 /** Convierte "#rrggbb" a [r, g, b] para la API de jsPDF. */
 function hexToRgb(hex: string): [number, number, number] {
   const h = hex.replace("#", "");
-  return [
-    parseInt(h.slice(0, 2), 16),
-    parseInt(h.slice(2, 4), 16),
-    parseInt(h.slice(4, 6), 16),
-  ];
+  return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
 }

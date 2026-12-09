@@ -49,10 +49,7 @@ export interface CurrencyTotal {
  * Totales agrupados por moneda. Con todo en € devuelve una sola línea;
  * existe para que una pieza de una tienda extranjera no se sume a ciegas.
  */
-export function totalsByCurrency(
-  build: BuildSelection,
-  assemblyService: boolean,
-): CurrencyTotal[] {
+export function totalsByCurrency(build: BuildSelection, assemblyService: boolean): CurrencyTotal[] {
   const byCurrency = new Map<string, number>();
 
   const add = (amount: number, currency?: string) => {

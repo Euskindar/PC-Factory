@@ -106,14 +106,10 @@ describe("PartUrlInput", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Añadir" }));
 
-    await waitFor(() =>
-      expect(screen.getByRole("alert")).toHaveTextContent(/bloqueado/i),
-    );
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/bloqueado/i));
 
     // El alta manual se abre con la tienda ya puesta.
-    expect(screen.getByLabelText("Tienda o enlace (opcional)")).toHaveValue(
-      "pccomponentes.com",
-    );
+    expect(screen.getByLabelText("Tienda o enlace (opcional)")).toHaveValue("pccomponentes.com");
 
     // El usuario rellena a mano y añade.
     fireEvent.change(screen.getByPlaceholderText("Nombre del componente"), {
@@ -211,9 +207,7 @@ describe("PartUrlInput", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Añadir" }));
 
-    await waitFor(() =>
-      expect(screen.getByText(/enlace http\(s\) válido/)).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(screen.getByText(/enlace http\(s\) válido/)).toBeInTheDocument());
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 });

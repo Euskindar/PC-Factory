@@ -8,7 +8,7 @@ const URL_ = "https://www.coolmod.com/msi-geforce-rtx-5070-ti-ventus-3x-oc-16gb-
 
 const PAGE = `<!doctype html><html><head><script type="application/ld+json">${coolmodLd}</script></head><body></body></html>`;
 const CHALLENGE =
-  '<!doctype html><html><head><title>Just a moment...</title></head><body>Verificando</body></html>';
+  "<!doctype html><html><head><title>Just a moment...</title></head><body>Verificando</body></html>";
 
 /** Respuesta del lector público, recortada a lo que usa el extractor. */
 const READER_JSON = {
@@ -119,9 +119,7 @@ describe("fetchProductDraft", () => {
     };
     const desktop = "https://www.amazon.es/AMD-Ryzen-7800X3D-procesador-escritorio/dp/B0BTZB7F88";
     const calls = stubFetch((call) =>
-      isReader(call)
-        ? response(JSON.stringify(amazonJson))
-        : response("403", 403),
+      isReader(call) ? response(JSON.stringify(amazonJson)) : response("403", 403),
     );
 
     const outcome = await fetchProductDraft(desktop);
@@ -137,7 +135,7 @@ describe("fetchProductDraft", () => {
 
   it("prueba el lector si el directo responde pero sin precio", async () => {
     const noPrice =
-      '<!doctype html><html><head><title>Producto | TiendaX</title></head><body>' +
+      "<!doctype html><html><head><title>Producto | TiendaX</title></head><body>" +
       "<h1>Algo</h1><p>" +
       "contenido de relleno ".repeat(40) +
       "</p></body></html>";
@@ -177,7 +175,7 @@ describe("fetchProductDraft", () => {
     stubFetch((call) =>
       isReader(call)
         ? response(JSON.stringify(noPriceJson))
-        : response('<html><body>403</body></html>', 403),
+        : response("<html><body>403</body></html>", 403),
     );
 
     const outcome = await fetchProductDraft("https://www.tiendax.com/agotado");
@@ -200,9 +198,7 @@ describe("fetchProductDraft", () => {
       },
     };
     stubFetch((call) =>
-      isReader(call)
-        ? response(JSON.stringify(regionJson))
-        : response("403", 403),
+      isReader(call) ? response(JSON.stringify(regionJson)) : response("403", 403),
     );
 
     const outcome = await fetchProductDraft("https://es.aliexpress.com/item/1005007941608036.html");

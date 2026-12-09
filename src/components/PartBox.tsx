@@ -40,7 +40,11 @@ const FILTERS: Partial<
   ],
   psu: [
     { key: "brand", label: "Marca", get: (p) => p.brand },
-    { key: "wattage", label: "Potencia", get: (p) => (p.wattage ? `${Math.round(p.wattage / 100) * 100}W` : undefined) },
+    {
+      key: "wattage",
+      label: "Potencia",
+      get: (p) => (p.wattage ? `${Math.round(p.wattage / 100) * 100}W` : undefined),
+    },
   ],
   case: [
     { key: "brand", label: "Marca", get: (p) => p.brand },
@@ -89,10 +93,7 @@ export function PartBox({ category }: PartBoxProps) {
   const selected = build[category];
   const open = openCategory === category;
 
-  const options = useMemo(
-    () => getPartRepository().getPartsByCategory(category),
-    [category],
-  );
+  const options = useMemo(() => getPartRepository().getPartsByCategory(category), [category]);
 
   // Ordena: compatibles primero, incompatibles al final; dentro de cada
   // grupo, por fecha de salida (más reciente primero).
@@ -106,8 +107,7 @@ export function PartBox({ category }: PartBoxProps) {
       options
         .map((part) => ({ part, issues: getCompatibilityIssues(part, rest) }))
         .sort((a, b) => {
-          const incompat =
-            Number(a.issues.length > 0) - Number(b.issues.length > 0);
+          const incompat = Number(a.issues.length > 0) - Number(b.issues.length > 0);
           if (incompat !== 0) return incompat;
           const da = a.part.released ?? "";
           const db = b.part.released ?? "";
@@ -120,10 +120,7 @@ export function PartBox({ category }: PartBoxProps) {
   const filtersDef = useMemo(() => FILTERS[category] ?? [], [category]);
   const q = query.trim().toLowerCase();
   const customPartsForCategory = useMemo(
-    () =>
-      Object.values(customParts).filter(
-        (p) => p.category === category,
-      ),
+    () => Object.values(customParts).filter((p) => p.category === category),
     [category, customParts],
   );
 
@@ -191,11 +188,7 @@ export function PartBox({ category }: PartBoxProps) {
               />
             ) : (
               <div className="pf-box-thumb-empty" aria-hidden="true">
-                <PartThumb
-                  category={category}
-                  image=""
-                  accent="#3f3f52"
-                />
+                <PartThumb category={category} image="" accent="#3f3f52" />
               </div>
             )}
           </div>
@@ -209,7 +202,9 @@ export function PartBox({ category }: PartBoxProps) {
               </span>
             ) : (
               <span className="pf-box-name">
-                <span className="pf-box-main pf-box-pick">Selecciona {CATEGORY_LABELS[category].toLowerCase()}</span>
+                <span className="pf-box-main pf-box-pick">
+                  Selecciona {CATEGORY_LABELS[category].toLowerCase()}
+                </span>
                 <span className="pf-box-sub">{options.length} opciones compatibles</span>
               </span>
             )}
@@ -217,9 +212,7 @@ export function PartBox({ category }: PartBoxProps) {
 
           <div className="pf-box-meta">
             {selected ? (
-              <span className="pf-box-price">
-                {formatMoney(selected.price, selected.currency)}
-              </span>
+              <span className="pf-box-price">{formatMoney(selected.price, selected.currency)}</span>
             ) : (
               <span className="pf-box-price pf-box-price-empty">—</span>
             )}
@@ -249,116 +242,112 @@ export function PartBox({ category }: PartBoxProps) {
 
       {/* Desplegable */}
       <LazyMotion features={domAnimation}>
-      <AnimatePresence initial={false}>
-        {open && (
-          <m.div
-            id={`panel-${category}`}
-            key="panel"
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: panelHeight }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-            className="pf-box-panel"
-          >
-          <div ref={measurePanel}>
-            {/* Barra de búsqueda */}
-            <div className="pf-box-search">
-              <span className="pf-box-search-icon" aria-hidden="true">🔍</span>
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={`Buscar ${CATEGORY_LABELS[category].toLowerCase()}...`}
-                aria-label={`Buscar ${CATEGORY_LABELS[category].toLowerCase()}`}
-              />
-              {query && (
-                <button
-                  type="button"
-                  className="pf-box-search-clear"
-                  aria-label="Limpiar búsqueda"
-                  onClick={() => setQuery("")}
-                >
-                  ×
-                </button>
-              )}
-            </div>
-
-            {/* Filtros */}
-            {filterOptions.length > 0 && (
-              <div className="pf-box-filters">
-                {filterOptions.map((f) => (
-                  <label key={f.key} className="pf-box-filter">
-                    <span className="pf-box-filter-label">{f.label}</span>
-                    <select
-                      value={filters[f.key] ?? ""}
-                      onChange={(e) =>
-                        setFilters((prev) => ({
-                          ...prev,
-                          [f.key]: e.target.value,
-                        }))
-                      }
-                      aria-label={`Filtrar por ${f.label}`}
+        <AnimatePresence initial={false}>
+          {open && (
+            <m.div
+              id={`panel-${category}`}
+              key="panel"
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: panelHeight }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+              className="pf-box-panel"
+            >
+              <div ref={measurePanel}>
+                {/* Barra de búsqueda */}
+                <div className="pf-box-search">
+                  <span className="pf-box-search-icon" aria-hidden="true">
+                    🔍
+                  </span>
+                  <input
+                    type="search"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder={`Buscar ${CATEGORY_LABELS[category].toLowerCase()}...`}
+                    aria-label={`Buscar ${CATEGORY_LABELS[category].toLowerCase()}`}
+                  />
+                  {query && (
+                    <button
+                      type="button"
+                      className="pf-box-search-clear"
+                      aria-label="Limpiar búsqueda"
+                      onClick={() => setQuery("")}
                     >
-                      <option value="">Todos</option>
-                      {f.values.map((v) => (
-                        <option key={v} value={v}>
-                          {v}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                ))}
+                      ×
+                    </button>
+                  )}
+                </div>
+
+                {/* Filtros */}
+                {filterOptions.length > 0 && (
+                  <div className="pf-box-filters">
+                    {filterOptions.map((f) => (
+                      <label key={f.key} className="pf-box-filter">
+                        <span className="pf-box-filter-label">{f.label}</span>
+                        <select
+                          value={filters[f.key] ?? ""}
+                          onChange={(e) =>
+                            setFilters((prev) => ({
+                              ...prev,
+                              [f.key]: e.target.value,
+                            }))
+                          }
+                          aria-label={`Filtrar por ${f.label}`}
+                        >
+                          <option value="">Todos</option>
+                          {f.values.map((v) => (
+                            <option key={v} value={v}>
+                              {v}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    ))}
+                  </div>
+                )}
+
+                {/* Piezas custom añadidas por enlace (reutilizables) */}
+                {customPartsForCategory.length > 0 && (
+                  <li className="pf-custom-group">
+                    <span className="pf-custom-group-label">Añadidos por enlace</span>
+                    {customPartsForCategory.map((part) => (
+                      <CustomPartRow
+                        key={part.id}
+                        part={part}
+                        selectedId={selected?.id}
+                        onPick={selectPart}
+                        onDelete={() => deleteCustomPart(part.id)}
+                      />
+                    ))}
+                  </li>
+                )}
+
+                <ul className="pf-option-list">
+                  {visibleOptions.map(({ part, issues }, i) => (
+                    <Fragment key={part.id}>
+                      {i > 0 && issues.length > 0 && visibleOptions[i - 1].issues.length === 0 && (
+                        <li className="pf-option-divider" role="separator" aria-hidden="true">
+                          Incompatibles con tu build
+                        </li>
+                      )}
+                      <OptionRow
+                        part={part}
+                        selectedId={selected?.id}
+                        issues={issues}
+                        onPick={selectPart}
+                      />
+                    </Fragment>
+                  ))}
+                  {visibleOptions.length === 0 && (
+                    <li className="pf-option-empty">
+                      <span role="alert">Sin resultados para esta búsqueda/filtros.</span>
+                    </li>
+                  )}
+                </ul>
               </div>
-            )}
-
-            {/* Piezas custom añadidas por enlace (reutilizables) */}
-            {customPartsForCategory.length > 0 && (
-              <li className="pf-custom-group">
-                <span className="pf-custom-group-label">Añadidos por enlace</span>
-                {customPartsForCategory.map((part) => (
-                  <CustomPartRow
-                    key={part.id}
-                    part={part}
-                    selectedId={selected?.id}
-                    onPick={selectPart}
-                    onDelete={() => deleteCustomPart(part.id)}
-                  />
-                ))}
-              </li>
-            )}
-
-            <ul className="pf-option-list">
-              {visibleOptions.map(({ part, issues }, i) => (
-                <Fragment key={part.id}>
-                  {i > 0 &&
-                    issues.length > 0 &&
-                    visibleOptions[i - 1].issues.length === 0 && (
-                      <li
-                        className="pf-option-divider"
-                        role="separator"
-                        aria-hidden="true"
-                      >
-                        Incompatibles con tu build
-                      </li>
-                    )}
-                  <OptionRow
-                    part={part}
-                    selectedId={selected?.id}
-                    issues={issues}
-                    onPick={selectPart}
-                  />
-                </Fragment>
-              ))}
-              {visibleOptions.length === 0 && (
-                <li className="pf-option-empty">
-                  <span role="alert">Sin resultados para esta búsqueda/filtros.</span>
-                </li>
-              )}
-            </ul>
-          </div>
-          </m.div>
-        )}
-      </AnimatePresence>
+            </m.div>
+          )}
+        </AnimatePresence>
       </LazyMotion>
     </section>
   );
@@ -403,9 +392,7 @@ function OptionRow({ part, selectedId, issues, onPick }: OptionRowProps) {
         <div className="pf-option-body">
           <div className="pf-option-top">
             <span className="pf-option-name">{part.name}</span>
-            <span className="pf-option-price">
-              {formatMoney(part.price, part.currency)}
-            </span>
+            <span className="pf-option-price">{formatMoney(part.price, part.currency)}</span>
           </div>
           <div className="pf-option-specs">
             {part.highlights.map((h) => (
@@ -470,9 +457,7 @@ function CustomPartRow({
         <div className="pf-option-body">
           <div className="pf-option-top">
             <span className="pf-option-name">{part.name}</span>
-            <span className="pf-option-price">
-              {formatMoney(part.price, part.currency)}
-            </span>
+            <span className="pf-option-price">{formatMoney(part.price, part.currency)}</span>
           </div>
           {part.source && (
             <span className="pf-custom-source">

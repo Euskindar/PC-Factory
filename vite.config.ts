@@ -22,14 +22,14 @@ export default defineConfig({
             // a la raíz de dist, por lo que "public/icons.svg" daría 404.
             src: "/icons.svg",
             sizes: "any",
-            type: "image/svg+xml"
-          }
-        ]
-      }
-    })
+            type: "image/svg+xml",
+          },
+        ],
+      },
+    }),
   ],
   build: {
     target: "es2020",
-    chunkSizeWarningLimit: 500
-  }
+    chunkSizeWarningLimit: 500,
+  },
 });

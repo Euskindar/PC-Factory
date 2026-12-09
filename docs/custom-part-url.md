@@ -13,7 +13,7 @@ situada encima de los `PartBox`, y que la app:
 
 1. Extraiga los datos del componente (nombre, precio, imagen, marca).
 2. Lo añada a la sección de su categoría para la build/factura actual.
-3. Guarde el componente para reutilizarlo en futuras configuraciones *(fase posterior)*.
+3. Guarde el componente para reutilizarlo en futuras configuraciones _(fase posterior)_.
 4. Incluya en el PDF del presupuesto el **enlace de compra** de cada componente añadido así.
 
 ### Fuera de alcance (explícito)
@@ -27,18 +27,18 @@ situada encima de los `PartBox`, y que la app:
 
 ## 2. Qué hay hoy en el código (verificado)
 
-| Pieza | Hecho |
-|---|---|
-| `src/types.ts` | `Part` es la unidad de datos: `id, name, category, brand, price, image, accent, highlights` + campos opcionales de specs. `price` es `number`. `BuildSelection = Partial<Record<PartCategory, Part>>`. |
-| `src/data/repository.ts` | Interfaz `PartRepository` (`getPartsByCategory`, `getPartById`) + `setPartRepository`. Es el punto de extensión previsto: *«cuando exista la API… bastará con implementar esta misma interfaz»*. |
-| `src/store/useBuildStore.ts` | Zustand + `persist`. **Solo persiste `buildIds`** (`Partial<Record<PartCategory, string>>`) y rehidrata resolviendo ids contra el repositorio. `version: 1` con `migrate`. |
-| `src/components/PartThumb.tsx` | `image` **no es una URL**: es la clave del render SVG (`"intel"`, `"amd"`…). No hay soporte de imagen remota. |
-| `src/App.tsx` | Layout: `.pf-picker-head` → `.pf-boxes` (`CATEGORY_ORDER.map → PartBox` + `AssemblyBox`). Ahí va la caja nueva. |
-| `src/data/pdf.ts` | `jspdf-autotable`, 4 columnas: CATEGORÍA / COMPONENTE / DETALLE / PRECIO. Importe formateado a mano con `"$" + n.toLocaleString("en-US")`. |
-| jsPDF 4.2.1 | `textWithLink(text, x, y, opts)` y `link(x, y, w, h, opts)` **existen** (`node_modules/jspdf/types/index.d.ts:1019-1020`). |
-| jspdf-autotable 5 | Hooks `willDrawCell` / `didDrawCell` / `didParseCell` disponibles (`dist/index.d.ts:44-46`). |
-| `src/data/tpu.ts` | Ya hace `fetch` cross-origin a un endpoint MCP de TechPowerUp. Es el precedente de "datos remotos", pero ese endpoint **sí** manda CORS. |
-| Repo | 100 % estático (Vite → `dist`), sin `vercel.json`/`netlify.toml`/Worker. Remote: `github.com/Euskindar/PC-Factory`. |
+| Pieza                          | Hecho                                                                                                                                                                                                  |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/types.ts`                 | `Part` es la unidad de datos: `id, name, category, brand, price, image, accent, highlights` + campos opcionales de specs. `price` es `number`. `BuildSelection = Partial<Record<PartCategory, Part>>`. |
+| `src/data/repository.ts`       | Interfaz `PartRepository` (`getPartsByCategory`, `getPartById`) + `setPartRepository`. Es el punto de extensión previsto: _«cuando exista la API… bastará con implementar esta misma interfaz»_.       |
+| `src/store/useBuildStore.ts`   | Zustand + `persist`. **Solo persiste `buildIds`** (`Partial<Record<PartCategory, string>>`) y rehidrata resolviendo ids contra el repositorio. `version: 1` con `migrate`.                             |
+| `src/components/PartThumb.tsx` | `image` **no es una URL**: es la clave del render SVG (`"intel"`, `"amd"`…). No hay soporte de imagen remota.                                                                                          |
+| `src/App.tsx`                  | Layout: `.pf-picker-head` → `.pf-boxes` (`CATEGORY_ORDER.map → PartBox` + `AssemblyBox`). Ahí va la caja nueva.                                                                                        |
+| `src/data/pdf.ts`              | `jspdf-autotable`, 4 columnas: CATEGORÍA / COMPONENTE / DETALLE / PRECIO. Importe formateado a mano con `"$" + n.toLocaleString("en-US")`.                                                             |
+| jsPDF 4.2.1                    | `textWithLink(text, x, y, opts)` y `link(x, y, w, h, opts)` **existen** (`node_modules/jspdf/types/index.d.ts:1019-1020`).                                                                             |
+| jspdf-autotable 5              | Hooks `willDrawCell` / `didDrawCell` / `didParseCell` disponibles (`dist/index.d.ts:44-46`).                                                                                                           |
+| `src/data/tpu.ts`              | Ya hace `fetch` cross-origin a un endpoint MCP de TechPowerUp. Es el precedente de "datos remotos", pero ese endpoint **sí** manda CORS.                                                               |
+| Repo                           | 100 % estático (Vite → `dist`), sin `vercel.json`/`netlify.toml`/Worker. Remote: `github.com/Euskindar/PC-Factory`.                                                                                    |
 
 **Consecuencia directa:** tres cosas del modelo actual chocan con esta feature.
 
@@ -86,29 +86,29 @@ será, para el motor, un desconocido. Hay que decidir el comportamiento (ver §5
 > resultados de búsqueda, sin inspección del repo — licencias y actividad deben confirmarse
 > antes de adoptar nada.
 
-| Proyecto | Qué hace | Enfoque | Licencia | Nos sirve para |
-|---|---|---|---|---|
-| **microlinkhq/metascraper** ✅ | Metadatos unificados de cualquier URL: Open Graph, JSON-LD, microdata, RDFa, Twitter Cards | Reglas componibles, una por campo; acepta `html` + `url` | MIT | El **modelo de reglas por campo con fallback**. Es la referencia conceptual de §5.3. |
-| **samirrayani/metascraper-shopping** ✅ | Bundle de reglas para `metascraper` que saca `price, currency, availability, sku, mpn, asin, condition` de tiendas | Reglas sobre HTML de comercio | MIT | Lista concreta de campos de producto y de dónde salen. |
-| **clucraft/PriceGhost** ✅ | Tracker de precios self-hosted "from any website" | **4 extractores en paralelo**: JSON-LD, scraper por tienda, CSS genérico, IA. Si discrepan, **modal de votación** para que el usuario elija el precio | Verificar | **El patrón UX correcto**: candidatos de precio + confirmación humana. Es exactamente lo que resuelve el problema "¿este 1.299 es el producto o el descuento?". |
-| **dgtlmoon/changedetection.io** | Monitor de cambios de webs y precios, self-hosted | Fetch + filtros CSS/XPath/JSONPath por watch; plugins de precio | Apache-2.0 (verificar) | Cómo modelan "extraer un valor concreto de una página configurable". |
-| **unfurl.js** | Preview de enlaces en Node (`og:*`, Twitter Cards, oEmbed) | Servidor, sin navegador | MIT (verificar) | Referencia para la extracción OG mínima. **No** usable en navegador. |
-| **jsonld** (npm) / **schema-dts** | Procesador JSON-LD spec-compliant / tipos TS de schema.org | Librería pura | BSD-3 / Apache-2.0 | Tipado y expansión de `@graph` en el extractor. |
-| **Jina Reader** (`r.jina.ai`) | Proxy que devuelve la página como markdown o HTML | Servicio (no OSS) | — | **Transporte CORS sin backend**. Free: 100 RPM / 100K TPM; `x-respond-with: html` para HTML. |
-| **allorigins / corsproxy.io** | Proxies CORS genéricos | Servicio | — | Alternativa de transporte; best-effort, sin SLA. |
-| **AmzPy, google-shopping-scraper, etc.** | Scrapers por tienda/plataforma | Python + requests/Playwright | Varias | Confirman el patrón: **por tienda curada** no escala a "cualquier tienda". |
+| Proyecto                                 | Qué hace                                                                                                           | Enfoque                                                                                                                                               | Licencia               | Nos sirve para                                                                                                                                                  |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **microlinkhq/metascraper** ✅           | Metadatos unificados de cualquier URL: Open Graph, JSON-LD, microdata, RDFa, Twitter Cards                         | Reglas componibles, una por campo; acepta `html` + `url`                                                                                              | MIT                    | El **modelo de reglas por campo con fallback**. Es la referencia conceptual de §5.3.                                                                            |
+| **samirrayani/metascraper-shopping** ✅  | Bundle de reglas para `metascraper` que saca `price, currency, availability, sku, mpn, asin, condition` de tiendas | Reglas sobre HTML de comercio                                                                                                                         | MIT                    | Lista concreta de campos de producto y de dónde salen.                                                                                                          |
+| **clucraft/PriceGhost** ✅               | Tracker de precios self-hosted "from any website"                                                                  | **4 extractores en paralelo**: JSON-LD, scraper por tienda, CSS genérico, IA. Si discrepan, **modal de votación** para que el usuario elija el precio | Verificar              | **El patrón UX correcto**: candidatos de precio + confirmación humana. Es exactamente lo que resuelve el problema "¿este 1.299 es el producto o el descuento?". |
+| **dgtlmoon/changedetection.io**          | Monitor de cambios de webs y precios, self-hosted                                                                  | Fetch + filtros CSS/XPath/JSONPath por watch; plugins de precio                                                                                       | Apache-2.0 (verificar) | Cómo modelan "extraer un valor concreto de una página configurable".                                                                                            |
+| **unfurl.js**                            | Preview de enlaces en Node (`og:*`, Twitter Cards, oEmbed)                                                         | Servidor, sin navegador                                                                                                                               | MIT (verificar)        | Referencia para la extracción OG mínima. **No** usable en navegador.                                                                                            |
+| **jsonld** (npm) / **schema-dts**        | Procesador JSON-LD spec-compliant / tipos TS de schema.org                                                         | Librería pura                                                                                                                                         | BSD-3 / Apache-2.0     | Tipado y expansión de `@graph` en el extractor.                                                                                                                 |
+| **Jina Reader** (`r.jina.ai`)            | Proxy que devuelve la página como markdown o HTML                                                                  | Servicio (no OSS)                                                                                                                                     | —                      | **Transporte CORS sin backend**. Free: 100 RPM / 100K TPM; `x-respond-with: html` para HTML.                                                                    |
+| **allorigins / corsproxy.io**            | Proxies CORS genéricos                                                                                             | Servicio                                                                                                                                              | —                      | Alternativa de transporte; best-effort, sin SLA.                                                                                                                |
+| **AmzPy, google-shopping-scraper, etc.** | Scrapers por tienda/plataforma                                                                                     | Python + requests/Playwright                                                                                                                          | Varias                 | Confirman el patrón: **por tienda curada** no escala a "cualquier tienda".                                                                                      |
 
 ### 4.1 F0 — Resultados medidos (2026-12-07)
 
 Probado contra 5 URLs reales, con `fetch` desde Node (sin CORS) y con `r.jina.ai`.
 
-| Tienda | Directo | Jina Reader | Veredicto |
-|---|---|---|---|
-| **MediaMarkt ES** | **200**, 788 KB, 1 bloques JSON-LD `Product`, precios `1599.99 / 1799.99` | 200 pero devuelve una página de error alemana (13 KB) | Funciona **solo** con fetch directo → exige proxy propio |
-| **Coolmod** | `fetch failed` (TLS/HTTP2 desde Node) | **200**, 1,59 MB, 1 `Product`, **1699.95 EUR** | Funciona con Jina, pero **23,6 s** de latencia |
-| **Amazon ES** | 200 pero **3,8 KB** (muro anti-bot, sin datos) | **200**, 1,5 MB, **sin JSON-LD**, `priceAmount: 338.76`, título correcto | Funciona con Jina + extractor específico de Amazon |
-| **PCComponentes** | **403** Cloudflare («Just a moment...») | 200 pero **es el mismo challenge** (6 KB, sin datos) | **Ninguno de los dos** sirve hoy |
-| **Shopify (control)** | **429** | **200**, 3,1 MB, precios `110.0` | Funciona con Jina (o con `/products/<handle>.json`) |
+| Tienda                | Directo                                                                   | Jina Reader                                                              | Veredicto                                                |
+| --------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------- |
+| **MediaMarkt ES**     | **200**, 788 KB, 1 bloques JSON-LD `Product`, precios `1599.99 / 1799.99` | 200 pero devuelve una página de error alemana (13 KB)                    | Funciona **solo** con fetch directo → exige proxy propio |
+| **Coolmod**           | `fetch failed` (TLS/HTTP2 desde Node)                                     | **200**, 1,59 MB, 1 `Product`, **1699.95 EUR**                           | Funciona con Jina, pero **23,6 s** de latencia           |
+| **Amazon ES**         | 200 pero **3,8 KB** (muro anti-bot, sin datos)                            | **200**, 1,5 MB, **sin JSON-LD**, `priceAmount: 338.76`, título correcto | Funciona con Jina + extractor específico de Amazon       |
+| **PCComponentes**     | **403** Cloudflare («Just a moment...»)                                   | 200 pero **es el mismo challenge** (6 KB, sin datos)                     | **Ninguno de los dos** sirve hoy                         |
+| **Shopify (control)** | **429**                                                                   | **200**, 3,1 MB, precios `110.0`                                         | Funciona con Jina (o con `/products/<handle>.json`)      |
 
 **Tres hechos que cambian el diseño:**
 
@@ -128,11 +128,11 @@ no un único adaptador. Y aun así hay tiendas que no se podrán leer desde una 
 
 F0 se hizo desde Node; al probar la misma cascada desde la SPA cambiaron dos cosas:
 
-| Intento | Resultado real |
-|---|---|
-| `fetch` directo a Coolmod / MediaMarkt | `TypeError: Failed to fetch` (CORS: ninguna manda `Access-Control-Allow-Origin`) |
-| `r.jina.ai` sin cabeceras | 200, **markdown** (`Title:`, `Markdown Content:`); inútil para JSON-LD |
-| `r.jina.ai` + `x-respond-with: html` | **cuelga**: el preflight de esa cabecera no se completa desde el navegador |
+| Intento                                  | Resultado real                                                                     |
+| ---------------------------------------- | ---------------------------------------------------------------------------------- |
+| `fetch` directo a Coolmod / MediaMarkt   | `TypeError: Failed to fetch` (CORS: ninguna manda `Access-Control-Allow-Origin`)   |
+| `r.jina.ai` sin cabeceras                | 200, **markdown** (`Title:`, `Markdown Content:`); inútil para JSON-LD             |
+| `r.jina.ai` + `x-respond-with: html`     | **cuelga**: el preflight de esa cabecera no se completa desde el navegador         |
 | `r.jina.ai` + `Accept: application/json` | **200 JSON**: `data.title`, `data.metadata["og:image"]`, `data.content` (markdown) |
 
 Decisión: **el proxy se usa en modo JSON**, con `Accept: application/json` (cabecera segura
@@ -150,11 +150,11 @@ Heurística de precio sobre markdown, en este orden:
 
 Medido con enlaces reales (2026-12-08):
 
-| Enlace | Transporte | Resultado |
-|---|---|---|
-| Coolmod (RTX 5070 Ti) | readerProxy | **1.699,95 €** (tachado 1.999,95), título, `og:image`, categoría `gpu` |
-| MediaMarkt (HP OMEN 16) | readerProxy | **1.965 €** (tachado 2.599), título, imagen |
-| PCComponentes | — | challenge «Just a moment…» → se detecta y se cae al formulario manual vacío |
+| Enlace                       | Transporte  | Resultado                                                                                                                                                                                             |
+| ---------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Coolmod (RTX 5070 Ti)        | readerProxy | **1.699,95 €** (tachado 1.999,95), título, `og:image`, categoría `gpu`                                                                                                                                |
+| MediaMarkt (HP OMEN 16)      | readerProxy | **1.965 €** (tachado 2.599), título, imagen                                                                                                                                                           |
+| PCComponentes                | —           | challenge «Just a moment…» → se detecta y se cae al formulario manual vacío                                                                                                                           |
 | AliExpress (Ryzen 7 7800X3D) | readerProxy | **No fiable**: al lector le sirve la versión de EE. UU. (lista de recomendados) o una página de mantenimiento. La ficha real, abierta desde España, sí trae `offers.price = 242.66 EUR` en su JSON-LD |
 
 AliExpress merece un párrafo aparte: el precio depende del país de la IP. Con el navegador
@@ -213,6 +213,7 @@ Reglas definitivas del formulario:
 - Las piezas manuales guardan `source.url` vacío (o el enlace pegado en la tienda),
   `confidence: "manual"` y la etiqueta «añadido a mano»; su id se deriva de categoría, marca
   y nombre para no duplicarlas.
+
 ### Conclusiones
 
 1. **Nadie resuelve "cualquier tienda" con una sola heurística.** Los proyectos serios
@@ -341,12 +342,12 @@ export interface ProductFetcher {
 }
 ```
 
-| Adaptador | Cuándo | Pros | Contras |
-|---|---|---|---|
-| **`directFetch`** | Tiendas con CORS / APIs | Sin terceros | Falla en la mayoría de tiendas |
-| **`readerProxy`** (`r.jina.ai`) | **MVP por defecto** | 0 backend, funciona en GitHub Pages, **CORS verificado** | **20 req/min medidos**, el proveedor ve las URLs, y en las pruebas **no pasó Cloudflare** (PCComponentes) ni sirvió MediaMarkt |
-| **`ownProxy`** | Fase 5 | Control total, cabeceras, caché, reintentos | Requiere serverless/Worker + cambio de hosting |
-| **`manual`** | Siempre disponible | Nunca falla | Requiere teclear datos |
+| Adaptador                       | Cuándo                  | Pros                                                     | Contras                                                                                                                        |
+| ------------------------------- | ----------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| **`directFetch`**               | Tiendas con CORS / APIs | Sin terceros                                             | Falla en la mayoría de tiendas                                                                                                 |
+| **`readerProxy`** (`r.jina.ai`) | **MVP por defecto**     | 0 backend, funciona en GitHub Pages, **CORS verificado** | **20 req/min medidos**, el proveedor ve las URLs, y en las pruebas **no pasó Cloudflare** (PCComponentes) ni sirvió MediaMarkt |
+| **`ownProxy`**                  | Fase 5                  | Control total, cabeceras, caché, reintentos              | Requiere serverless/Worker + cambio de hosting                                                                                 |
+| **`manual`**                    | Siempre disponible      | Nunca falla                                              | Requiere teclear datos                                                                                                         |
 
 Recomendación tras F0: **cascada `direct → readerProxy → manual`**, con `manual` siempre
 disponible. El adaptador se elige por resultado, no por configuración: se intenta directo
@@ -369,10 +370,10 @@ IPs privadas/loopback/link-local (SSRF), timeout ~8 s, límite de tamaño (~2 MB
 ```ts
 interface BuildState {
   // …
-  customParts: Record<string, Part>;        // id → Part
-  customPrices: Record<string, PartSource & { price: number }>;  // caché por URL
+  customParts: Record<string, Part>; // id → Part
+  customPrices: Record<string, PartSource & { price: number }>; // caché por URL
   addCustomPart: (part: Part) => void;
-  refreshCustomPrice: (id: string) => Promise<void>;   // fase posterior
+  refreshCustomPrice: (id: string) => Promise<void>; // fase posterior
 }
 ```
 
@@ -410,13 +411,13 @@ factura, no un detalle estético.
 
 Archivos y puntos exactos a tocar (7 sitios de formateo, verificados):
 
-| Archivo | Línea | Qué hace hoy |
-|---|---|---|
-| `src/App.tsx` | 83 | Total de cabecera con `"$" + toLocaleString("en-US")` |
-| `src/components/AssemblyBox.tsx` | 63 | Precio del servicio de montaje |
-| `src/components/PartBox.tsx` | 207, 374 | Precio de la pieza seleccionada y de cada opción |
-| `src/components/SummarySidebar.tsx` | 106, 145, 155 | Filas, servicio y total |
-| `src/data/pdf.ts` | 49 | `const money = (n) => "$" + n.toLocaleString("en-US")` |
+| Archivo                             | Línea         | Qué hace hoy                                           |
+| ----------------------------------- | ------------- | ------------------------------------------------------ |
+| `src/App.tsx`                       | 83            | Total de cabecera con `"$" + toLocaleString("en-US")`  |
+| `src/components/AssemblyBox.tsx`    | 63            | Precio del servicio de montaje                         |
+| `src/components/PartBox.tsx`        | 207, 374      | Precio de la pieza seleccionada y de cada opción       |
+| `src/components/SummarySidebar.tsx` | 106, 145, 155 | Filas, servicio y total                                |
+| `src/data/pdf.ts`                   | 49            | `const money = (n) => "$" + n.toLocaleString("en-US")` |
 
 Diseño:
 
@@ -456,14 +457,14 @@ el resumen muestra «consumo estimado con valores por defecto» en vez de un nú
 
 ## 6. Fases
 
-| Fase | Contenido | Archivos | Criterio de aceptación |
-|---|---|---|---|
-| **F0 · Spike** ✅ (hecho) | Transporte probado contra 5 tiendas reales | — | **Hecho**: ver §4.1. Cascada `direct → jina → manual`; MediaMarkt/PCComponentes no se cubren sin proxy propio |
-| **F1 · Extractor** ✅ (hecho) | `extractProduct`, parseo de precios, inferencia de categoría, tipos, extractor de Amazon | `src/data/productUrl/{types,price,category,extract,index}.ts`, `src/types.ts`, `src/__tests__/productUrl.test.ts`, `src/__tests__/fixtures/*` | **34 tests** en verde con fixtures reales de Coolmod, MediaMarkt y Amazon; 0 red |
-| **F2 · UI + store** ✅ (hecho) | `PartUrlInput` (barra + tarjeta editable + formulario manual), `addCustomPart`/`deleteCustomPart`, persistencia v2, **multi-moneda** | `components/PartUrlInput.tsx`, `data/money.ts`, `store/useBuildStore.ts`, `App.tsx`, `components/{PartBox,AssemblyBox,SummarySidebar,PartThumb}.tsx`, `index.css` | Hecho: cascada de transporte probada (5 tests), pieza custom persistida y rehidratada (test), totales agrupados por moneda |
-| **F3 · PDF** ✅ (hecho) | Columna TIENDA + `doc.link`, `buildBudgetRows` puro, subtotales por moneda | `data/pdf.ts`, `__tests__/pdf.test.ts` | Hecho: el PDF pinta el dominio, la celda es clicable y hay test de filas con y sin enlace |
-| **F4 · Reutilización** ✅ (hecho) | Grupo «Añadidos por enlace» en `PartBox`, borrar custom, caché 24 h | `PartBox.tsx`, store | Una pieza custom aparece en builds nuevas y se puede borrar |
-| **F5 · Opcional** | `ownProxy`, moneda multidivisa | — | — |
+| Fase                              | Contenido                                                                                                                            | Archivos                                                                                                                                                          | Criterio de aceptación                                                                                                     |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| **F0 · Spike** ✅ (hecho)         | Transporte probado contra 5 tiendas reales                                                                                           | —                                                                                                                                                                 | **Hecho**: ver §4.1. Cascada `direct → jina → manual`; MediaMarkt/PCComponentes no se cubren sin proxy propio              |
+| **F1 · Extractor** ✅ (hecho)     | `extractProduct`, parseo de precios, inferencia de categoría, tipos, extractor de Amazon                                             | `src/data/productUrl/{types,price,category,extract,index}.ts`, `src/types.ts`, `src/__tests__/productUrl.test.ts`, `src/__tests__/fixtures/*`                     | **34 tests** en verde con fixtures reales de Coolmod, MediaMarkt y Amazon; 0 red                                           |
+| **F2 · UI + store** ✅ (hecho)    | `PartUrlInput` (barra + tarjeta editable + formulario manual), `addCustomPart`/`deleteCustomPart`, persistencia v2, **multi-moneda** | `components/PartUrlInput.tsx`, `data/money.ts`, `store/useBuildStore.ts`, `App.tsx`, `components/{PartBox,AssemblyBox,SummarySidebar,PartThumb}.tsx`, `index.css` | Hecho: cascada de transporte probada (5 tests), pieza custom persistida y rehidratada (test), totales agrupados por moneda |
+| **F3 · PDF** ✅ (hecho)           | Columna TIENDA + `doc.link`, `buildBudgetRows` puro, subtotales por moneda                                                           | `data/pdf.ts`, `__tests__/pdf.test.ts`                                                                                                                            | Hecho: el PDF pinta el dominio, la celda es clicable y hay test de filas con y sin enlace                                  |
+| **F4 · Reutilización** ✅ (hecho) | Grupo «Añadidos por enlace» en `PartBox`, borrar custom, caché 24 h                                                                  | `PartBox.tsx`, store                                                                                                                                              | Una pieza custom aparece en builds nuevas y se puede borrar                                                                |
+| **F5 · Opcional**                 | `ownProxy`, moneda multidivisa                                                                                                       | —                                                                                                                                                                 | —                                                                                                                          |
 
 #### Notas de implementación de F1
 
@@ -501,17 +502,17 @@ PCComponentes, hay que añadir F5.1 (proxy propio) al MVP: +1-3 jornadas según 
 
 ## 7. Riesgos
 
-| Riesgo | Impacto | Mitigación |
-|---|---|---|
-| CORS impide leer la tienda | Feature inútil | Transporte por proxy + fallback manual **siempre** |
-| Anti-bot / 403 | Extracción vacía | F0 lo mide; mensaje claro; manual |
-| Tienda SPA sin SSR | HTML sin datos | Aceptar; el proxy con render (Jina) ayuda |
-| Precio equivocado (descuento, envío, mensualidad) | Factura incorrecta | Candidatos + confirmación obligatoria |
-| Moneda distinta | Importes mal etiquetados | `currency` + `formatMoney`; o MVP moneda única declarada |
-| Enlace roto o precio cambiado | Presupuesto obsoleto | `fetchedAt` visible en UI y PDF |
-| SSRF (solo si hay proxy propio) | Riesgo de seguridad | Lista blanca de esquemas, bloqueo de IPs privadas, timeout, tamaño |
-| `localStorage` lleno | Pérdida de estado | Guardar solo URLs, no imágenes; límite de ~100 custom |
-| Scraping y ToS | Legal | Solo uso personal, no redistribuir datos, respetar `robots.txt`; documentar |
+| Riesgo                                            | Impacto                  | Mitigación                                                                  |
+| ------------------------------------------------- | ------------------------ | --------------------------------------------------------------------------- |
+| CORS impide leer la tienda                        | Feature inútil           | Transporte por proxy + fallback manual **siempre**                          |
+| Anti-bot / 403                                    | Extracción vacía         | F0 lo mide; mensaje claro; manual                                           |
+| Tienda SPA sin SSR                                | HTML sin datos           | Aceptar; el proxy con render (Jina) ayuda                                   |
+| Precio equivocado (descuento, envío, mensualidad) | Factura incorrecta       | Candidatos + confirmación obligatoria                                       |
+| Moneda distinta                                   | Importes mal etiquetados | `currency` + `formatMoney`; o MVP moneda única declarada                    |
+| Enlace roto o precio cambiado                     | Presupuesto obsoleto     | `fetchedAt` visible en UI y PDF                                             |
+| SSRF (solo si hay proxy propio)                   | Riesgo de seguridad      | Lista blanca de esquemas, bloqueo de IPs privadas, timeout, tamaño          |
+| `localStorage` lleno                              | Pérdida de estado        | Guardar solo URLs, no imágenes; límite de ~100 custom                       |
+| Scraping y ToS                                    | Legal                    | Solo uso personal, no redistribuir datos, respetar `robots.txt`; documentar |
 
 ---
 

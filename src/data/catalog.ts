@@ -650,11 +650,7 @@ const PARTS_BY_ID = new Map<string, Part>(CATALOG.map((p) => [p.id, p]));
  * estático: TPU es la fuente para ellas. El catálogo local solo aporta
  * el resto (placa, RAM, fuente, chasis, refrigeración).
  */
-const TPU_CATEGORIES: ReadonlySet<PartCategory> = new Set([
-  "cpu",
-  "gpu",
-  "storage",
-]);
+const TPU_CATEGORIES: ReadonlySet<PartCategory> = new Set(["cpu", "gpu", "storage"]);
 
 export function getPartsByCategory(category: PartCategory): Part[] {
   if (TPU_CATEGORIES.has(category)) return [];

@@ -14,9 +14,7 @@ export function AssemblyBox() {
       className={`pf-box pf-box-service ${assemblyService ? "pf-box-filled" : ""}`}
       aria-label="Servicios adicionales"
     >
-      <label
-        className={`pf-service-row ${assemblyService ? "on" : ""}`}
-      >
+      <label className={`pf-service-row ${assemblyService ? "on" : ""}`}>
         <input
           type="checkbox"
           className="pf-service-checkbox"
@@ -40,7 +38,13 @@ export function AssemblyBox() {
               strokeLinecap="round"
             >
               <circle cx="17" cy="17" r="7" />
-              <circle cx="17" cy="17" r="2.6" fill={assemblyService ? "#a78bfa" : "#5f5f78"} stroke="none" />
+              <circle
+                cx="17"
+                cy="17"
+                r="2.6"
+                fill={assemblyService ? "#a78bfa" : "#5f5f78"}
+                stroke="none"
+              />
               <path d="M22 22 L34 34" />
               <path d="M30 28 l5 -5 5 5 -5 5 z" />
             </g>
@@ -50,23 +54,14 @@ export function AssemblyBox() {
         <span className="pf-box-info">
           <span className="pf-box-cat">Servicios</span>
           <span className="pf-box-name">
-            <span className="pf-box-main">
-              {ASSEMBLY_SERVICE.name}
-            </span>
-            <span className="pf-box-sub">
-              {ASSEMBLY_SERVICE.description}
-            </span>
+            <span className="pf-box-main">{ASSEMBLY_SERVICE.name}</span>
+            <span className="pf-box-sub">{ASSEMBLY_SERVICE.description}</span>
           </span>
         </span>
 
         <span className="pf-box-meta">
-          <span className="pf-box-price">
-            {formatMoney(ASSEMBLY_SERVICE.price)}
-          </span>
-          <span
-            className={`pf-service-state ${assemblyService ? "on" : ""}`}
-            aria-hidden="true"
-          >
+          <span className="pf-box-price">{formatMoney(ASSEMBLY_SERVICE.price)}</span>
+          <span className={`pf-service-state ${assemblyService ? "on" : ""}`} aria-hidden="true">
             {assemblyService ? "Incluido ✓" : "Opcional"}
           </span>
         </span>

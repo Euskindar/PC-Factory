@@ -74,7 +74,9 @@ function cpuPerfIndices(cores: number, threads: number, baseClockMhz: number, td
   return { cpuIndex, cpuGameIndex };
 }
 
-function gpuPerfIndex(relativePerformance?: { score: number; isEstimated: boolean } | null): number {
+function gpuPerfIndex(
+  relativePerformance?: { score: number; isEstimated: boolean } | null,
+): number {
   if (!relativePerformance || typeof relativePerformance.score !== "number") return 50;
   // TPU: RTX 3080 = 100. Normalizamos a escala 0-100 usada por la app (4090 ~195 -> 100).
   return clamp(Math.round((relativePerformance.score / 195) * 100), 20, 100);
@@ -121,8 +123,18 @@ function normalizeReleased(raw: string | undefined): string | undefined {
   const m = s.match(/^([A-Za-z]{3,9})\s+(\d{1,2})(?:st|nd|rd|th)?,\s*(\d{4})/);
   if (m) {
     const months: Record<string, string> = {
-      jan: "01", feb: "02", mar: "03", apr: "04", may: "05", jun: "06",
-      jul: "07", aug: "08", sep: "09", oct: "10", nov: "11", dec: "12",
+      jan: "01",
+      feb: "02",
+      mar: "03",
+      apr: "04",
+      may: "05",
+      jun: "06",
+      jul: "07",
+      aug: "08",
+      sep: "09",
+      oct: "10",
+      nov: "11",
+      dec: "12",
     };
     const month = months[m[1].toLowerCase().slice(0, 3)];
     if (month) {
@@ -134,28 +146,69 @@ function normalizeReleased(raw: string | undefined): string | undefined {
 }
 
 type TpuCpu = {
-  id: number; url?: string; manufacturer: string; name: string;
-  codename?: string; socket?: string; cores: number; threads: number;
-  baseClockMhz: number; tdpW: number; processNm?: number;
-  cacheL1Kb?: number; cacheL2Kb?: number; cacheL3Kb?: number;
-  memChannels?: number; memSpeedMhz?: number; mobile?: boolean; server?: boolean;
-  released?: string; _type?: string;
+  id: number;
+  url?: string;
+  manufacturer: string;
+  name: string;
+  codename?: string;
+  socket?: string;
+  cores: number;
+  threads: number;
+  baseClockMhz: number;
+  tdpW: number;
+  processNm?: number;
+  cacheL1Kb?: number;
+  cacheL2Kb?: number;
+  cacheL3Kb?: number;
+  memChannels?: number;
+  memSpeedMhz?: number;
+  mobile?: boolean;
+  server?: boolean;
+  released?: string;
+  _type?: string;
 };
 type TpuGpu = {
-  id: number; url?: string; manufacturer: string; name: string;
-  released?: string; mobile?: boolean; workstation?: boolean; igp?: boolean;
+  id: number;
+  url?: string;
+  manufacturer: string;
+  name: string;
+  released?: string;
+  mobile?: boolean;
+  workstation?: boolean;
+  igp?: boolean;
   chip?: { name: string; architecture?: string };
-  shaders?: number; tmus?: number; rops?: number; memSize?: number;
-  memType?: string; memBusWidth?: number; tdp?: number;
-  interface?: string; slots?: string; length?: number; powerPlugs?: string;
-  outputs?: string; relativePerformance?: { score: number; isEstimated: boolean };
+  shaders?: number;
+  tmus?: number;
+  rops?: number;
+  memSize?: number;
+  memType?: string;
+  memBusWidth?: number;
+  tdp?: number;
+  interface?: string;
+  slots?: string;
+  length?: number;
+  powerPlugs?: string;
+  outputs?: string;
+  relativePerformance?: { score: number; isEstimated: boolean };
   _type?: string;
 };
 type TpuSsd = {
-  id: number; url?: string; manufacturer: string; name: string;
-  capacityGB: number; interface?: string; protocol?: string; formFactor?: string;
-  seqReadMbs?: number; seqWriteMbs?: number; enduranceTbw?: number;
-  warrantyYears?: number; dram?: string; hmb?: boolean; released?: string; _type?: string;
+  id: number;
+  url?: string;
+  manufacturer: string;
+  name: string;
+  capacityGB: number;
+  interface?: string;
+  protocol?: string;
+  formFactor?: string;
+  seqReadMbs?: number;
+  seqWriteMbs?: number;
+  enduranceTbw?: number;
+  warrantyYears?: number;
+  dram?: string;
+  hmb?: boolean;
+  released?: string;
+  _type?: string;
 };
 
 function mapCpu(c: TpuCpu): Part | null {
@@ -172,10 +225,7 @@ function mapCpu(c: TpuCpu): Part | null {
     price: estimateCpuPrice(c.cores, c.threads),
     image: c.manufacturer.toLowerCase().includes("intel") ? "intel" : "amd",
     accent: brandAccent(c.manufacturer, "cpu"),
-    highlights: [
-      `${c.cores} núcleos · ${c.threads} hilos`,
-      `${socket} · ${c.tdpW}W`,
-    ],
+    highlights: [`${c.cores} núcleos · ${c.threads} hilos`, `${socket} · ${c.tdpW}W`],
     socket,
     cores: c.cores,
     threads: c.threads,
@@ -250,14 +300,21 @@ function mapSsd(s: TpuSsd): Part | null {
   };
 }
 
-async function fetchTpuCategory<K extends "cpu" | "gpu" | "storage">(
-  category: K,
-): Promise<Part[]> {
-  const tool = category === "cpu" ? "search_cpus" : category === "gpu" ? "search_gpu_cards" : "search_ssds";
-  const data = await mcpCall<{ results?: Array<TpuCpu | TpuGpu | TpuSsd> }>(category, tool, { query: "" });
+async function fetchTpuCategory<K extends "cpu" | "gpu" | "storage">(category: K): Promise<Part[]> {
+  const tool =
+    category === "cpu" ? "search_cpus" : category === "gpu" ? "search_gpu_cards" : "search_ssds";
+  const data = await mcpCall<{ results?: Array<TpuCpu | TpuGpu | TpuSsd> }>(category, tool, {
+    query: "",
+  });
   const results = data?.results ?? [];
   const mapped = results
-    .map((r) => (category === "cpu" ? mapCpu(r as TpuCpu) : category === "gpu" ? mapGpu(r as TpuGpu) : mapSsd(r as TpuSsd)))
+    .map((r) =>
+      category === "cpu"
+        ? mapCpu(r as TpuCpu)
+        : category === "gpu"
+          ? mapGpu(r as TpuGpu)
+          : mapSsd(r as TpuSsd),
+    )
     .filter((p): p is Part => p !== null);
   return mapped;
 }
@@ -297,7 +354,7 @@ export async function initTpuRepository(): Promise<TpuLoadResult> {
     for (const p of fetched[cat] ?? []) byId.set(p.id, p);
   }
   // Las categorías no cubiertas por TPU siguen viniendo del catálogo local.
-  for (const cat of (["motherboard", "ram", "psu", "case", "cooler"] as PartCategory[])) {
+  for (const cat of ["motherboard", "ram", "psu", "case", "cooler"] as PartCategory[]) {
     for (const p of getLocalParts(cat)) byId.set(p.id, p);
   }
 

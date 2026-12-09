@@ -4,8 +4,14 @@
   "plugins": ["typescript", "react", "react-hooks"],
   "rules": {
     "no-unused-vars": "off",
-    "typescript/no-unused-vars": ["error", { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_" }],
-    "typescript/consistent-type-imports": ["error", { "prefer": "type-imports", "fixStyle": "separate-type-imports" }],
+    "typescript/no-unused-vars": [
+      "error",
+      { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_" }
+    ],
+    "typescript/consistent-type-imports": [
+      "error",
+      { "prefer": "type-imports", "fixStyle": "separate-type-imports" }
+    ],
     "typescript/no-explicit-any": "warn",
     "react/react-in-jsx-scope": "off"
   },

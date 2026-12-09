@@ -68,7 +68,10 @@ const BRANDS: Array<[display: string, pattern: RegExp]> = [
   // Fabricantes de chip al final: solo ganan si no hay marca de tarjeta.
   ["AMD", /\bamd\b|\bryzen\b|\bthreadripper\b|\bathlon\b|\bepyc\b|\bradeon\b/i],
   ["NVIDIA", /\bnvidia\b|\bgeforce\b|\brtx\b|\bgtx\b/i],
-  ["Intel", /\bintel\b|\bcore\s?i[3579]\b|\bcore\s?ultra\b|\bxeon\b|\bpentium\b|\bceleron\b|\barc\s?a\d{3}\b/i],
+  [
+    "Intel",
+    /\bintel\b|\bcore\s?i[3579]\b|\bcore\s?ultra\b|\bxeon\b|\bpentium\b|\bceleron\b|\barc\s?a\d{3}\b/i,
+  ],
 ];
 
 /** Marca detectada en un texto libre (título de la ficha). */

@@ -185,14 +185,9 @@ test("bloquea las opciones incompatibles con la build actual", () => {
 
   const lgaOption = screen.getByText("ASUS ROG Strix Z790-E").closest("button");
   expect(lgaOption).toBeDisabled();
-  expect(lgaOption).toHaveAttribute(
-    "title",
-    expect.stringContaining("Socket LGA1700"),
-  );
+  expect(lgaOption).toHaveAttribute("title", expect.stringContaining("Socket LGA1700"));
 
-  const compatibleOption = screen
-    .getByText("ASUS ROG STRIX B650E-F")
-    .closest("button");
+  const compatibleOption = screen.getByText("ASUS ROG STRIX B650E-F").closest("button");
   expect(compatibleOption).not.toBeDisabled();
 });
 
@@ -214,9 +209,7 @@ test("para cambiar de plataforma hay que quitar antes la pieza en conflicto", ()
 
   const mbBox = screen.getByLabelText("Placa base");
   fireEvent.click(within(mbBox).getByRole("button", { name: /Quitar/i }));
-  expect(
-    within(mbBox).queryByText("ASUS ROG Strix Z790-E"),
-  ).not.toBeInTheDocument();
+  expect(within(mbBox).queryByText("ASUS ROG Strix Z790-E")).not.toBeInTheDocument();
 
   const am5Again = screen.getByText("AMD Ryzen 9 9950X").closest("button");
   expect(am5Again).not.toBeNull();
@@ -257,19 +250,15 @@ test("muestra las estimaciones de rendimiento con CPU y GPU seleccionadas", () =
 test("el servicio de montaje puede añadirse al presupuesto con checkbox", () => {
   render(<App />);
 
-  const total = () =>
-    screen.getByText("0 €", { selector: ".pf-total-price" });
+  const total = () => screen.getByText("0 €", { selector: ".pf-total-price" });
   expect(total()).toBeInTheDocument();
 
   const assemblySection = screen.getByLabelText("Servicios adicionales");
-  const assembly = assemblySection.querySelector(
-    "input[type='checkbox']",
-  );
+  const assembly = assemblySection.querySelector("input[type='checkbox']");
   expect(assembly).not.toBeNull();
   fireEvent.click(assembly!);
 
-  expect(screen.getByText("30 €", { selector: ".pf-total-price" }))
-    .toBeInTheDocument();
+  expect(screen.getByText("30 €", { selector: ".pf-total-price" })).toBeInTheDocument();
   expect(useBuildStore.getState().assemblyService).toBe(true);
 });
 
@@ -283,9 +272,7 @@ test("descargar PDF con build incompleta avisa en toast", () => {
   expect(pdfButton).toHaveClass("pf-summary-pdf-off");
   fireEvent.click(pdfButton);
 
-  expect(
-    screen.getByText(/Completa la build primero: faltan 7 piezas/),
-  ).toBeInTheDocument();
+  expect(screen.getByText(/Completa la build primero: faltan 7 piezas/)).toBeInTheDocument();
 });
 
 test("búsqueda filtra opciones por texto", () => {

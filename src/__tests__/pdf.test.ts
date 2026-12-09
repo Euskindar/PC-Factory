@@ -4,18 +4,12 @@ import { buildBudgetDocument, buildBudgetRows } from "../data/pdf";
 import { formatMoney } from "../data/money";
 import { CATALOG } from "../data/catalog";
 import { budgetTotal } from "../data/pricing";
-import {
-  ASSEMBLY_SERVICE,
-  CATEGORY_LABELS,
-  CATEGORY_ORDER,
-} from "../types";
+import { ASSEMBLY_SERVICE, CATEGORY_LABELS, CATEGORY_ORDER } from "../types";
 import type { BuildSelection, Part, PartCategory } from "../types";
 
 /** Operaciones de texto de una pagina del PDF generado. */
 function pageOps(doc: jsPDF, page: number): string {
-  const pages = (
-    doc.internal as unknown as { pages: Record<number, string[]> }
-  ).pages;
+  const pages = (doc.internal as unknown as { pages: Record<number, string[]> }).pages;
   return (pages[page] ?? []).join("\n");
 }
 

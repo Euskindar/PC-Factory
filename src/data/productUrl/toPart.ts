@@ -51,11 +51,13 @@ export function draftToPart(draft: ProductDraft, edits: PartEdits = {}): Part {
   // La marca del título es la que pinta la miniatura cuando la ficha no
   // publica `brand` (muchas tiendas solo lo esconden en el nombre).
   const brand =
-    (edits.brand ??
+    (
+      edits.brand ??
       draft.brand ??
       detectBrand(edits.name) ??
       detectBrand(draft.title) ??
-      "").trim() || draft.store;
+      ""
+    ).trim() || draft.store;
   // Sin URL (alta manual) el id se deriva de los datos para que el mismo
   // componente no se duplique al añadirlo dos veces.
   const idBase = draft.url.trim() || ["manual", category, brand, name].join("|");
@@ -74,10 +76,7 @@ export function draftToPart(draft: ProductDraft, edits: PartEdits = {}): Part {
     currency: edits.currency ?? DEFAULT_CURRENCY,
     image: brand.toLowerCase(),
     accent: ACCENTS[category],
-    highlights: [
-      draft.store,
-      confidence === "manual" ? "añadido a mano" : "specs sin verificar",
-    ],
+    highlights: [draft.store, confidence === "manual" ? "añadido a mano" : "specs sin verificar"],
     released: draft.url || new Date().toISOString().slice(0, 10),
     isCustom: true,
     imageUrl: draft.imageUrl,

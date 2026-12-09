@@ -61,8 +61,7 @@ export function PartUrlInput() {
 
   // El presupuesto es en euros. Si la tienda publica otra divisa se avisa,
   // pero el importe se guarda en €: la app no convierte moneda.
-  const foreignCurrency =
-    draft?.currency && draft.currency !== "EUR" ? draft.currency : undefined;
+  const foreignCurrency = draft?.currency && draft.currency !== "EUR" ? draft.currency : undefined;
 
   const priceValue = toPrice(price);
   const storeResolution = resolveStoreInput(store);
@@ -332,8 +331,8 @@ export function PartUrlInput() {
       <p className="pf-url-hint" aria-live="polite">
         {loading
           ? "Leyendo la tienda… puede tardar hasta 30 s si el sitio responde lento."
-          : added ??
-            "Pegamos el nombre, el precio y la imagen de la página. Siempre podrás corregirlos antes de añadirlo."}
+          : (added ??
+            "Pegamos el nombre, el precio y la imagen de la página. Siempre podrás corregirlos antes de añadirlo.")}
       </p>
 
       {draft ? (
@@ -442,8 +441,8 @@ export function PartUrlInput() {
 
           <form className="pf-url-card pf-url-manual-card" onSubmit={handleAdd} noValidate>
             <p className="pf-url-manual-note">
-              Solo hacen falta nombre, precio y categoría. La tienda es opcional: escribe su
-              nombre o pega el enlace del producto.
+              Solo hacen falta nombre, precio y categoría. La tienda es opcional: escribe su nombre
+              o pega el enlace del producto.
             </p>
 
             {error && (

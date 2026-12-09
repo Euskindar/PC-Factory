@@ -11,13 +11,7 @@ interface SummarySidebarProps {
 }
 
 export function SummarySidebar({ build }: SummarySidebarProps) {
-  const {
-    removePart,
-    clearBuild,
-    assemblyService,
-    setAssemblyService,
-    setToast,
-  } = useBuildStore();
+  const { removePart, clearBuild, assemblyService, setAssemblyService, setToast } = useBuildStore();
   const { filled, total } = buildProgress(build);
   const complete = filled === total;
 
@@ -125,11 +119,11 @@ export function SummarySidebar({ build }: SummarySidebarProps) {
           );
         })}
 
-        <li
-          className={`pf-sum-row pf-sum-service ${assemblyService ? "on" : "off"}`}
-        >
+        <li className={`pf-sum-row pf-sum-service ${assemblyService ? "on" : "off"}`}>
           <div className="pf-sum-thumb">
-            <span className="pf-sum-service-icon" aria-hidden="true">🔧</span>
+            <span className="pf-sum-service-icon" aria-hidden="true">
+              🔧
+            </span>
           </div>
           <div className="pf-sum-body">
             <span className="pf-sum-cat">Servicios</span>
@@ -146,9 +140,7 @@ export function SummarySidebar({ build }: SummarySidebarProps) {
           </div>
           <div className="pf-sum-right">
             <span className="pf-sum-price">
-              {assemblyService
-                ? formatMoney(ASSEMBLY_SERVICE.price)
-                : "—"}
+              {assemblyService ? formatMoney(ASSEMBLY_SERVICE.price) : "—"}
             </span>
           </div>
         </li>

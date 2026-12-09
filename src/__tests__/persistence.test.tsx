@@ -52,15 +52,12 @@ async function freshStore(
   };
 }
 
-function customRepository(
-  mutate: (p: Part) => Partial<Part>,
-): (repoMod: RepoModule) => void {
+function customRepository(mutate: (p: Part) => Partial<Part>): (repoMod: RepoModule) => void {
   return (repoMod) => {
     const parts = CATALOG.map((p) => ({ ...p, ...mutate(p) }));
     const byId = new Map(parts.map((p) => [p.id, p]));
     repoMod.setPartRepository({
-      getPartsByCategory: (category: PartCategory) =>
-        parts.filter((p) => p.category === category),
+      getPartsByCategory: (category: PartCategory) => parts.filter((p) => p.category === category),
       getPartById: (id: string) => byId.get(id),
     });
   };
@@ -192,9 +189,7 @@ test("una build guardada que queda incompatible se limpia y avisa", async () => 
     },
     // El catálogo "actual" quitó AM5 del NH-D15: la combinación
     // guardada ya no es válida al rehidratar.
-    customRepository((p) =>
-      p.id === "cool-noctua-d15" ? { supportedSockets: ["LGA1700"] } : {},
-    ),
+    customRepository((p) => (p.id === "cool-noctua-d15" ? { supportedSockets: ["LGA1700"] } : {})),
   );
 
   const { build, clearedParts } = useBuildStore.getState();
@@ -210,8 +205,7 @@ test("una build guardada que queda incompatible se limpia y avisa", async () => 
   expect(
     screen.getByText(
       (content, el) =>
-        el?.tagName === "SPAN" &&
-        content.includes("Se eliminó una pieza incompatible"),
+        el?.tagName === "SPAN" && content.includes("Se eliminó una pieza incompatible"),
     ),
   ).toBeInTheDocument();
 });

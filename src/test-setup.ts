@@ -9,15 +9,8 @@ import { vi } from "vitest";
  */
 vi.mock("framer-motion", async () => {
   const React = await import("react");
-  const plain = ({
-    children,
-    ...rest
-  }: React.PropsWithChildren<Record<string, unknown>>) =>
-    React.createElement(
-      "div",
-      rest as React.HTMLAttributes<HTMLDivElement>,
-      children,
-    );
+  const plain = ({ children, ...rest }: React.PropsWithChildren<Record<string, unknown>>) =>
+    React.createElement("div", rest as React.HTMLAttributes<HTMLDivElement>, children);
   return {
     motion: new Proxy({}, { get: () => plain }),
     m: new Proxy({}, { get: () => plain }),

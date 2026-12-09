@@ -31,9 +31,7 @@ export function getCompatibilityIssues(part: Part, build: BuildSelection): strin
     case "cpu": {
       const mb = build.motherboard;
       if (mb && part.socket && part.socket !== mb.socket) {
-        issues.push(
-          `Socket ${part.socket} no coincide con el ${mb.socket} de la placa base`,
-        );
+        issues.push(`Socket ${part.socket} no coincide con el ${mb.socket} de la placa base`);
       }
       const cooler = build.cooler;
       if (cooler && part.socket) {
@@ -68,9 +66,7 @@ export function getCompatibilityIssues(part: Part, build: BuildSelection): strin
     case "gpu": {
       const cs = build["case"];
       if (cs && part.length && cs.maxGpuLength && part.length > cs.maxGpuLength) {
-        issues.push(
-          `Mide ${part.length} mm y la caja admite GPUs hasta ${cs.maxGpuLength} mm`,
-        );
+        issues.push(`Mide ${part.length} mm y la caja admite GPUs hasta ${cs.maxGpuLength} mm`);
       }
       const psu = build.psu;
       if (psu && part.tdp && psu.wattage) {
@@ -97,16 +93,19 @@ export function getCompatibilityIssues(part: Part, build: BuildSelection): strin
     case "psu": {
       const needed = requiredPsuWatts({ ...build, psu: part });
       if (part.wattage && part.wattage < needed) {
-        issues.push(
-          `Potencia insuficiente: se recomiendan ${needed}W para esta build`,
-        );
+        issues.push(`Potencia insuficiente: se recomiendan ${needed}W para esta build`);
       }
       break;
     }
 
     case "case": {
       const mb = build.motherboard;
-      if (mb && part.caseFormFactors && mb.formFactor && !part.caseFormFactors.includes(mb.formFactor)) {
+      if (
+        mb &&
+        part.caseFormFactors &&
+        mb.formFactor &&
+        !part.caseFormFactors.includes(mb.formFactor)
+      ) {
         issues.push(`El chasis no admite placas ${mb.formFactor}`);
       }
       const gpu = build.gpu;
@@ -135,9 +134,7 @@ export function getCompatibilityIssues(part: Part, build: BuildSelection): strin
           issues.push(`No soporta el socket ${cpu.socket}`);
         }
         if (part.tdpRating && cpu.tdp && cpu.tdp > part.tdpRating) {
-          issues.push(
-            `Solo rinde hasta ${part.tdpRating}W y la CPU disipa ${cpu.tdp}W`,
-          );
+          issues.push(`Solo rinde hasta ${part.tdpRating}W y la CPU disipa ${cpu.tdp}W`);
         }
       }
       const cs = build["case"];
@@ -147,9 +144,7 @@ export function getCompatibilityIssues(part: Part, build: BuildSelection): strin
         cs?.maxCoolerHeight &&
         part.height > cs.maxCoolerHeight
       ) {
-        issues.push(
-          `Altura de ${part.height} mm: la caja permite ${cs.maxCoolerHeight} mm`,
-        );
+        issues.push(`Altura de ${part.height} mm: la caja permite ${cs.maxCoolerHeight} mm`);
       }
       break;
     }
