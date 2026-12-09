@@ -1714,95 +1714,37 @@ html {
   margin-bottom: 20px;
 }
 
-/* ── Barra de URL ── */
+/* ── Botón de lectura, dentro de la caja de tienda ── */
 
-.pf-url-bar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  background: var(--panel);
-  border: 1px solid var(--border-soft);
-  border-radius: var(--r-md);
-  padding: 10px 14px;
-}
-
-.pf-url-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 1 1 100%;
-}
-
-.pf-url-icon {
-  font-size: 1.1rem;
-  flex-shrink: 0;
-  margin-right: 2px;
-}
-
-.pf-url-label {
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  color: var(--text-dim);
-  letter-spacing: 0.03em;
-  white-space: nowrap;
-}
-
-.pf-url-input {
-  flex: 1 1 180px;
-  min-width: 0;
-  background: var(--panel-2);
+.pf-url-read {
+  flex: 0 0 auto;
+  align-self: flex-end;
+  background: transparent;
+  color: var(--accent);
   border: 1px solid var(--border);
   border-radius: var(--r-sm);
   padding: 8px 12px;
-  color: var(--text);
-  font-family: var(--font-body);
-  font-size: 0.85rem;
-  outline: none;
-  transition: border-color 0.2s;
-}
-
-.pf-url-input::placeholder {
-  color: var(--text-faint);
-}
-
-.pf-url-input:focus-visible {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px var(--accent-glow);
-}
-
-.pf-url-input:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.pf-url-submit {
-  flex: 0 0 auto;
-  background: var(--accent);
-  color: #fff;
-  border: none;
-  border-radius: var(--r-sm);
-  padding: 8px 18px;
   font-family: var(--font-mono);
-  font-size: 0.78rem;
-  font-weight: 600;
+  font-size: 0.7rem;
   letter-spacing: 0.04em;
   cursor: pointer;
+  white-space: nowrap;
   transition:
-    opacity 0.2s,
-    box-shadow 0.2s;
+    border-color 0.2s,
+    color 0.2s,
+    opacity 0.2s;
 }
 
-.pf-url-submit:hover:not(:disabled) {
-  box-shadow: 0 0 16px var(--accent-glow);
+.pf-url-read:hover:not(:disabled) {
+  border-color: var(--accent);
 }
 
-.pf-url-submit:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
+.pf-url-read:disabled {
+  opacity: 0.5;
+  cursor: progress;
 }
 
-/* ── Hint ── */
+/* ── Aviso de resultado ── */
 
 .pf-url-hint {
   margin: 8px 0 0;
@@ -1970,30 +1912,6 @@ html {
   padding: 2px 8px;
   letter-spacing: 0.04em;
   white-space: nowrap;
-}
-
-.pf-url-close {
-  flex-shrink: 0;
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: transparent;
-  color: var(--text-faint);
-  font-size: 1.1rem;
-  line-height: 1;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition:
-    color 0.2s,
-    border-color 0.2s;
-}
-
-.pf-url-close:hover {
-  color: var(--text);
-  border-color: var(--text-dim);
 }
 
 /* ── Error ── */
@@ -2230,17 +2148,15 @@ html {
 /* ── Responsive ── */
 
 @media (max-width: 760px) {
-  .pf-url-bar {
-    flex-direction: column;
-    align-items: stretch;
+  .pf-url-store-row {
+    flex-wrap: wrap;
   }
 
-  .pf-url-input {
-    flex: 1 1 auto;
-    width: 100%;
+  .pf-url-store-row .pf-url-field {
+    flex: 1 1 100%;
   }
 
-  .pf-url-submit {
+  .pf-url-store-row .pf-url-read {
     width: 100%;
     text-align: center;
   }

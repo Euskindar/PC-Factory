@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useState } from "react";
 import type { PartCategory } from "../types";
 import { CATEGORY_LABELS, CATEGORY_ORDER } from "../types";
 import { fetchProductDraft } from "../data/productUrl/fetch";
@@ -22,14 +22,6 @@ import { useBuildStore } from "../store/useBuildStore";
 import type { BuildState } from "../store/useBuildStore";
 import { PartThumb } from "./PartThumb";
 
-function hostnameOf(url: string): string {
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return url;
-  }
-}
-
 /**
  * Acepta "1.699,95", "1,699.95" y "1699.95". Reutiliza el mismo parser que
  * la extracción para que el formulario no tenga reglas propias.
@@ -38,19 +30,28 @@ function toPrice(value: string): number | null {
   return parsePrice(value);
 }
 
+/** Un enlace con ruta o parámetros es una ficha; un dominio suelto, una tienda. */
+function looksLikeProduct(link: string): boolean {
+  try {
+    const url = new URL(link);
+    return url.pathname.replace(/\/+$/, "") !== "" || url.search !== "";
+  } catch {
+    return false;
+  }
+}
+
 export function PartUrlInput() {
   const addCustomPart = useBuildStore((s: BuildState) => s.addCustomPart);
-  const uid = useId();
 
-  const [url, setUrl] = useState("");
+  /** Caja única: nombre de tienda, dominio o enlace del producto. */
+  const [source, setSource] = useState("");
   const [draft, setDraft] = useState<ProductDraft | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  /** El alta manual vive en un desplegable cerrado por defecto. */
+  /** El alta vive en un desplegable cerrado por defecto. */
   const [manualOpen, setManualOpen] = useState(false);
   const [added, setAdded] = useState<string | null>(null);
 
-  const [store, setStore] = useState("");
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
   const [category, setCategory] = useState<PartCategory>("gpu");
@@ -59,18 +60,24 @@ export function PartUrlInput() {
   /** Favicon que falló, por URL, para no repetir la petición rota. */
   const [failedLogo, setFailedLogo] = useState<string | null>(null);
 
+  const link = normalizeHttpUrl(source);
+  // Lo leído solo cuenta mientras la caja siga apuntando a ese enlace.
+  const activeDraft = draft && link === draft.url ? draft : null;
+
   // El presupuesto es en euros. Si la tienda publica otra divisa se avisa,
   // pero el importe se guarda en €: la app no convierte moneda.
-  const foreignCurrency = draft?.currency && draft.currency !== "EUR" ? draft.currency : undefined;
+  const foreignCurrency =
+    activeDraft?.currency && activeDraft.currency !== "EUR" ? activeDraft.currency : undefined;
 
   const priceValue = toPrice(price);
-  const storeResolution = resolveStoreInput(store);
+  const storeResolution = resolveStoreInput(source);
   const storeLogo = storeResolution.host ? storeLogoUrl(storeResolution.host) : undefined;
   const showStoreLogo = storeLogo !== undefined && failedLogo !== storeLogo;
+  const canRead = link !== null && looksLikeProduct(link);
 
   const nameIssue = validateName(name);
   const priceIssue = price.trim() ? validatePrice(priceValue) : "Escribe un precio.";
-  const storeIssue = validateStoreInput(store);
+  const storeIssue = validateStoreInput(source);
   const canSubmit = !nameIssue && !priceIssue && !storeIssue;
 
   const showNameIssue = attempted && nameIssue;
@@ -90,33 +97,27 @@ export function PartUrlInput() {
     setManualOpen(false);
     setError(null);
     setAttempted(false);
-    setUrl("");
+    setSource("");
     setName("");
     setPrice("");
-    setStore("");
   }
 
-  async function handleSubmit(event: React.FormEvent) {
-    event.preventDefault();
-    const target = normalizeHttpUrl(url);
-    if (!target || loading) {
-      if (!target) setError("Pega un enlace http(s) válido de la tienda.");
-      return;
-    }
+  /** Lee el enlace de la caja y prerrellena nombre, precio y categoría. */
+  async function handleRead() {
+    if (!link || loading) return;
+    if (!canRead) return;
 
     setLoading(true);
     setError(null);
     setAdded(null);
     setAttempted(false);
-    setDraft(null);
-    setManualOpen(false);
 
     // Comprobar caché de 24 h antes de salir a la red.
-    const cachedEntry = useBuildStore.getState().getCachedUrl(target);
+    const cachedEntry = useBuildStore.getState().getCachedUrl(link);
     if (cachedEntry) {
       setLoading(false);
       const cachedDraft: ProductDraft = {
-        url: target,
+        url: link,
         store: cachedEntry.store,
         title: cachedEntry.title,
         price: cachedEntry.price,
@@ -142,7 +143,7 @@ export function PartUrlInput() {
       return;
     }
 
-    const outcome = await fetchProductDraft(target);
+    const outcome = await fetchProductDraft(link);
     setLoading(false);
 
     if (outcome.status === "ok") {
@@ -150,20 +151,17 @@ export function PartUrlInput() {
       seedFrom(outcome.draft);
       // Guardar en caché de 24 h. También las lecturas sin precio: nombre,
       // imagen y categoría siguen siendo válidos y evitan teclearlos otra vez.
-      remember(target, outcome.draft);
+      remember(link, outcome.draft);
       return;
     }
 
-    // Error: si hay algo leído, la tarjeta lo reaprovecha; si no, se abre el
-    // alta manual con la tienda ya puesta para no empezar de cero.
+    // Error: si hay algo leído se reaprovecha; si no, la caja ya guarda el
+    // enlace y el usuario rellena los tres campos a mano.
     setError(outcome.message);
     if (outcome.draft) {
       setDraft(outcome.draft);
       seedFrom(outcome.draft);
-      remember(target, outcome.draft);
-    } else {
-      setManualOpen(true);
-      setStore(hostnameOf(target));
+      remember(link, outcome.draft);
     }
   }
 
@@ -191,8 +189,7 @@ export function PartUrlInput() {
       name,
       price: priceValue,
       category,
-      // Con ficha, la tienda la pone el enlace; en manual, la caja de tienda.
-      store: draft ? draft.store : store,
+      store: source,
     });
 
     if (!result.ok) {
@@ -200,9 +197,9 @@ export function PartUrlInput() {
       return;
     }
     const values = result.values;
-    const base: ProductDraft = draft
+    const base: ProductDraft = activeDraft
       ? {
-          ...draft,
+          ...activeDraft,
           title: values.name,
           price: values.price,
           category: values.category,
@@ -231,22 +228,20 @@ export function PartUrlInput() {
     resetForm();
   }
 
-  const preview = draft?.imageUrl;
-
   // Alternativas de precio del mismo producto: el precio tachado o el PVP
   // pueden interesar, pero un accesorio o una cuota (28 € en una tarjeta de
   // 1.699 €) solo confunde. Se descarta lo que no llega a la mitad.
-  const alternatives = draft
-    ? draft.price !== null
-      ? draft.candidates.filter((c) => c.value >= draft.price! / 2)
-      : draft.candidates
+  const alternatives = activeDraft
+    ? activeDraft.price !== null
+      ? activeDraft.candidates.filter((c) => c.value >= activeDraft.price! / 2)
+      : activeDraft.candidates
     : [];
 
   // Con la ficha leída, el nombre y la categoría no se tocan. El precio
   // siempre se puede ajustar.
-  const form = urlFormState(draft);
-  const draftBadge = draft && hasProductTitle(draft) ? "specs sin verificar" : "datos a mano";
-  const storeLabel = draft ? draft.store : storeResolution.store;
+  const form = urlFormState(activeDraft);
+  const draftBadge =
+    activeDraft && hasProductTitle(activeDraft) ? "leído del enlace" : "datos a mano";
 
   const fields = (
     <div className="pf-url-fields">
@@ -295,73 +290,46 @@ export function PartUrlInput() {
       </label>
     </div>
   );
+
   return (
     <section className="pf-url" aria-label="Añadir un componente">
-      <form className="pf-url-bar" onSubmit={handleSubmit} noValidate>
-        <span className="pf-url-head">
-          <span className="pf-url-icon" aria-hidden="true">
-            🔗
+      <details
+        className="pf-url-manual"
+        open={manualOpen}
+        onToggle={(e) => setManualOpen(e.currentTarget.open)}
+      >
+        <summary className="pf-url-manual-head">
+          <span className="pf-url-manual-chevron" aria-hidden="true">
+            ›
           </span>
-          <label className="pf-url-label" htmlFor={`${uid}-url`}>
-            Añadir componente por enlace
-          </label>
-        </span>
-        <input
-          id={`${uid}-url`}
-          className="pf-url-input"
-          type="url"
-          inputMode="url"
-          placeholder="https://www.tienda.es/producto…"
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          disabled={loading}
-          maxLength={MANUAL_LIMITS.urlMax}
-          autoComplete="off"
-          spellCheck={false}
-        />
-        <button
-          type="submit"
-          className="pf-url-submit"
-          disabled={loading || url.trim().length === 0}
-        >
-          {loading ? "Leyendo…" : "Añadir"}
-        </button>
-      </form>
+          ¿No está en la lista? Añade el componente que quieras
+        </summary>
 
-      <p className="pf-url-hint" aria-live="polite">
-        {loading
-          ? "Leyendo la tienda… puede tardar hasta 30 s si el sitio responde lento."
-          : (added ??
-            "Pegamos el nombre, el precio y la imagen de la página. Siempre podrás corregirlos antes de añadirlo.")}
-      </p>
+        <form className="pf-url-card pf-url-manual-card" onSubmit={handleAdd} noValidate>
+          <p className="pf-url-manual-note">
+            Nombre, precio y categoría. Si pegas el enlace de la tienda, lo leemos y rellenamos los
+            datos por ti.
+          </p>
 
-      {draft ? (
-        <form className="pf-url-card" onSubmit={handleAdd} noValidate>
-          <div className="pf-url-card-head">
-            <div className="pf-url-thumb">
-              <PartThumb
-                category={category}
-                image={draft.brand?.toLowerCase() ?? ""}
-                accent="#8b5cf6"
-                size={48}
-                imageUrl={preview}
-                brand={draft.brand}
-                store={draft.store}
-              />
+          {activeDraft && (
+            <div className="pf-url-card-head">
+              <div className="pf-url-thumb">
+                <PartThumb
+                  category={category}
+                  image={activeDraft.brand?.toLowerCase() ?? ""}
+                  accent="#8b5cf6"
+                  size={44}
+                  imageUrl={activeDraft.imageUrl}
+                  brand={activeDraft.brand}
+                  store={activeDraft.store}
+                />
+              </div>
+              <div className="pf-url-card-title">
+                <span className="pf-url-store">{activeDraft.store}</span>
+                <span className="pf-url-badge">{draftBadge}</span>
+              </div>
             </div>
-            <div className="pf-url-card-title">
-              <span className="pf-url-store">{storeLabel}</span>
-              <span className="pf-url-badge">{draftBadge}</span>
-            </div>
-            <button
-              type="button"
-              className="pf-url-close"
-              aria-label="Cerrar"
-              onClick={handleCancel}
-            >
-              ×
-            </button>
-          </div>
+          )}
 
           {error && (
             <p className="pf-url-error" role="alert">
@@ -385,8 +353,51 @@ export function PartUrlInput() {
             </p>
           )}
 
-          {fields}
+          <div className="pf-url-store-row">
+            <label className="pf-url-field">
+              <span>Tienda o enlace (opcional)</span>
+              <input
+                value={source}
+                onChange={(e) => setSource(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && canRead) {
+                    e.preventDefault();
+                    void handleRead();
+                  }
+                }}
+                placeholder="Coolmod, https://…"
+                maxLength={MANUAL_LIMITS.storeMax}
+                autoComplete="off"
+                spellCheck={false}
+                aria-invalid={Boolean(showStoreIssue)}
+              />
+              {showStoreIssue && <em className="pf-url-field-error">{storeIssue}</em>}
+            </label>
+            {showStoreLogo && (
+              <img
+                className="pf-url-store-logo"
+                src={storeLogo}
+                alt=""
+                aria-hidden="true"
+                width={34}
+                height={34}
+                loading="lazy"
+                onError={() => setFailedLogo(storeLogo)}
+              />
+            )}
+            {canRead && (
+              <button
+                type="button"
+                className="pf-url-read"
+                onClick={() => void handleRead()}
+                disabled={loading}
+              >
+                {loading ? "Leyendo…" : "Leer enlace"}
+              </button>
+            )}
+          </div>
 
+          {fields}
           {alternatives.length > 1 && (
             <div className="pf-url-candidates">
               <span className="pf-url-candidates-label">Precios encontrados</span>
@@ -417,6 +428,9 @@ export function PartUrlInput() {
               Se añadirá por <strong>{formatMoney(priceValue ?? 0)}</strong>
             </span>
             <div className="pf-url-actions">
+              {!canSubmit && (name.length > 0 || price.length > 0) && (
+                <span className="pf-url-warn">Revisa los datos marcados</span>
+              )}
               <button type="button" className="pf-url-cancel" onClick={handleCancel}>
                 Cancelar
               </button>
@@ -426,79 +440,12 @@ export function PartUrlInput() {
             </div>
           </div>
         </form>
-      ) : (
-        <details
-          className="pf-url-manual"
-          open={manualOpen}
-          onToggle={(e) => setManualOpen(e.currentTarget.open)}
-        >
-          <summary className="pf-url-manual-head">
-            <span className="pf-url-manual-chevron" aria-hidden="true">
-              ›
-            </span>
-            ¿Sin enlace? Añade el componente a mano
-          </summary>
+      </details>
 
-          <form className="pf-url-card pf-url-manual-card" onSubmit={handleAdd} noValidate>
-            <p className="pf-url-manual-note">
-              Solo hacen falta nombre, precio y categoría. La tienda es opcional: escribe su nombre
-              o pega el enlace del producto.
-            </p>
-
-            {error && (
-              <p className="pf-url-error" role="alert">
-                {error}
-              </p>
-            )}
-
-            <div className="pf-url-store-row">
-              <label className="pf-url-field">
-                <span>Tienda o enlace (opcional)</span>
-                <input
-                  value={store}
-                  onChange={(e) => setStore(e.target.value)}
-                  placeholder="Coolmod, https://…"
-                  maxLength={MANUAL_LIMITS.storeMax}
-                  autoComplete="off"
-                  spellCheck={false}
-                  aria-invalid={Boolean(showStoreIssue)}
-                />
-                {showStoreIssue && <em className="pf-url-field-error">{storeIssue}</em>}
-              </label>
-              {showStoreLogo && (
-                <img
-                  className="pf-url-store-logo"
-                  src={storeLogo}
-                  alt=""
-                  aria-hidden="true"
-                  width={34}
-                  height={34}
-                  loading="lazy"
-                  onError={() => setFailedLogo(storeLogo)}
-                />
-              )}
-            </div>
-
-            {fields}
-
-            <div className="pf-url-card-foot">
-              <span className="pf-url-preview">
-                Se añadirá por <strong>{formatMoney(priceValue ?? 0)}</strong>
-              </span>
-              <div className="pf-url-actions">
-                {!canSubmit && (name.length > 0 || price.length > 0) && (
-                  <span className="pf-url-warn">Revisa los datos marcados</span>
-                )}
-                <button type="button" className="pf-url-cancel" onClick={handleCancel}>
-                  Cancelar
-                </button>
-                <button type="submit" className="pf-url-confirm">
-                  Añadir a la build
-                </button>
-              </div>
-            </div>
-          </form>
-        </details>
+      {added && (
+        <p className="pf-url-hint" role="status">
+          {added}
+        </p>
       )}
     </section>
   );

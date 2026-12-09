@@ -14,6 +14,11 @@ function stubFetch(handler: () => { ok: boolean; status: number; text: () => Pro
   );
 }
 
+function openManual() {
+  fireEvent.click(screen.getByText(/¿No está en la lista\?/));
+  return screen.getByLabelText("Tienda o enlace (opcional)");
+}
+
 beforeEach(() => {
   useBuildStore.setState({
     build: {},
@@ -31,7 +36,7 @@ afterEach(() => {
 });
 
 describe("PartUrlInput", () => {
-  it("pega una URL, muestra la tarjeta y añade la pieza al confirmar", async () => {
+  it("lee el enlace de la caja, prerrellena y añade la pieza", async () => {
     stubFetch(() => ({
       ok: true,
       status: 200,
@@ -39,18 +44,17 @@ describe("PartUrlInput", () => {
     }));
 
     render(<PartUrlInput />);
+    const source = openManual();
 
-    // No se añade nada al pegar: primero se muestra la tarjeta.
-    fireEvent.change(screen.getByLabelText("Añadir componente por enlace"), {
-      target: { value: URL_ },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Añadir" }));
+    // No se añade nada al pegar: primero se lee y se muestra la ficha.
+    fireEvent.change(source, { target: { value: URL_ } });
+    fireEvent.click(screen.getByRole("button", { name: "Leer enlace" }));
 
     await waitFor(() =>
       expect(screen.getByDisplayValue(/MSI GeForce RTX 5070 Ti/)).toBeInTheDocument(),
     );
     expect(screen.getByText("coolmod.com")).toBeInTheDocument();
-    expect(screen.getByText("specs sin verificar")).toBeInTheDocument();
+    expect(screen.getByText("leído del enlace")).toBeInTheDocument();
     // El nombre viene de la tienda y no se toca; el precio sí.
     expect(screen.getByLabelText("Nombre")).toHaveAttribute("readonly");
     expect(screen.getByLabelText("Precio")).not.toHaveAttribute("readonly");
@@ -63,8 +67,9 @@ describe("PartUrlInput", () => {
     expect(gpu?.price).toBe(1699.95);
     expect(gpu?.currency).toBe("EUR");
     expect(gpu?.source?.store).toBe("coolmod.com");
-    // La tarjeta se cierra tras confirmar y vuelve el alta manual cerrada.
-    expect(screen.queryByText("specs sin verificar")).toBeNull();
+    expect(gpu?.source?.url).toBe(URL_);
+    // El formulario se cierra tras confirmar.
+    expect(screen.queryByText("leído del enlace")).toBeNull();
     expect(screen.getByText("Añadido a tarjeta gráfica")).toBeInTheDocument();
   });
 
@@ -76,11 +81,10 @@ describe("PartUrlInput", () => {
     }));
 
     render(<PartUrlInput />);
+    const source = openManual();
 
-    fireEvent.change(screen.getByLabelText("Añadir componente por enlace"), {
-      target: { value: URL_ },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Añadir" }));
+    fireEvent.change(source, { target: { value: URL_ } });
+    fireEvent.click(screen.getByRole("button", { name: "Leer enlace" }));
 
     await waitFor(() =>
       expect(screen.getByDisplayValue(/MSI GeForce RTX 5070 Ti/)).toBeInTheDocument(),
@@ -92,7 +96,7 @@ describe("PartUrlInput", () => {
     expect(useBuildStore.getState().build.gpu?.price).toBe(1499.95);
   });
 
-  it("ofrece el alta manual cuando la tienda bloquea la lectura", async () => {
+  it("ofrece rellenar a mano cuando la tienda bloquea la lectura", async () => {
     stubFetch(() => ({
       ok: false,
       status: 403,
@@ -100,18 +104,17 @@ describe("PartUrlInput", () => {
     }));
 
     render(<PartUrlInput />);
+    const source = openManual();
 
-    fireEvent.change(screen.getByLabelText("Añadir componente por enlace"), {
+    fireEvent.change(source, {
       target: { value: "https://www.pccomponentes.com/una-tarjeta" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Añadir" }));
+    fireEvent.click(screen.getByRole("button", { name: "Leer enlace" }));
 
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/bloqueado/i));
+    // La caja conserva el enlace pegado: se guarda como tienda y como compra.
+    expect(source).toHaveValue("https://www.pccomponentes.com/una-tarjeta");
 
-    // El alta manual se abre con la tienda ya puesta.
-    expect(screen.getByLabelText("Tienda o enlace (opcional)")).toHaveValue("pccomponentes.com");
-
-    // El usuario rellena a mano y añade.
     fireEvent.change(screen.getByPlaceholderText("Nombre del componente"), {
       target: { value: "RTX 5070 Ti a mano" },
     });
@@ -125,22 +128,29 @@ describe("PartUrlInput", () => {
     expect(gpu?.price).toBe(1299.95);
     expect(gpu?.currency).toBe("EUR");
     expect(gpu?.source?.store).toBe("pccomponentes.com");
+    expect(gpu?.source?.url).toBe("https://www.pccomponentes.com/una-tarjeta");
   });
 
-  it("mantiene el alta manual cerrada hasta desplegarla", () => {
+  it("nace cerrado y solo muestra el desplegable", () => {
     const { container } = render(<PartUrlInput />);
     const details = container.querySelector("details");
 
     expect(details).not.toBeNull();
     expect(details!.open).toBe(false);
+    expect(
+      screen.getByText(/¿No está en la lista\? Añade el componente que quieras/),
+    ).toBeInTheDocument();
+    // La antigua barra superior ya no existe.
+    expect(screen.queryByLabelText("Añadir componente por enlace")).toBeNull();
+    expect(screen.queryByText(/Pegamos el nombre/)).toBeNull();
 
-    fireEvent.click(screen.getByText(/Sin enlace/));
+    fireEvent.click(screen.getByText(/¿No está en la lista\?/));
     expect(details!.open).toBe(true);
   });
 
   it("exige nombre y precio coherentes antes de añadir", () => {
     render(<PartUrlInput />);
-    fireEvent.click(screen.getByText(/Sin enlace/));
+    openManual();
 
     fireEvent.change(screen.getByLabelText("Nombre"), { target: { value: "ab" } });
     fireEvent.change(screen.getByLabelText("Precio"), { target: { value: "0" } });
@@ -153,17 +163,17 @@ describe("PartUrlInput", () => {
 
   it("reconoce la tienda escrita a mano y añade su icono", () => {
     render(<PartUrlInput />);
-    fireEvent.click(screen.getByText(/Sin enlace/));
+    const source = openManual();
 
-    fireEvent.change(screen.getByLabelText("Tienda o enlace (opcional)"), {
-      target: { value: "Coolmod" },
-    });
+    fireEvent.change(source, { target: { value: "Coolmod" } });
     fireEvent.change(screen.getByLabelText("Nombre"), {
       target: { value: "Fuente Corsair RM850x" },
     });
     fireEvent.change(screen.getByLabelText("Precio"), { target: { value: "120" } });
     fireEvent.change(screen.getByLabelText("Categoría"), { target: { value: "psu" } });
 
+    // Un nombre de tienda no ofrece lectura, solo su icono.
+    expect(screen.queryByRole("button", { name: "Leer enlace" })).toBeNull();
     const logo = document.querySelector(".pf-url-store-logo");
     expect(logo?.getAttribute("src")).toContain("domain=coolmod.com");
 
@@ -177,11 +187,11 @@ describe("PartUrlInput", () => {
     expect(psu?.highlights).toEqual(["Coolmod", "añadido a mano"]);
   });
 
-  it("guarda como enlace de compra el producto pegado en la caja de tienda", () => {
+  it("guarda como enlace de compra el producto pegado sin leer", () => {
     render(<PartUrlInput />);
-    fireEvent.click(screen.getByText(/Sin enlace/));
+    const source = openManual();
 
-    fireEvent.change(screen.getByLabelText("Tienda o enlace (opcional)"), {
+    fireEvent.change(source, {
       target: { value: "https://www.coolmod.com/msi-rtx-5070-ti/" },
     });
     fireEvent.change(screen.getByLabelText("Nombre"), {
@@ -196,18 +206,22 @@ describe("PartUrlInput", () => {
     expect(gpu?.source?.url).toBe("https://www.coolmod.com/msi-rtx-5070-ti/");
   });
 
-  it("rechaza enlaces que no son http(s) antes de salir a la red", async () => {
+  it("rechaza esquemas no http sin salir a la red", () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);
 
     render(<PartUrlInput />);
+    const source = openManual();
 
-    fireEvent.change(screen.getByLabelText("Añadir componente por enlace"), {
-      target: { value: "javascript:alert(1)" },
+    fireEvent.change(source, { target: { value: "javascript:alert(1)" } });
+    fireEvent.change(screen.getByLabelText("Nombre"), {
+      target: { value: "Componente raro" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Añadir" }));
+    fireEvent.change(screen.getByLabelText("Precio"), { target: { value: "10" } });
+    fireEvent.click(screen.getByRole("button", { name: "Añadir a la build" }));
 
-    await waitFor(() => expect(screen.getByText(/enlace http\(s\) válido/)).toBeInTheDocument());
+    expect(screen.getByText(/Usa un enlace http\(s\)/)).toBeInTheDocument();
     expect(fetchSpy).not.toHaveBeenCalled();
+    expect(useBuildStore.getState().customParts).toEqual({});
   });
 });

@@ -193,9 +193,11 @@ misma caja, la foto nueva se intenta otra vez.
 
 Reglas definitivas del formulario:
 
-- **Una sola entrada, dos caminos.** La barra superior sigue siendo el enlace; debajo, un
-  desplegable cerrado («¿Sin enlace? Añade el componente a mano») abre el alta manual. Si el
-  enlace falla sin devolver nada, ese desplegable se abre solo con la tienda ya puesta.
+- **Una sola entrada.** Todo vive en un desplegable cerrado («¿No está en la lista? Añade el
+  componente que quieras»). La caja superior de ese formulario es única: acepta un nombre de
+  tienda, un dominio o el enlace del producto. Si el enlace tiene ruta o parámetros aparece
+  «Leer enlace» (o Enter): la app lo lee y prerrellena nombre, precio y categoría. Si falla,
+  el mismo formulario queda para completar a mano; no hay una segunda barra.
 - **Solo tres datos.** El alta manual pide nombre, precio y categoría. La tienda es opcional:
   acepta un nombre conocido («Coolmod», con su icono), un dominio (`coolmod.com`) o la URL
   del producto, que además se guarda como enlace de compra en el PDF.
@@ -207,9 +209,9 @@ Reglas definitivas del formulario:
 - **Validación y saneado** (`data/productUrl/manualEntry.ts`, testeado en
   `productManual.test.ts`): nombre de 3 a 140 caracteres con al menos una letra o dígito;
   precio > 0 y ≤ 100.000 €; tienda ≤ 120 caracteres y, si es enlace, `http(s)` con host real;
-  el enlace de la barra acepta dominios sin esquema pero rechaza `javascript:`, `data:` y
-  textos sueltos. Se quitan caracteres de control e invisibles, y los campos llevan
-  `maxLength`, `autoComplete="off"` y `aria-invalid`.
+  la caja acepta dominios sin esquema pero rechaza `javascript:`, `data:` y textos sueltos.
+  Se quitan caracteres de control e invisibles, y los campos llevan `maxLength`,
+  `autoComplete="off"` y `aria-invalid`.
 - Las piezas manuales guardan `source.url` vacío (o el enlace pegado en la tienda),
   `confidence: "manual"` y la etiqueta «añadido a mano»; su id se deriva de categoría, marca
   y nombre para no duplicarlas.
@@ -239,7 +241,13 @@ Dentro de `.pf-picker`, **entre `.pf-picker-head` y `.pf-boxes`**:
 ┌─ Tus componentes ─────────────────────────────────────────┐
 │ Abre una caja para elegir…                                │
 ├───────────────────────────────────────────────────────────┤
-│  [ https://tienda.com/producto/xyz          ]  [ Añadir ]  │  ← nuevo
+│  ▸ ¿No está en la lista? Añade el componente que quieras  │  ← nuevo
+│    ┌───────────────────────────────────────────────────┐  │
+│    │ Tienda o enlace [ Coolmod, https://… ] [Leer]     │  │
+│    │ Nombre [                    ]                     │  │
+│    │ Precio [        ]  Categoría [ Procesador ▾ ]     │  │
+│    │                    [Cancelar] [Añadir a la build] │  │
+│    └───────────────────────────────────────────────────┘  │
 ├───────────────────────────────────────────────────────────┤
 │  ▸ Procesador                                             │
 │  ▸ Placa base                                             │
@@ -248,19 +256,19 @@ Dentro de `.pf-picker`, **entre `.pf-picker-head` y `.pf-boxes`**:
 
 Flujo:
 
-1. Pegar URL + Enter/Añadir. Validación de esquema (`http(s)`, no `javascript:`).
-2. Estado de carga en el propio formulario (`aria-live="polite"`).
-3. **Tarjeta de confirmación** (no se añade nada sin confirmar):
-   - Miniatura (imagen remota o SVG por categoría), título editable.
-   - Precio: si hay varios candidatos, `<select>` con origen y confianza
-     («JSON-LD · alta», «meta og:price · media»…). Si no hay ninguno, campo vacío.
+1. Desplegar el alta y escribir en la caja de tienda: un nombre («Coolmod»), un dominio o
+   una URL de producto. Solo si hay ruta/parámetros aparece «Leer enlace»; Enter también lee.
+2. Estado de carga en el propio botón (`Leyendo…`) y `role="alert"` para el error.
+3. **Confirmación** (no se añade nada sin confirmar):
+   - Con lectura fiable, la miniatura y la tienda; nombre y categoría fijados, precio editable.
+   - Precio: si hay varios candidatos, chips con origen y confianza
+     («JSON-LD · alta», «meta og:price · media»…).
    - Categoría: `<select>` de las 8, con la inferida preseleccionada.
-   - Marca (editable) y moneda.
    - Botones: **Añadir a la build** / **Cancelar**.
 4. Al confirmar: `addCustomPart(part)` → se selecciona en su categoría → `cleanseSelection`
    aplica las reglas existentes → la caja de esa categoría se abre y muestra la pieza.
-5. Si la extracción falla (CORS, 403, HTML vacío): mensaje explícito + botón
-   **"Introducir manualmente"** que abre la misma tarjeta vacía. El flujo nunca se bloquea.
+5. Si la extracción falla (CORS, 403, HTML vacío): mensaje explícito y el mismo formulario
+   sirve para completar los tres campos. El flujo nunca se bloquea.
 
 Accesibilidad: `<form>` con `<label>`, `type="url"`, `aria-describedby` para el error,
 foco al primer campo inválido, y el bloque de estado con `role="status"`.
