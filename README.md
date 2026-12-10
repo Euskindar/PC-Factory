@@ -5,7 +5,7 @@
 ![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.0-3178C6?style=for-the-badge&logo=typescript)
 ![Vite](https://img.shields.io/badge/Vite-8.0-646CFF?style=for-the-badge&logo=vite)
-![Status](https://img.shields.io/badge/Status-v0.8--Beta-8A2BE2?style=for-the-badge)
+![Status](https://img.shields.io/badge/Status-v0.9--Beta-8A2BE2?style=for-the-badge)
 ![PRs](https://img.shields.io/badge/PRs-Welcome-8A2BE2?style=for-the-badge)
 
 PC Factory es una experiencia web de alta gama diseñada para entusiastas del hardware. Inspirada en herramientas como **PCPartPicker** y **BuildCores**, permite configurar builds equilibradas con un motor de compatibilidad en tiempo real y estimaciones de rendimiento basadas en datos reales.
@@ -19,6 +19,7 @@ PC Factory es una experiencia web de alta gama diseñada para entusiastas del ha
 - **8 Categorías Críticas**: Selección optimizada de CPU, Placa Base, GPU, RAM, Almacenamiento, Fuente, Chasis y Refrigeración.
 - **Compatibilidad en Vivo** ✅: El sistema bloquea automáticamente piezas incompatibles y muestra el motivo exacto (Socket, dimensiones, vatios, etc.).
 - **Priorización Visual**: Las piezas compatibles aparecen siempre primero; las incompatibles se desplazan al final del desplegable.
+- **Piezas por enlace**: pega la URL de un producto (Amazon, Coolmod, PcComponentes…) y se extraen nombre, precio y ficha para confirmarlos antes de añadirlos. Todos los precios son editables a mano, también los del catálogo.
 
 ### 🖥️ Experiencia Visual y Técnica
 
@@ -45,7 +46,7 @@ PC Factory es una experiencia web de alta gama diseñada para entusiastas del ha
 - **Estado**: Zustand (con persistencia en `localStorage`)
 - **Animaciones**: Framer Motion
 - **Estilos**: CSS Moderno (Variables, Fluid Typography, Grid/Flex)
-- **PDF**: jsPDF (Generación vectorial)
+- **PDF**: jsPDF + jspdf-autotable (Generación vectorial)
 
 ---
 
@@ -63,7 +64,7 @@ La aplicación utiliza un enfoque híbrido para los datos:
 
 ```text
 src/
-├── main.tsx                 # Punto de entrada
+├── main.tsx                 # Punto de entrada: render inmediato + hidratación TPU
 ├── App.tsx                  # Layout general y sistema de notificaciones (toasts)
 ├── index.css                # Sistema de diseño: tema retro-moderno y tipografía
 ├── types.ts                 # Definiciones de tipos globales
@@ -74,14 +75,19 @@ src/
 │   ├── compatibility.ts     # Motor de reglas de compatibilidad
 │   ├── performance.ts       # Heurísticas de FPS y scores
 │   ├── pricing.ts           # Lógica de presupuestos y servicios
-│   └── pdf.ts               # Lógica de exportación vectorial
+│   ├── money.ts             # Formato de dinero multi-moneda
+│   ├── pdf.ts               # Lógica de exportación vectorial
+│   └── productUrl/          # Extracción de piezas desde enlaces de tienda
 ├── store/
 │   └── useBuildStore.ts     # Store global con Zustand y persistencia
 └── components/
     ├── PartBox.tsx          # Selector de componentes por categoría
+    ├── PartUrlInput.tsx     # Alta manual por enlace dentro de cada caja
+    ├── PartPrice.tsx        # Precio editable por fila
     ├── AssemblyBox.tsx      # Selector de servicio de montaje
     ├── PartThumb.tsx        # Miniaturas SVG de componentes
     ├── BuildRender.tsx      # Visualizador SVG de la torre
+    ├── AnimatedHills.tsx    # Fondo animado de colinas
     ├── PerformancePanel.tsx # Dashboard de rendimiento
     └── SummarySidebar.tsx   # Resumen final y exportación
 ```
@@ -119,7 +125,7 @@ Sigue estos pasos para ejecutar el proyecto localmente:
 
 | Comando           | Descripción                              |
 | :---------------- | :--------------------------------------- |
-| `npm run lint`    | Análisis de código con ESLint            |
+| `npm run lint`    | Análisis de código con Oxlint            |
 | `npm run preview` | Previsualización del build de producción |
 
 ---

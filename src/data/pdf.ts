@@ -17,7 +17,7 @@ import { getPdfTokens } from "./pdfTokens";
 /** jsPDF no declara el campo que añade el plugin de autotable. */
 type BudgetDoc = jsPDF & { lastAutoTable?: { finalY: number } };
 
-const VERSION = "v0.8";
+const VERSION = "v0.9";
 
 /** Fila del presupuesto, ya formateada y con su enlace de compra. */
 export interface BudgetRow {

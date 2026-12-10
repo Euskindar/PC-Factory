@@ -1,15 +1,15 @@
 # Plan — Añadir componentes propios desde un enlace de tienda
 
 > Rama: `feature/custom-part-url` (creada desde `develop`)
-> Estado: **F0–F4 implementados**. Push a `develop` pendiente (exige OCR).
-> Fecha: 2026-12-07
+> Estado: **F0–F4 implementados y fusionados en `develop`** — release v0.9 (2026-12-10).
+> Fecha: 2026-12-07 · Última actualización: 2026-12-10
 
 ---
 
 ## 1. Objetivo
 
-Permitir que el usuario pegue el enlace de un producto de **cualquier tienda** en una caja
-situada encima de los `PartBox`, y que la app:
+Permitir que el usuario pegue el enlace de un producto de **cualquier tienda** en un desplegable
+**dentro de cada caja** de categoría (`PartBox`), y que la app:
 
 1. Extraiga los datos del componente (nombre, precio, imagen, marca).
 2. Lo añada a la sección de su categoría para la build/factura actual.
@@ -19,7 +19,8 @@ situada encima de los `PartBox`, y que la app:
 ### Fuera de alcance (explícito)
 
 - Sustituir el catálogo: las piezas del catálogo siguen mandando.
-- Editar precios del catálogo.
+- ~~Editar precios del catálogo~~ → incorporado después al alcance: todos los precios
+  son editables, también los del catálogo (`priceOverrides`, §5.5).
 - Scraping masivo o sincronización de precios en segundo plano.
 - Backend propio (se deja como adaptador opcional, ver §5.4).
 
@@ -280,6 +281,11 @@ Reglas definitivas del formulario:
 
 ### 5.1 UX
 
+> **Nota de implementación (2026-12-10):** el diseño final situó el alta **dentro de cada
+caja de categoría** (desplegable «¿No está en la lista? Añade el componente que quieras»),
+sin selector de categoría: la caja en la que se abre el alta ya la determina. El boceto
+siguiente conserva el diseño original de planificación.
+
 Dentro de `.pf-picker`, **entre `.pf-picker-head` y `.pf-boxes`**:
 
 ```
@@ -308,10 +314,10 @@ Flujo:
    - Con lectura, la miniatura y la tienda; nombre, precio y categoría prerrellenados y
      editables para corregir cualquier detección equivocada.
    - Precio: el más probable de la lectura, sin listas de candidatos; siempre editable.
-   - Categoría: `<select>` de las 8, con la inferida preseleccionada.
+   - Categoría: la determina la caja (el `<select>` del boceto original se descartó).
    - Botones: **Añadir a la build** / **Cancelar**.
 4. Al confirmar: `addCustomPart(part)` → se selecciona en su categoría → `cleanseSelection`
-   aplica las reglas existentes → la caja de esa categoría se abre y muestra la pieza.
+   aplica las reglas existentes → la caja muestra la pieza seleccionada.
 5. Si la extracción falla (CORS, 403, HTML vacío): mensaje explícito y el mismo formulario
    sirve para completar los tres campos. El flujo nunca se bloquea.
 
@@ -444,8 +450,9 @@ interface BuildState {
   borra cuando coincide otra vez con el precio original. Corregir una opción no seleccionada
   se aplica al elegirla.
 - **Reutilización**: una pieza de `customParts` se muestra en el `PartBox` de su categoría bajo
-  «Añadidos por enlace», con su precio editable. Se retira con el botón «×» de la cabecera
-  de la caja, que limpia la pieza seleccionada de esa categoría.
+  «Añadidos por enlace», con su precio editable. El listado ya no lleva papelera por fila
+  (retirada el 2026-12-10): el «Quitar» de la cabecera de la caja des-selecciona la pieza
+  de la build, pero la conserva en el catálogo personal para reutilizarla.
 - Caché de extracción: `customPrices[url] = { price, fetchedAt, … }`. Si el usuario vuelve a
   pegar la misma URL en < 24 h, se ofrece el precio cacheado antes de refrescar.
   El PDF muestra «precio del DD/MM/AAAA» para que un presupuesto viejo no parezca actual.
@@ -525,7 +532,7 @@ el resumen muestra «consumo estimado con valores por defecto» en vez de un nú
 | **F1 · Extractor** ✅ (hecho)     | `extractProduct`, parseo de precios, inferencia de categoría, tipos, extractor de Amazon                                             | `src/data/productUrl/{types,price,category,extract,index}.ts`, `src/types.ts`, `src/__tests__/productUrl.test.ts`, `src/__tests__/fixtures/*`                     | **34 tests** en verde con fixtures reales de Coolmod, MediaMarkt y Amazon; 0 red                                           |
 | **F2 · UI + store** ✅ (hecho)    | `PartUrlInput` (barra + tarjeta editable + formulario manual), `addCustomPart`/`deleteCustomPart`, persistencia v2, **multi-moneda** | `components/PartUrlInput.tsx`, `data/money.ts`, `store/useBuildStore.ts`, `App.tsx`, `components/{PartBox,AssemblyBox,SummarySidebar,PartThumb}.tsx`, `index.css` | Hecho: cascada de transporte probada (5 tests), pieza custom persistida y rehidratada (test), totales agrupados por moneda |
 | **F3 · PDF** ✅ (hecho)           | Columna TIENDA + `doc.link`, `buildBudgetRows` puro, subtotales por moneda                                                           | `data/pdf.ts`, `__tests__/pdf.test.ts`                                                                                                                            | Hecho: el PDF pinta el dominio, la celda es clicable y hay test de filas con y sin enlace                                  |
-| **F4 · Reutilización** ✅ (hecho) | Grupo «Añadidos por enlace» en `PartBox`, limpieza por cabecera, caché 24 h                                                          | `PartBox.tsx`, store                                                                                                                                              | Una pieza custom aparece en builds nuevas y se puede borrar                                                                |
+| **F4 · Reutilización** ✅ (hecho) | Grupo «Añadidos por enlace» en `PartBox` (sin papelera por fila), caché 24 h                                                          | `PartBox.tsx`, store                                                                                                                                              | Una pieza custom aparece en builds nuevas y es reutilizable                                                                |
 | **F5 · Opcional**                 | `ownProxy`, moneda multidivisa                                                                                                       | —                                                                                                                                                                 | —                                                                                                                          |
 
 #### Notas de implementación de F1
