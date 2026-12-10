@@ -319,12 +319,6 @@ export function PartUrlInput({ category }: { category: PartCategory }) {
                   onSubmit={handleAdd}
                   noValidate
                 >
-                  <p className="pf-url-manual-note">
-                    Nombre y precio para {CATEGORY_LABELS[category].toLowerCase()}. Si pegas el
-                    enlace de la tienda, lo leemos y rellenamos los datos; puedes corregir
-                    cualquiera antes de añadirlo.
-                  </p>
-
                   {activeDraft && (
                     <div className="pf-url-card-head">
                       <div className="pf-url-thumb">

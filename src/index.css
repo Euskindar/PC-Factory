@@ -1882,13 +1882,6 @@ html {
   border-radius: 0 0 var(--r-md) var(--r-md);
 }
 
-.pf-url-manual-note {
-  margin: 0 0 12px;
-  font-size: 0.78rem;
-  color: var(--text-faint);
-  line-height: 1.45;
-}
-
 /* Tienda o enlace, con su icono al lado cuando la tienda se reconoce. */
 
 .pf-url-store-row {
