@@ -300,7 +300,15 @@ export function PartUrlInput({ category }: { category: PartCategory }) {
             >
               ›
             </m.span>
-            ¿No está en la lista? Añade el componente que quieras
+            {/* Al abrir, el texto se desvanece: la flecha queda como único
+                indicador de estado y el formulario se lee sin ruido. */}
+            <m.span
+              className="pf-url-manual-head-label"
+              animate={{ opacity: manualOpen ? 0 : 1 }}
+              transition={{ duration: 0.25 }}
+            >
+              ¿No está en la lista? Añade el componente que quieras
+            </m.span>
           </button>
 
           <AnimatePresence initial={false}>

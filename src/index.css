@@ -1874,12 +1874,14 @@ html {
   overflow: hidden;
 }
 
-.pf-url-manual-card {
-  margin-top: 0;
+/* El formulario vive dentro del contorno del desplegable y no lleva marco
+   propio. El selector es descendente porque la base .pf-url-card viene más
+   abajo en el fichero y, con la misma especificidad, ganaría por orden. */
+.pf-url-manual .pf-url-manual-card {
+  margin: 0;
   background: transparent;
   border: 0;
-  border-top: 1px solid var(--border-soft);
-  border-radius: 0 0 var(--r-md) var(--r-md);
+  border-radius: 0;
 }
 
 /* Tienda o enlace, con su icono al lado cuando la tienda se reconoce. */
