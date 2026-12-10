@@ -252,7 +252,9 @@ EOF
   fi
 fi
 if [ -z "$OCR_MODEL_OVERRIDE" ] && [ -z "$ocr_model" ]; then
-  abort "no pude resolver el modelo activo: sin sesion/opencode.json de OpenCode ni config global de OCR (~/.opencodereview/config.json)"
+  # Best-effort: aqui no se bloquea. El abort duro se decide despues del
+  # dry-run y del escape OCR_SKIP=1, solo si de verdad se va a revisar.
+  echo "pre-push: aviso, no pude resolver el modelo activo (sin sesion/opencode.json de OpenCode ni config global de OCR)" >&2
 fi
 : "${OCR_LLM_URL:=${ocr_url:-http://localhost:8081}}"
 : "${OCR_LLM_TOKEN:=${ocr_token:-dummy}}"
@@ -266,9 +268,18 @@ if [ "${OCR_HOOK_DRY_RUN:-0}" = "1" ]; then
   exit 0
 fi
 
+# Abort duro solo cuando de verdad se va a revisar: el dry-run ya salio
+# arriba y OCR_SKIP=1 omite la revision (escape incondicional).
+if [ "${OCR_SKIP:-0}" != "1" ] && [ -z "$OCR_MODEL_OVERRIDE" ] && [ -z "$OCR_LLM_MODEL" ]; then
+  abort "no pude resolver el modelo activo: sin sesion/opencode.json de OpenCode ni config global de OCR (~/.opencodereview/config.json); usa OCR_SKIP=1 para omitir la revision"
+fi
+
 current_range="${from_sha}..${to_sha}"
 
-runner_ok
+# El runner (binarios + probe del endpoint) solo se valida si se ejecutara OCR.
+if [ "${OCR_SKIP:-0}" != "1" ]; then
+  runner_ok
+fi
 
 # Confirmación del uso de OCR (gate duro: solo S explícito ejecuta)
 # TTY: test -t 0 funciona en bash/dash; /dev/tty falla en WSL.
@@ -276,6 +287,7 @@ runner_ok
 # OCR_MODE=fast: revision ligera (3 min) para validaciones rápidas sin full review.
 if [ "${OCR_SKIP:-0}" = "1" ]; then
   echo "pre-push: OCR SKIP (OCR_SKIP=1) — push permitido sin revision." >&2
+  exit 0
 elif [ "${OCR_MODE:-}" = "fast" ]; then
   echo "pre-push: OCR MODE=fast — revision ligera (low effort, timeout 3 min)." >&2
   OCR_EFFORT=low
