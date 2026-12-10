@@ -266,8 +266,14 @@ function parseLoosePrice(raw: string): number | null {
   if (/[.,]\d{1,2}$/.test(cleaned)) {
     return parsePrice(cleaned.replace(/ /g, ""));
   }
+  // El espacio como separador decimal ("1.699 95" -> 1699.95) solo se repara
+  // cuando la izquierda tiene estructura de miles (>= 3 digitos). Un entero
+  // pelon ("12 34") no es notacion de miles valida (grupos de 3): se delega
+  // en parsePrice para no corromperlo en 12.34.
   const spaced = /^(.*?)[ ](\d{1,2})$/.exec(cleaned);
-  if (spaced) return parsePrice(spaced[1].replace(/ /g, "") + "," + spaced[2]);
+  if (spaced && spaced[1].replace(/\D/g, "").length >= 3) {
+    return parsePrice(spaced[1].replace(/ /g, "") + "," + spaced[2]);
+  }
   return parsePrice(cleaned.replace(/ /g, ""));
 }
 

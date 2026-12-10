@@ -242,13 +242,19 @@ if [ -z "$ocr_home" ]; then
       const file = process.env.OCR_CONFIG_FILE || path.join(os.homedir(), ".opencodereview", "config.json");
       const j = JSON.parse(fs.readFileSync(file, "utf8"));
       const p = (j.custom_providers || {})[j.provider] || {};
-      process.stdout.write([p.url || "", p.model || "", p.api_key || ""].join("|"));
+      const enc = (v) => Buffer.from(String(v || ""), "utf8").toString("base64");
+      process.stdout.write([enc(p.url), enc(p.model), enc(p.api_key)].join("|"));
     } catch (e) { process.exit(1); }
   ' 2>/dev/null || true)"
-  if [ -n "$ocr_cfg_joined" ]; then
-    IFS='|' read -r ocr_url ocr_model ocr_token <<EOF
+  if [ -n "$ocr_cfg_joined" ] && command -v base64 >/dev/null 2>&1; then
+    # Campos en base64: un "|" o salto de linea dentro de url/model/api_key
+    # no desplaza los campos (mismo patron seguro que el loader de estado).
+    IFS='|' read -r _b_ocr_url _b_ocr_model _b_ocr_key <<EOF
 $ocr_cfg_joined
 EOF
+    ocr_url="$(printf '%s' "${_b_ocr_url:-}" | base64 -d 2>/dev/null || true)"
+    ocr_model="$(printf '%s' "${_b_ocr_model:-}" | base64 -d 2>/dev/null || true)"
+    ocr_token="$(printf '%s' "${_b_ocr_key:-}" | base64 -d 2>/dev/null || true)"
   fi
 fi
 if [ -z "$OCR_MODEL_OVERRIDE" ] && [ -z "$ocr_model" ]; then

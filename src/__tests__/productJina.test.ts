@@ -38,6 +38,15 @@ describe("extractJinaProduct", () => {
     expect(draft?.candidates[0].value).toBe(1699.95);
   });
 
+  it("no corrompe los miles con espacio ni los enteros pegados", () => {
+    // "1 299" (miles con espacio) y "12 34" (entero pelon, no notacion de
+    // miles) no deben convertirse en decimales corruptos (1.299 / 12.34).
+    const draft = extractJinaProduct(readerJson("Precio: 1 299€\n\nCompra ahora"), URL_);
+    expect(draft?.price).toBe(1299);
+    const draft2 = extractJinaProduct(readerJson("Precio: 12 34€\n\nCompra ahora"), URL_);
+    expect(draft2?.price).toBe(1234);
+  });
+
   it("acepta el formato anglosajón y detecta la moneda", () => {
     const draft = extractJinaProduct(
       readerJson("Was $1,899.00\n\nNow $1,549.99\n\nAdd to cart", {
