@@ -2233,27 +2233,3 @@ html {
   color: var(--text-dim);
   font-family: var(--font-mono);
 }
-
-.pf-custom-delete {
-  flex-shrink: 0;
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background: transparent;
-  color: var(--text-faint);
-  font-size: 0.9rem;
-  line-height: 1;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition:
-    color 0.2s,
-    border-color 0.2s;
-}
-
-.pf-custom-delete:hover {
-  color: var(--err);
-  border-color: var(--err);
-}

@@ -74,7 +74,6 @@ export function PartBox({ category }: PartBoxProps) {
     openCategory,
     selectPart,
     removePart,
-    deleteCustomPart,
     setOpenCategory,
     priceOverrides,
     setPartPrice,
@@ -332,7 +331,6 @@ export function PartBox({ category }: PartBoxProps) {
                           selectedId={selected?.id}
                           onPick={selectPart}
                           onPriceChange={(value) => setPartPrice(part, value)}
-                          onDelete={() => deleteCustomPart(part.id)}
                         />
                       ))}
                     </ul>
@@ -461,14 +459,12 @@ function CustomPartRow({
   selectedId,
   onPick,
   onPriceChange,
-  onDelete,
 }: {
   part: Part;
   price: number;
   selectedId?: string;
   onPick: (part: Part) => void;
   onPriceChange: (price: number) => void;
-  onDelete: () => void;
 }) {
   const isSelected = selectedId === part.id;
 
@@ -513,15 +509,6 @@ function CustomPartRow({
               <span className="pf-pick-hint">Seleccionar</span>
             )}
           </span>
-          <button
-            type="button"
-            className="pf-custom-delete"
-            aria-label={`Quitar ${part.name}`}
-            title="Quitar de mis piezas"
-            onClick={onDelete}
-          >
-            ×
-          </button>
         </div>
       </div>
     </li>

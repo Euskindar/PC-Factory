@@ -444,7 +444,8 @@ interface BuildState {
   borra cuando coincide otra vez con el precio original. Corregir una opción no seleccionada
   se aplica al elegirla.
 - **Reutilización**: una pieza de `customParts` se muestra en el `PartBox` de su categoría bajo
-  «Añadidos por enlace», con su precio editable y un botón de papelera.
+  «Añadidos por enlace», con su precio editable. Se retira con el botón «×» de la cabecera
+  de la caja, que limpia la pieza seleccionada de esa categoría.
 - Caché de extracción: `customPrices[url] = { price, fetchedAt, … }`. Si el usuario vuelve a
   pegar la misma URL en < 24 h, se ofrece el precio cacheado antes de refrescar.
   El PDF muestra «precio del DD/MM/AAAA» para que un presupuesto viejo no parezca actual.
@@ -524,7 +525,7 @@ el resumen muestra «consumo estimado con valores por defecto» en vez de un nú
 | **F1 · Extractor** ✅ (hecho)     | `extractProduct`, parseo de precios, inferencia de categoría, tipos, extractor de Amazon                                             | `src/data/productUrl/{types,price,category,extract,index}.ts`, `src/types.ts`, `src/__tests__/productUrl.test.ts`, `src/__tests__/fixtures/*`                     | **34 tests** en verde con fixtures reales de Coolmod, MediaMarkt y Amazon; 0 red                                           |
 | **F2 · UI + store** ✅ (hecho)    | `PartUrlInput` (barra + tarjeta editable + formulario manual), `addCustomPart`/`deleteCustomPart`, persistencia v2, **multi-moneda** | `components/PartUrlInput.tsx`, `data/money.ts`, `store/useBuildStore.ts`, `App.tsx`, `components/{PartBox,AssemblyBox,SummarySidebar,PartThumb}.tsx`, `index.css` | Hecho: cascada de transporte probada (5 tests), pieza custom persistida y rehidratada (test), totales agrupados por moneda |
 | **F3 · PDF** ✅ (hecho)           | Columna TIENDA + `doc.link`, `buildBudgetRows` puro, subtotales por moneda                                                           | `data/pdf.ts`, `__tests__/pdf.test.ts`                                                                                                                            | Hecho: el PDF pinta el dominio, la celda es clicable y hay test de filas con y sin enlace                                  |
-| **F4 · Reutilización** ✅ (hecho) | Grupo «Añadidos por enlace» en `PartBox`, borrar custom, caché 24 h                                                                  | `PartBox.tsx`, store                                                                                                                                              | Una pieza custom aparece en builds nuevas y se puede borrar                                                                |
+| **F4 · Reutilización** ✅ (hecho) | Grupo «Añadidos por enlace» en `PartBox`, limpieza por cabecera, caché 24 h                                                          | `PartBox.tsx`, store                                                                                                                                              | Una pieza custom aparece en builds nuevas y se puede borrar                                                                |
 | **F5 · Opcional**                 | `ownProxy`, moneda multidivisa                                                                                                       | —                                                                                                                                                                 | —                                                                                                                          |
 
 #### Notas de implementación de F1
