@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { AnimatePresence, LazyMotion, domAnimation, m } from "framer-motion";
 import type { PartCategory } from "../types";
 import { CATEGORY_LABELS } from "../types";
 import { fetchProductDraft } from "../data/productUrl/fetch";
@@ -50,6 +51,22 @@ export function PartUrlInput({ category }: { category: PartCategory }) {
   const [loading, setLoading] = useState(false);
   /** El alta vive en un desplegable cerrado por defecto. */
   const [manualOpen, setManualOpen] = useState(false);
+  // Altura real del formulario: el panel anima height, así al leer un
+  // enlace o cambiar los campos el contenido no queda recortado (igual
+  // que el panel del PartBox).
+  const [cardHeight, setCardHeight] = useState(0);
+  const cardObserver = useRef<ResizeObserver | null>(null);
+  const measureCard = useCallback((node: HTMLFormElement | null) => {
+    cardObserver.current?.disconnect();
+    cardObserver.current = null;
+    if (!node) return;
+    const measure = () => setCardHeight(node.offsetHeight);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    cardObserver.current = observer;
+  }, []);
   const [added, setAdded] = useState<string | null>(null);
 
   const [name, setName] = useState("");
@@ -267,121 +284,148 @@ export function PartUrlInput({ category }: { category: PartCategory }) {
       className="pf-url"
       aria-label={`Añadir ${CATEGORY_LABELS[category].toLowerCase()} que no esté en la lista`}
     >
-      <details
-        className="pf-url-manual"
-        open={manualOpen}
-        onToggle={(e) => setManualOpen(e.currentTarget.open)}
-      >
-        <summary className="pf-url-manual-head">
-          <span className="pf-url-manual-chevron" aria-hidden="true">
-            ›
-          </span>
-          ¿No está en la lista? Añade el componente que quieras
-        </summary>
+      <LazyMotion features={domAnimation}>
+        <div className="pf-url-manual">
+          <button
+            type="button"
+            className="pf-url-manual-head"
+            aria-expanded={manualOpen}
+            onClick={() => setManualOpen((open) => !open)}
+          >
+            <m.span
+              className="pf-url-manual-chevron"
+              animate={{ rotate: manualOpen ? 90 : 0 }}
+              transition={{ duration: 0.25 }}
+              aria-hidden="true"
+            >
+              ›
+            </m.span>
+            ¿No está en la lista? Añade el componente que quieras
+          </button>
 
-        <form className="pf-url-card pf-url-manual-card" onSubmit={handleAdd} noValidate>
-          <p className="pf-url-manual-note">
-            Nombre y precio para {CATEGORY_LABELS[category].toLowerCase()}. Si pegas el enlace de la
-            tienda, lo leemos y rellenamos los datos; puedes corregir cualquiera antes de añadirlo.
-          </p>
-
-          {activeDraft && (
-            <div className="pf-url-card-head">
-              <div className="pf-url-thumb">
-                <PartThumb
-                  category={category}
-                  image={activeDraft.brand?.toLowerCase() ?? ""}
-                  accent="#8b5cf6"
-                  size={44}
-                  imageUrl={activeDraft.imageUrl}
-                  brand={activeDraft.brand}
-                  store={activeDraft.store}
-                />
-              </div>
-              <div className="pf-url-card-title">
-                <span className="pf-url-store">{activeDraft.store}</span>
-                <span className="pf-url-badge">{draftBadge}</span>
-              </div>
-            </div>
-          )}
-
-          {error && (
-            <p className="pf-url-error" role="alert">
-              {error}
-            </p>
-          )}
-
-          {foreignCurrency && (
-            <p className="pf-url-note">
-              La tienda publica el precio en {foreignCurrency}. Se guardará el importe que
-              confirmes, en euros: revisa que la cifra sea la correcta.
-            </p>
-          )}
-
-          <div className="pf-url-store-row">
-            <label className="pf-url-field">
-              <span>Tienda o enlace (opcional)</span>
-              <input
-                value={source}
-                onChange={(e) => setSource(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && canRead) {
-                    e.preventDefault();
-                    void handleRead();
-                  }
-                }}
-                placeholder="Coolmod, https://…"
-                maxLength={MANUAL_LIMITS.storeMax}
-                autoComplete="off"
-                spellCheck={false}
-                aria-invalid={Boolean(showStoreIssue)}
-              />
-              {showStoreIssue && <em className="pf-url-field-error">{storeIssue}</em>}
-            </label>
-            {showStoreLogo && (
-              <img
-                className="pf-url-store-logo"
-                src={storeLogo}
-                alt=""
-                aria-hidden="true"
-                width={34}
-                height={34}
-                loading="lazy"
-                onError={() => setFailedLogo(storeLogo)}
-              />
-            )}
-            {canRead && (
-              <button
-                type="button"
-                className="pf-url-read"
-                onClick={() => void handleRead()}
-                disabled={loading}
+          <AnimatePresence initial={false}>
+            {manualOpen && (
+              <m.div
+                key="manual"
+                className="pf-url-manual-anim"
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: cardHeight }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
               >
-                {loading ? "Leyendo…" : "Leer enlace"}
-              </button>
+                <form
+                  ref={measureCard}
+                  className="pf-url-card pf-url-manual-card"
+                  onSubmit={handleAdd}
+                  noValidate
+                >
+                  <p className="pf-url-manual-note">
+                    Nombre y precio para {CATEGORY_LABELS[category].toLowerCase()}. Si pegas el
+                    enlace de la tienda, lo leemos y rellenamos los datos; puedes corregir
+                    cualquiera antes de añadirlo.
+                  </p>
+
+                  {activeDraft && (
+                    <div className="pf-url-card-head">
+                      <div className="pf-url-thumb">
+                        <PartThumb
+                          category={category}
+                          image={activeDraft.brand?.toLowerCase() ?? ""}
+                          accent="#8b5cf6"
+                          size={44}
+                          imageUrl={activeDraft.imageUrl}
+                          brand={activeDraft.brand}
+                          store={activeDraft.store}
+                        />
+                      </div>
+                      <div className="pf-url-card-title">
+                        <span className="pf-url-store">{activeDraft.store}</span>
+                        <span className="pf-url-badge">{draftBadge}</span>
+                      </div>
+                    </div>
+                  )}
+
+                  {error && (
+                    <p className="pf-url-error" role="alert">
+                      {error}
+                    </p>
+                  )}
+
+                  {foreignCurrency && (
+                    <p className="pf-url-note">
+                      La tienda publica el precio en {foreignCurrency}. Se guardará el importe que
+                      confirmes, en euros: revisa que la cifra sea la correcta.
+                    </p>
+                  )}
+
+                  <div className="pf-url-store-row">
+                    <label className="pf-url-field">
+                      <span>Tienda o enlace (opcional)</span>
+                      <input
+                        value={source}
+                        onChange={(e) => setSource(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && canRead) {
+                            e.preventDefault();
+                            void handleRead();
+                          }
+                        }}
+                        placeholder="Coolmod, https://…"
+                        maxLength={MANUAL_LIMITS.storeMax}
+                        autoComplete="off"
+                        spellCheck={false}
+                        aria-invalid={Boolean(showStoreIssue)}
+                      />
+                      {showStoreIssue && <em className="pf-url-field-error">{storeIssue}</em>}
+                    </label>
+                    {showStoreLogo && (
+                      <img
+                        className="pf-url-store-logo"
+                        src={storeLogo}
+                        alt=""
+                        aria-hidden="true"
+                        width={34}
+                        height={34}
+                        loading="lazy"
+                        onError={() => setFailedLogo(storeLogo)}
+                      />
+                    )}
+                    {canRead && (
+                      <button
+                        type="button"
+                        className="pf-url-read"
+                        onClick={() => void handleRead()}
+                        disabled={loading}
+                      >
+                        {loading ? "Leyendo…" : "Leer enlace"}
+                      </button>
+                    )}
+                  </div>
+
+                  {fields}
+
+                  <div className="pf-url-card-foot">
+                    <span className="pf-url-preview">
+                      Se añadirá por <strong>{formatMoney(priceValue ?? 0)}</strong>
+                    </span>
+                    <div className="pf-url-actions">
+                      {!canSubmit && (name.length > 0 || price.length > 0) && (
+                        <span className="pf-url-warn">Revisa los datos marcados</span>
+                      )}
+                      <button type="button" className="pf-url-cancel" onClick={handleCancel}>
+                        Cancelar
+                      </button>
+                      <button type="submit" className="pf-url-confirm">
+                        Añadir a la build
+                      </button>
+                    </div>
+                  </div>
+                </form>
+              </m.div>
             )}
-          </div>
-
-          {fields}
-
-          <div className="pf-url-card-foot">
-            <span className="pf-url-preview">
-              Se añadirá por <strong>{formatMoney(priceValue ?? 0)}</strong>
-            </span>
-            <div className="pf-url-actions">
-              {!canSubmit && (name.length > 0 || price.length > 0) && (
-                <span className="pf-url-warn">Revisa los datos marcados</span>
-              )}
-              <button type="button" className="pf-url-cancel" onClick={handleCancel}>
-                Cancelar
-              </button>
-              <button type="submit" className="pf-url-confirm">
-                Añadir a la build
-              </button>
-            </div>
-          </div>
-        </form>
-      </details>
+          </AnimatePresence>
+        </div>
+      </LazyMotion>
 
       {added && (
         <p className="pf-url-hint" role="status">

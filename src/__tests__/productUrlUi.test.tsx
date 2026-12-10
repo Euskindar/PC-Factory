@@ -164,20 +164,18 @@ describe("PartUrlInput", () => {
   });
 
   it("nace cerrado y solo muestra el desplegable", () => {
-    const { container } = render(<PartUrlInput category="gpu" />);
-    const details = container.querySelector("details");
+    render(<PartUrlInput category="gpu" />);
+    const toggle = screen.getByRole("button", { name: /¿No está en la lista\?/ });
 
-    expect(details).not.toBeNull();
-    expect(details!.open).toBe(false);
-    expect(
-      screen.getByText(/¿No está en la lista\? Añade el componente que quieras/),
-    ).toBeInTheDocument();
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByLabelText("Tienda o enlace (opcional)")).toBeNull();
     // La antigua barra superior ya no existe.
     expect(screen.queryByLabelText("Añadir componente por enlace")).toBeNull();
     expect(screen.queryByText(/Pegamos el nombre/)).toBeNull();
 
-    fireEvent.click(screen.getByText(/¿No está en la lista\?/));
-    expect(details!.open).toBe(true);
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByLabelText("Tienda o enlace (opcional)")).toBeInTheDocument();
   });
 
   it("exige nombre y precio coherentes antes de añadir", () => {

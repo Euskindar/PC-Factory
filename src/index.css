@@ -1845,18 +1845,17 @@ html {
   display: flex;
   align-items: center;
   gap: 8px;
+  width: 100%;
   padding: 10px 14px;
   cursor: pointer;
-  list-style: none;
+  text-align: left;
+  background: none;
+  border: 0;
   font-family: var(--font-mono);
   font-size: 0.72rem;
   letter-spacing: 0.03em;
   color: var(--text-dim);
   transition: color 0.2s;
-}
-
-.pf-url-manual-head::-webkit-details-marker {
-  display: none;
 }
 
 .pf-url-manual-head:hover {
@@ -1867,11 +1866,12 @@ html {
   display: inline-block;
   font-size: 0.95rem;
   line-height: 1;
-  transition: transform 0.2s;
 }
 
-.pf-url-manual[open] .pf-url-manual-chevron {
-  transform: rotate(90deg);
+/* Envoltura del panel animado (framer-motion), como .pf-box-panel. */
+
+.pf-url-manual-anim {
+  overflow: hidden;
 }
 
 .pf-url-manual-card {
@@ -1933,18 +1933,6 @@ html {
   border: 1px solid var(--border);
   border-radius: var(--r-md);
   padding: 16px;
-  animation: pf-url-card-in 180ms ease-out;
-}
-
-@keyframes pf-url-card-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
 }
 
 .pf-url-card-head {
@@ -2187,14 +2175,6 @@ html {
   .pf-url-confirm {
     flex: 1;
     text-align: center;
-  }
-}
-
-/* ── Reducción de movimiento (bloque propio) ── */
-
-@media (prefers-reduced-motion: reduce) {
-  .pf-url-card {
-    animation: none;
   }
 }
 
