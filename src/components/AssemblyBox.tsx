@@ -1,13 +1,19 @@
 import { ASSEMBLY_SERVICE } from "../types";
 import { formatMoney } from "../data/money";
 import { useBuildStore } from "../store/useBuildStore";
+import { useShallow } from "zustand/react/shallow";
 
 /**
  * Caja de servicio opcional: montaje de componentes por 30 €.
  * Misma estética que las cajas de pieza, pero con checkbox.
  */
 export function AssemblyBox() {
-  const { assemblyService, setAssemblyService } = useBuildStore();
+  const { assemblyService, setAssemblyService } = useBuildStore(
+    useShallow((s) => ({
+      assemblyService: s.assemblyService,
+      setAssemblyService: s.setAssemblyService,
+    })),
+  );
 
   return (
     <section

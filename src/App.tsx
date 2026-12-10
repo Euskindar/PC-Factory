@@ -3,6 +3,7 @@ import { AnimatePresence, LazyMotion, domAnimation, m } from "framer-motion";
 import { CATEGORY_ORDER } from "./types";
 import { formatMoney, totalsByCurrency } from "./data/money";
 import { useBuildStore } from "./store/useBuildStore";
+import { useShallow } from "zustand/react/shallow";
 import { PartBox } from "./components/PartBox";
 import { AssemblyBox } from "./components/AssemblyBox";
 import { BuildRender } from "./components/BuildRender";
@@ -13,7 +14,17 @@ import heroLogo from "./assets/hero.png";
 
 export default function App() {
   const { build, assemblyService, clearedParts, toast, dismissCleared, clearBuild, setToast } =
-    useBuildStore();
+    useBuildStore(
+      useShallow((s) => ({
+        build: s.build,
+        assemblyService: s.assemblyService,
+        clearedParts: s.clearedParts,
+        toast: s.toast,
+        dismissCleared: s.dismissCleared,
+        clearBuild: s.clearBuild,
+        setToast: s.setToast,
+      })),
+    );
 
   // Auto-descarta el aviso de incompatibilidades pasados unos segundos.
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);

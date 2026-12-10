@@ -329,7 +329,8 @@ export interface TpuLoadResult {
 /**
  * Carga el subconjunto gratuito de TPU para CPU/GPU/SSD y registra un
  * repositorio híbrido: TPU para esas categorías, catálogo local para el resto.
- * Debe llamarse antes del primer render para que el store rehidrate con estos datos.
+ * Puede llamarse tras el primer render: main.tsx renderiza primero con el
+ * catálogo local y, al terminar esta carga, invoca refreshFromRepository().
  */
 export async function initTpuRepository(): Promise<TpuLoadResult> {
   const categories: Array<"cpu" | "gpu" | "storage"> = ["cpu", "gpu", "storage"];

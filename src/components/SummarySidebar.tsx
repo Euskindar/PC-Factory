@@ -3,15 +3,23 @@ import { ASSEMBLY_SERVICE, CATEGORY_LABELS, CATEGORY_ORDER } from "../types";
 import { buildProgress, estimateTotalDraw, requiredPsuWatts } from "../data/compatibility";
 import { formatMoney, totalsByCurrency } from "../data/money";
 import { useBuildStore } from "../store/useBuildStore";
+import { useShallow } from "zustand/react/shallow";
 import { PartThumb } from "./PartThumb";
-import { exportBuildPdf } from "../data/pdf";
 
 interface SummarySidebarProps {
   build: BuildSelection;
 }
 
 export function SummarySidebar({ build }: SummarySidebarProps) {
-  const { removePart, clearBuild, assemblyService, setAssemblyService, setToast } = useBuildStore();
+  const { removePart, clearBuild, assemblyService, setAssemblyService, setToast } = useBuildStore(
+    useShallow((s) => ({
+      removePart: s.removePart,
+      clearBuild: s.clearBuild,
+      assemblyService: s.assemblyService,
+      setAssemblyService: s.setAssemblyService,
+      setToast: s.setToast,
+    })),
+  );
   const { filled, total } = buildProgress(build);
   const complete = filled === total;
 
@@ -33,6 +41,8 @@ export function SummarySidebar({ build }: SummarySidebarProps) {
       return;
     }
     try {
+      // jspdf se descarga bajo demanda: solo al exportar, no en el chunk inicial.
+      const { exportBuildPdf } = await import("../data/pdf");
       await exportBuildPdf(build, assemblyService);
     } catch (err) {
       setToast({

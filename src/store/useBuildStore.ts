@@ -46,6 +46,9 @@ export interface BuildState {
   /** Cache de extracción: URL → datos leídos (válido 24 h). */
   urlCache: Record<string, UrlCacheEntry>;
   toast: ToastState | null;
+  /** Se incrementa al sustituir el repositorio (hidratación TPU),
+   *  para que los memo dependientes del catálogo se recalculen. */
+  catalogVersion: number;
 
   selectPart: (part: Part) => void;
   removePart: (category: PartCategory) => void;
@@ -180,6 +183,7 @@ export const useBuildStore = create<BuildState>()(
       openCategory: null,
       clearedParts: [],
       toast: null,
+      catalogVersion: 0,
 
       selectPart: (part) =>
         set((state) => selectWithCompatibility(state.build, withPrice(part, state.priceOverrides))),
@@ -269,7 +273,7 @@ export const useBuildStore = create<BuildState>()(
             state.clearedParts,
             state.priceOverrides,
           );
-          return { build, clearedParts };
+          return { build, clearedParts, catalogVersion: state.catalogVersion + 1 };
         }),
 
       cacheUrl: (url, entry) =>

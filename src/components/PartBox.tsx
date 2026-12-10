@@ -6,7 +6,7 @@ import { getPartRepository } from "../data/repository";
 import { getCompatibilityIssues } from "../data/compatibility";
 import { formatMoney } from "../data/money";
 import { useBuildStore } from "../store/useBuildStore";
-import type { BuildState } from "../store/useBuildStore";
+import { useShallow } from "zustand/react/shallow";
 import { PartPrice } from "./PartPrice";
 import { PartThumb } from "./PartThumb";
 import { PartUrlInput } from "./PartUrlInput";
@@ -77,8 +77,21 @@ export function PartBox({ category }: PartBoxProps) {
     setOpenCategory,
     priceOverrides,
     setPartPrice,
-  } = useBuildStore();
-  const customParts = useBuildStore((s: BuildState) => s.customParts);
+    customParts,
+    catalogVersion,
+  } = useBuildStore(
+    useShallow((s) => ({
+      build: s.build,
+      openCategory: s.openCategory,
+      selectPart: s.selectPart,
+      removePart: s.removePart,
+      setOpenCategory: s.setOpenCategory,
+      priceOverrides: s.priceOverrides,
+      setPartPrice: s.setPartPrice,
+      customParts: s.customParts,
+      catalogVersion: s.catalogVersion,
+    })),
+  );
 
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<Record<string, string>>({});
@@ -102,7 +115,12 @@ export function PartBox({ category }: PartBoxProps) {
   const selected = build[category];
   const open = openCategory === category;
 
-  const options = useMemo(() => getPartRepository().getPartsByCategory(category), [category]);
+  // catalogVersion invalida el memo cuando el repositorio se sustituye
+  // (hidratación TPU tras el primer render); el void lo "usa" para exhaustive-deps.
+  const options = useMemo(() => {
+    void catalogVersion;
+    return getPartRepository().getPartsByCategory(category);
+  }, [category, catalogVersion]);
 
   // Ordena: compatibles primero, incompatibles al final; dentro de cada
   // grupo, por fecha de salida (más reciente primero).
