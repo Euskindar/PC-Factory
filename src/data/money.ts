@@ -40,6 +40,11 @@ export function formatMoney(amount: number, currency: string = DEFAULT_CURRENCY)
   }
 }
 
+/** Importe sin símbolo de moneda, listo para editar en un campo ("1.699,95"). */
+export function formatPriceValue(amount: number): string {
+  return NUMBER_ES.format(amount);
+}
+
 export interface CurrencyTotal {
   currency: string;
   total: number;

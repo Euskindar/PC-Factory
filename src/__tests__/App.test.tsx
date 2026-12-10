@@ -183,9 +183,11 @@ test("bloquea las opciones incompatibles con la build actual", () => {
 
   openCategory("Placa base");
 
-  const lgaOption = screen.getByText("ASUS ROG Strix Z790-E").closest("button");
-  expect(lgaOption).toBeDisabled();
+  // El motivo de bloqueo vive en la fila y el botón de seleccionar es el que
+  // queda deshabilitado; el precio editable sigue aparte.
+  const lgaOption = screen.getByText("ASUS ROG Strix Z790-E").closest("li");
   expect(lgaOption).toHaveAttribute("title", expect.stringContaining("Socket LGA1700"));
+  expect(lgaOption?.querySelector("button")).toBeDisabled();
 
   const compatibleOption = screen.getByText("ASUS ROG STRIX B650E-F").closest("button");
   expect(compatibleOption).not.toBeDisabled();

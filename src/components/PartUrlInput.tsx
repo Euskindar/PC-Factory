@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { PartCategory } from "../types";
-import { CATEGORY_LABELS, CATEGORY_ORDER } from "../types";
+import { CATEGORY_LABELS } from "../types";
 import { fetchProductDraft } from "../data/productUrl/fetch";
 import { parsePrice } from "../data/productUrl/price";
 import { draftToPart } from "../data/productUrl/toPart";
@@ -40,7 +40,7 @@ function looksLikeProduct(link: string): boolean {
   }
 }
 
-export function PartUrlInput() {
+export function PartUrlInput({ category }: { category: PartCategory }) {
   const addCustomPart = useBuildStore((s: BuildState) => s.addCustomPart);
 
   /** Caja única: nombre de tienda, dominio o enlace del producto. */
@@ -54,7 +54,6 @@ export function PartUrlInput() {
 
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
-  const [category, setCategory] = useState<PartCategory>("gpu");
   /** El usuario ya intentó añadir: mostrar los errores pendientes. */
   const [attempted, setAttempted] = useState(false);
   /** Favicon que falló, por URL, para no repetir la petición rota. */
@@ -89,7 +88,6 @@ export function PartUrlInput() {
     // vacío para que el usuario lo escriba.
     setName(hasProductTitle(d) ? cleanText(d.title, MANUAL_LIMITS.nameMax) : "");
     setPrice(d.price !== null ? String(d.price) : "");
-    setCategory(d.category ?? "gpu");
   }
 
   function resetForm() {
@@ -220,7 +218,7 @@ export function PartUrlInput() {
       }),
     );
 
-    setAdded("Añadido a " + CATEGORY_LABELS[values.category].toLowerCase());
+    setAdded("Añadido a " + CATEGORY_LABELS[category].toLowerCase());
     resetForm();
   }
 
@@ -234,7 +232,7 @@ export function PartUrlInput() {
 
   const fields = (
     <div className="pf-url-fields">
-      <label className="pf-url-field pf-url-field-wide">
+      <label className="pf-url-field">
         <span>Nombre</span>
         <input
           value={name}
@@ -261,22 +259,14 @@ export function PartUrlInput() {
         />
         {showPriceIssue && <em className="pf-url-field-error">{priceIssue}</em>}
       </label>
-
-      <label className="pf-url-field">
-        <span>Categoría</span>
-        <select value={category} onChange={(e) => setCategory(e.target.value as PartCategory)}>
-          {CATEGORY_ORDER.map((cat) => (
-            <option key={cat} value={cat}>
-              {CATEGORY_LABELS[cat]}
-            </option>
-          ))}
-        </select>
-      </label>
     </div>
   );
 
   return (
-    <section className="pf-url" aria-label="Añadir un componente">
+    <section
+      className="pf-url"
+      aria-label={`Añadir ${CATEGORY_LABELS[category].toLowerCase()} que no esté en la lista`}
+    >
       <details
         className="pf-url-manual"
         open={manualOpen}
@@ -291,8 +281,8 @@ export function PartUrlInput() {
 
         <form className="pf-url-card pf-url-manual-card" onSubmit={handleAdd} noValidate>
           <p className="pf-url-manual-note">
-            Nombre, precio y categoría. Si pegas el enlace de la tienda, lo leemos y rellenamos los
-            datos; puedes corregir cualquiera antes de añadirlo.
+            Nombre y precio para {CATEGORY_LABELS[category].toLowerCase()}. Si pegas el enlace de la
+            tienda, lo leemos y rellenamos los datos; puedes corregir cualquiera antes de añadirlo.
           </p>
 
           {activeDraft && (

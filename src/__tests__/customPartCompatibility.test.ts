@@ -189,6 +189,28 @@ describe("getCompatibilityIssues — reglas de compatibilidad", () => {
     expect(getCompatibilityIssues(psu, build)).toEqual([]);
   });
 
+  it("no marca incompatible lo que no tiene socket que comparar", () => {
+    // CPU traída por enlace sin socket deducible: la placa no debe quedar
+    // bloqueada. Igual al revés, con una placa sin socket.
+    const cpu = makePart({ category: "cpu", tdp: 65 });
+    const mb = makePart({
+      category: "motherboard",
+      socket: "AM5",
+      ramType: "DDR5",
+      formFactor: "ATX",
+    });
+    const build: BuildSelection = { cpu, motherboard: mb };
+
+    expect(getCompatibilityIssues(mb, build)).toEqual([]);
+
+    const unknownMb = makePart({
+      category: "motherboard",
+      ramType: "DDR5",
+      formFactor: "ATX",
+    });
+    expect(getCompatibilityIssues(cpu, { motherboard: unknownMb })).toEqual([]);
+  });
+
   it("no genera falsos positivos con build vacía", () => {
     const cpu = makePart({ category: "cpu", socket: "AM5", tdp: 170 });
     expect(getCompatibilityIssues(cpu, emptyBuild())).toEqual([]);

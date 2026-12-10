@@ -130,7 +130,7 @@ test("solo persiste ids, nunca objetos completos", async () => {
     version: number;
     state: { buildIds: Record<string, string>; build?: unknown };
   };
-  expect(stored.version).toBe(2);
+  expect(stored.version).toBe(3);
   expect(stored.state.buildIds).toEqual({ cpu: "cpu-ryzen5-7600" });
   expect(stored.state).not.toHaveProperty("build");
 });
@@ -208,4 +208,61 @@ test("una build guardada que queda incompatible se limpia y avisa", async () => 
         el?.tagName === "SPAN" && content.includes("Se eliminó una pieza incompatible"),
     ),
   ).toBeInTheDocument();
+});
+
+test("rellena el socket de una pieza custom guardada antes de la deducción", async () => {
+  const stored = {
+    version: 2,
+    state: {
+      buildIds: { cpu: "custom-vieja" },
+      customParts: {
+        "custom-vieja": {
+          id: "custom-vieja",
+          name: "AMD Ryzen 7 7800X3D",
+          category: "cpu",
+          brand: "AMD",
+          price: 320,
+          image: "",
+          accent: "#000",
+          highlights: ["es.aliexpress.com", "añadido a mano"],
+          isCustom: true,
+        },
+      },
+    },
+  };
+
+  const { useBuildStore } = await freshStore(stored);
+  const cpu = useBuildStore.getState().build.cpu;
+
+  expect(cpu?.socket).toBe("AM5");
+  expect(cpu?.highlights).toContain("AM5 · inferido");
+});
+
+test("el precio corregido de una pieza del catálogo se guarda y se rehidrata", async () => {
+  const { useBuildStore } = await freshStore();
+  const cpu = getPartById("cpu-ryzen7-9800x3d")!;
+  useBuildStore.getState().selectPart(cpu);
+  useBuildStore.getState().setPartPrice(cpu, 399.95);
+
+  expect(useBuildStore.getState().build.cpu?.price).toBe(399.95);
+  const stored = JSON.parse(localStorage.getItem(STORAGE_KEY)!) as {
+    version: number;
+    state: { priceOverrides: Record<string, number> };
+  };
+  expect(stored.version).toBe(3);
+  expect(stored.state.priceOverrides[cpu.id]).toBe(399.95);
+
+  const reloaded = await freshStore(stored);
+  expect(reloaded.useBuildStore.getState().build.cpu?.price).toBe(399.95);
+});
+
+test("corregir el precio de una opción no seleccionada se aplica al elegirla", async () => {
+  const { useBuildStore } = await freshStore();
+  const cpu = getPartById("cpu-ryzen7-9800x3d")!;
+
+  useBuildStore.getState().setPartPrice(cpu, 350);
+  expect(useBuildStore.getState().build.cpu).toBeUndefined();
+
+  useBuildStore.getState().selectPart(cpu);
+  expect(useBuildStore.getState().build.cpu?.price).toBe(350);
 });

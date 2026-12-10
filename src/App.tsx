@@ -4,7 +4,6 @@ import { CATEGORY_ORDER } from "./types";
 import { formatMoney, totalsByCurrency } from "./data/money";
 import { useBuildStore } from "./store/useBuildStore";
 import { PartBox } from "./components/PartBox";
-import { PartUrlInput } from "./components/PartUrlInput";
 import { AssemblyBox } from "./components/AssemblyBox";
 import { BuildRender } from "./components/BuildRender";
 import { AnimatedHills } from "./components/AnimatedHills";
@@ -100,8 +99,6 @@ export default function App() {
                 </button>
               )}
             </div>
-
-            <PartUrlInput />
 
             <div className="pf-boxes">
               {CATEGORY_ORDER.map((cat) => (

@@ -1,6 +1,7 @@
 import type { Part, PartCategory, PartSource } from "../../types";
 import { DEFAULT_CURRENCY } from "../money";
 import { detectBrand } from "./brand";
+import { inferSocket } from "./specs";
 import type { ProductDraft } from "./types";
 
 /** Acento por categoría, alineado con el catálogo local. */
@@ -39,10 +40,11 @@ export interface PartEdits {
 /**
  * Convierte el borrador extraído en una pieza del catálogo.
  *
- * Las piezas custom son deliberadamente **permisivas**: no traen spec
- * alguna, así que el motor de compatibilidad las deja pasar (todas sus
- * reglas son `part.campo && ...`) y la UI las marca como «specs sin
- * verificar». Inventar specs sería peor que no tenerlas.
+ * Las piezas custom no traen ficha técnica, pero el socket se deduce del
+ * modelo o del chipset que aparecen en el nombre (ver `specs.ts`). Es la
+ * única spec que se rellena: sin ella, el motor no podía comparar una CPU
+ * con las placas base y todas salían incompatibles. El resto sigue sin
+ * datos antes que inventarlos.
  */
 export function draftToPart(draft: ProductDraft, edits: PartEdits = {}): Part {
   const category = edits.category ?? draft.category ?? "gpu";
@@ -58,6 +60,7 @@ export function draftToPart(draft: ProductDraft, edits: PartEdits = {}): Part {
       detectBrand(draft.title) ??
       ""
     ).trim() || draft.store;
+  const socket = inferSocket(category, name);
   // Sin URL (alta manual) el id se deriva de los datos para que el mismo
   // componente no se duplique al añadirlo dos veces.
   const idBase = draft.url.trim() || ["manual", category, brand, name].join("|");
@@ -76,10 +79,18 @@ export function draftToPart(draft: ProductDraft, edits: PartEdits = {}): Part {
     currency: edits.currency ?? DEFAULT_CURRENCY,
     image: brand.toLowerCase(),
     accent: ACCENTS[category],
-    highlights: [draft.store, confidence === "manual" ? "añadido a mano" : "specs sin verificar"],
+    highlights: [
+      draft.store,
+      socket
+        ? `${socket} · inferido`
+        : confidence === "manual"
+          ? "añadido a mano"
+          : "specs sin verificar",
+    ],
     released: draft.url || new Date().toISOString().slice(0, 10),
     isCustom: true,
     imageUrl: draft.imageUrl,
+    ...(socket ? { socket } : {}),
     source: {
       url: draft.url,
       store: draft.store,

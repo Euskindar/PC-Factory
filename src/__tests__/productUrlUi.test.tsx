@@ -23,6 +23,7 @@ beforeEach(() => {
   useBuildStore.setState({
     build: {},
     customParts: {},
+    priceOverrides: {},
     urlCache: {},
     assemblyService: false,
     openCategory: null,
@@ -43,7 +44,7 @@ describe("PartUrlInput", () => {
       text: async () => PAGE,
     }));
 
-    render(<PartUrlInput />);
+    render(<PartUrlInput category="gpu" />);
     const source = openManual();
 
     // No se añade nada al pegar: primero se lee y se muestra la ficha.
@@ -58,7 +59,6 @@ describe("PartUrlInput", () => {
     // La lectura prerrellena, pero todo queda editable para corregirla.
     expect(screen.getByLabelText("Nombre")).not.toHaveAttribute("readonly");
     expect(screen.getByLabelText("Precio")).not.toHaveAttribute("readonly");
-    expect(screen.getByLabelText("Categoría")).toBeEnabled();
     // Sin lista de precios alternativos: solo el más probable, y editable.
     expect(screen.queryByText("Precios encontrados")).toBeNull();
     expect(useBuildStore.getState().build.gpu).toBeUndefined();
@@ -83,7 +83,7 @@ describe("PartUrlInput", () => {
       text: async () => PAGE,
     }));
 
-    render(<PartUrlInput />);
+    render(<PartUrlInput category="gpu" />);
     const source = openManual();
 
     fireEvent.change(source, { target: { value: URL_ } });
@@ -99,18 +99,18 @@ describe("PartUrlInput", () => {
     expect(useBuildStore.getState().build.gpu?.price).toBe(1499.95);
   });
 
-  it("permite corregir nombre y categoría cuando la lectura se equivoca", async () => {
+  it("usa la categoría de la caja aunque la lectura detecte otra", async () => {
     stubFetch(() => ({
       ok: true,
       status: 200,
       text: async () => PAGE,
     }));
 
-    render(<PartUrlInput />);
+    // La tienda devuelve una gráfica, pero el formulario vive en la caja de
+    // placas base: manda la caja, no la categoría inferida.
+    render(<PartUrlInput category="motherboard" />);
     const source = openManual();
 
-    // La tienda devuelve una gráfica, pero el usuario quería una placa base:
-    // debe poder arreglar nombre y categoría antes de añadirla.
     fireEvent.change(source, { target: { value: URL_ } });
     fireEvent.click(screen.getByRole("button", { name: "Leer enlace" }));
 
@@ -121,7 +121,6 @@ describe("PartUrlInput", () => {
     fireEvent.change(screen.getByLabelText("Nombre"), {
       target: { value: "GIGABYTE B650 Eagle" },
     });
-    fireEvent.change(screen.getByLabelText("Categoría"), { target: { value: "motherboard" } });
     fireEvent.click(screen.getByRole("button", { name: "Añadir a la build" }));
 
     const board = useBuildStore.getState().build.motherboard;
@@ -136,7 +135,7 @@ describe("PartUrlInput", () => {
       text: async () => "<html>403</html>",
     }));
 
-    render(<PartUrlInput />);
+    render(<PartUrlInput category="gpu" />);
     const source = openManual();
 
     fireEvent.change(source, {
@@ -165,7 +164,7 @@ describe("PartUrlInput", () => {
   });
 
   it("nace cerrado y solo muestra el desplegable", () => {
-    const { container } = render(<PartUrlInput />);
+    const { container } = render(<PartUrlInput category="gpu" />);
     const details = container.querySelector("details");
 
     expect(details).not.toBeNull();
@@ -182,7 +181,7 @@ describe("PartUrlInput", () => {
   });
 
   it("exige nombre y precio coherentes antes de añadir", () => {
-    render(<PartUrlInput />);
+    render(<PartUrlInput category="gpu" />);
     openManual();
 
     fireEvent.change(screen.getByLabelText("Nombre"), { target: { value: "ab" } });
@@ -195,7 +194,7 @@ describe("PartUrlInput", () => {
   });
 
   it("reconoce la tienda escrita a mano y añade su icono", () => {
-    render(<PartUrlInput />);
+    render(<PartUrlInput category="psu" />);
     const source = openManual();
 
     fireEvent.change(source, { target: { value: "Coolmod" } });
@@ -203,7 +202,6 @@ describe("PartUrlInput", () => {
       target: { value: "Fuente Corsair RM850x" },
     });
     fireEvent.change(screen.getByLabelText("Precio"), { target: { value: "120" } });
-    fireEvent.change(screen.getByLabelText("Categoría"), { target: { value: "psu" } });
 
     // Un nombre de tienda no ofrece lectura, solo su icono.
     expect(screen.queryByRole("button", { name: "Leer enlace" })).toBeNull();
@@ -221,7 +219,7 @@ describe("PartUrlInput", () => {
   });
 
   it("guarda como enlace de compra el producto pegado sin leer", () => {
-    render(<PartUrlInput />);
+    render(<PartUrlInput category="gpu" />);
     const source = openManual();
 
     fireEvent.change(source, {
@@ -243,7 +241,7 @@ describe("PartUrlInput", () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);
 
-    render(<PartUrlInput />);
+    render(<PartUrlInput category="gpu" />);
     const source = openManual();
 
     fireEvent.change(source, { target: { value: "javascript:alert(1)" } });

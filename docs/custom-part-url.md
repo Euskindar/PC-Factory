@@ -210,24 +210,47 @@ usuario lo corrige antes de añadir. `hasProductTitle` solo decide la etiqueta d
 El fallo de cada recurso se recuerda por URL, no con un booleano: al cambiar de pieza en la
 misma caja, la foto nueva se intenta otra vez.
 
+### 4.3.1 Socket inferido en CPU y placa base
+
+Una CPU traída por enlace llegaba sin socket y el motor de compatibilidad la comparaba con las
+placas base usando `undefined`: todas las placas salían incompatibles y no se podían elegir.
+Como el modelo y el chipset sí aparecen en el título, `data/productUrl/specs.ts` deduce el
+socket de forma conservadora:
+
+- **CPU por modelo.** Intel Core Ultra 200S → LGA1851; Core i3/i5/i7/i9 de 12.ª–14.ª
+  generación → LGA1700, 10.ª–11.ª → LGA1200, 6.ª–9.ª → LGA1151. AMD Ryzen de serie 7/8/9 →
+  AM5 y 2–5 → AM4. Threadripper 7000 → sTR5; 3000/5000 → sTRX4.
+- **Placa base por chipset.** B650/B650E/X670/X870/B850/A620 → AM5; B550/X570/A520 → AM4;
+  Z790/B760/Z690/B660/H610 → LGA1700; Z890/B860/H810 → LGA1851; Z590/B560/H510 → LGA1200.
+- **Socket escrito en el título.** Cualquier `AM4`, `AM5`, `LGA 1700`… explícito manda
+  sobre la deducción por modelo.
+- **Sin pista, sin socket.** Si el título no permite deducirlo, la pieza no lleva socket y la
+  compatibilidad no se pronuncia: CPU y placa solo se comparan cuando **ambas** tienen socket.
+  Antes una CPU sin socket bloqueaba todas las placas; ahora no bloquea nada.
+- El socket se muestra en la caja como `AM5 · inferido` y es la única spec que se rellena; el
+  resto sigue vacío antes que inventado.
+
 ### 4.4 Alta manual y precio siempre editable
 
 Reglas definitivas del formulario:
 
-- **Una sola entrada.** Todo vive en un desplegable cerrado («¿No está en la lista? Añade el
-  componente que quieras»). La caja superior de ese formulario es única: acepta un nombre de
+- **Una sola entrada, dentro de cada caja.** El alta vive en la cabecera del desplegable de su
+  categoría, no en una barra sobre la lista de cajas. La entrada es única: acepta un nombre de
   tienda, un dominio o el enlace del producto. Si el enlace tiene ruta o parámetros aparece
-  «Leer enlace» (o Enter): la app lo lee y prerrellena nombre, precio y categoría. Si falla,
-  el mismo formulario queda para completar a mano; no hay una segunda barra.
-- **Solo tres datos.** El alta manual pide nombre, precio y categoría. La tienda es opcional:
-  acepta un nombre conocido («Coolmod», con su icono), un dominio (`coolmod.com`) o la URL
-  del producto, que además se guarda como enlace de compra en el PDF.
+  «Leer enlace» (o Enter): la app lo lee y prerrellena nombre y precio. Si falla, el mismo
+  formulario queda para completar a mano.
+- **La categoría la decide la caja.** No hay selector de categoría: una pieza añadida en el
+  desplegable de placas base es una placa base aunque la lectura del enlace infiera otra cosa.
+  El formulario de cada caja está aislado (nombre, precio y tienda propios).
+- **Solo dos datos.** El alta manual pide nombre y precio (la categoría es la caja). La tienda es
+  opcional: acepta un nombre conocido («Coolmod», con su icono), un dominio (`coolmod.com`) o la
+  URL del producto, que además se guarda como enlace de compra en el PDF.
 - **Sin título real no hay ficha.** Si el lector devuelve solo el dominio de la tienda (o
   nada), `hasProductTitle` lo detecta y el formulario se abre completo. Antes se bloqueaba el
   nombre con el dominio como si fuera el producto.
-- **Los datos se pueden corregir.** Nombre, categoría y precio se prerrellenan con lo leído
-  pero siguen editables: una detección equivocada de categoría se arregla en el mismo
-  formulario.
+- **Los datos se pueden corregir.** Nombre y precio se prerrellenan con lo leído
+  pero siguen editables: un título de tienda que no identifica el producto se reescribe en el
+  mismo formulario. La categoría no se toca aquí.
 - **Validación y saneado** (`data/productUrl/manualEntry.ts`, testeado en
   `productManual.test.ts`): nombre de 3 a 140 caracteres con al menos una letra o dígito;
   precio > 0 y ≤ 100.000 €; tienda ≤ 120 caracteres y, si es enlace, `http(s)` con host real;
@@ -235,8 +258,8 @@ Reglas definitivas del formulario:
   Se quitan caracteres de control e invisibles, y los campos llevan `maxLength`,
   `autoComplete="off"` y `aria-invalid`.
 - Las piezas manuales guardan `source.url` vacío (o el enlace pegado en la tienda),
-  `confidence: "manual"` y la etiqueta «añadido a mano»; su id se deriva de categoría, marca
-  y nombre para no duplicarlas.
+  `confidence: "manual"`; su id se deriva de categoría, marca y nombre para no duplicarlas.
+  Si el nombre permite deducir el socket, la etiqueta pasa a «AM5 · inferido».
 
 ### Conclusiones
 
@@ -395,25 +418,33 @@ IPs privadas/loopback/link-local (SSRF), timeout ~8 s, límite de tamaño (~2 MB
 
 ### 5.5 Persistencia y caché
 
-`useBuildStore` pasa a `version: 2`:
+`useBuildStore` pasa a `version: 3`:
 
 ```ts
 interface BuildState {
   // …
-  customParts: Record<string, Part>; // id → Part
-  customPrices: Record<string, PartSource & { price: number }>; // caché por URL
+  customParts: Record<string, Part>; // id → Part (piezas añadidas a mano)
+  urlCache: Record<string, UrlCacheEntry>; // URL → datos leídos (24 h)
+  priceOverrides: Record<string, number>; // id del catálogo → precio corregido
   addCustomPart: (part: Part) => void;
-  refreshCustomPrice: (id: string) => Promise<void>; // fase posterior
+  setPartPrice: (part: Part, price: number) => void;
 }
 ```
 
-- `partialize` guarda `buildIds`, `assemblyService`, `customParts` y `customPrices`.
-  **No** se guardan imágenes base64 (solo URLs) para no reventar `localStorage`.
-- `migrate`: v1 → v2 añade `customParts: {}`, `customPrices: {}`. v0 → v1 ya existe.
-- `buildFromIds(ids, customParts, cleared)`: primero `customParts[id]`, luego repositorio.
-- **Reutilización** (la "feature futura" del enunciado) sale casi gratis: como la pieza ya
-  está en `customParts`, una build nueva puede reutilizarla. Se muestra en el `PartBox` de
-  su categoría bajo un grupo «Añadidos por enlace», con un botón de papelera.
+- `partialize` guarda `buildIds`, `assemblyService`, `customParts`, `urlCache` y
+  `priceOverrides`. **No** se guardan imágenes base64 (solo URLs).
+- `migrate`: v0 → v1 pasa objetos completos a ids; v1 → v2 añade `customParts`; v2 → v3 añade
+  `priceOverrides: {}`.
+- `buildFromIds(ids, customParts, cleared, priceOverrides)`: primero `customParts[id]`, luego
+  repositorio, y el precio corregido se aplica al final con `withPrice`.
+- **Precio editable en cualquier fila.** `PartPrice` muestra el importe ya rellenado; confirma
+  con Enter o al salir del campo, Escape descarta y un texto no numérico vuelve al precio
+  anterior. `setPartPrice` actualiza la build seleccionada y, si la pieza es custom, también
+  `customParts`; si es del catálogo, guarda la corrección en `priceOverrides[part.id]` y la
+  borra cuando coincide otra vez con el precio original. Corregir una opción no seleccionada
+  se aplica al elegirla.
+- **Reutilización**: una pieza de `customParts` se muestra en el `PartBox` de su categoría bajo
+  «Añadidos por enlace», con su precio editable y un botón de papelera.
 - Caché de extracción: `customPrices[url] = { price, fetchedAt, … }`. Si el usuario vuelve a
   pegar la misma URL en < 24 h, se ofrece el precio cacheado antes de refrescar.
   El PDF muestra «precio del DD/MM/AAAA» para que un presupuesto viejo no parezca actual.

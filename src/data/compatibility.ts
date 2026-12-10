@@ -30,7 +30,7 @@ export function getCompatibilityIssues(part: Part, build: BuildSelection): strin
   switch (part.category) {
     case "cpu": {
       const mb = build.motherboard;
-      if (mb && part.socket && part.socket !== mb.socket) {
+      if (mb && part.socket && mb.socket && part.socket !== mb.socket) {
         issues.push(`Socket ${part.socket} no coincide con el ${mb.socket} de la placa base`);
       }
       const cooler = build.cooler;
@@ -49,7 +49,7 @@ export function getCompatibilityIssues(part: Part, build: BuildSelection): strin
 
     case "motherboard": {
       const cpu = build.cpu;
-      if (cpu && part.socket && part.socket !== cpu.socket) {
+      if (cpu && part.socket && cpu.socket && part.socket !== cpu.socket) {
         issues.push(`Socket ${part.socket} no coincide con el ${cpu.socket} de la CPU`);
       }
       const ram = build.ram;

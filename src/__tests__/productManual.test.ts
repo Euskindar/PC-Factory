@@ -168,7 +168,7 @@ describe("validateManualEntry", () => {
 describe("alta manual en la build", () => {
   const base = { url: "", store: "Coolmod", title: "", price: null, candidates: [] };
 
-  it("crea una pieza sin specs, con marca del nombre y enlace vacío", () => {
+  it("deduce el socket del modelo y lo marca como inferido", () => {
     const part = draftToPart(base, {
       name: "AMD Ryzen 7 7800X3D",
       price: 320,
@@ -177,9 +177,21 @@ describe("alta manual en la build", () => {
 
     expect(part.isCustom).toBe(true);
     expect(part.brand).toBe("AMD");
+    expect(part.socket).toBe("AM5");
     expect(part.source?.url).toBe("");
     expect(part.source?.store).toBe("Coolmod");
     expect(part.source?.confidence).toBe("manual");
+    expect(part.highlights).toEqual(["Coolmod", "AM5 · inferido"]);
+  });
+
+  it("deja sin specs lo que no se puede deducir", () => {
+    const part = draftToPart(base, {
+      name: "Fuente Seasonic Focus 850W",
+      price: 120,
+      category: "psu",
+    });
+
+    expect(part.socket).toBeUndefined();
     expect(part.highlights).toEqual(["Coolmod", "añadido a mano"]);
   });
 

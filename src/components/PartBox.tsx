@@ -7,7 +7,9 @@ import { getCompatibilityIssues } from "../data/compatibility";
 import { formatMoney } from "../data/money";
 import { useBuildStore } from "../store/useBuildStore";
 import type { BuildState } from "../store/useBuildStore";
+import { PartPrice } from "./PartPrice";
 import { PartThumb } from "./PartThumb";
+import { PartUrlInput } from "./PartUrlInput";
 
 interface PartBoxProps {
   category: PartCategory;
@@ -67,8 +69,16 @@ function uniqueValues(list: Part[], get: (p: Part) => string | undefined): strin
 }
 
 export function PartBox({ category }: PartBoxProps) {
-  const { build, openCategory, selectPart, removePart, deleteCustomPart, setOpenCategory } =
-    useBuildStore();
+  const {
+    build,
+    openCategory,
+    selectPart,
+    removePart,
+    deleteCustomPart,
+    setOpenCategory,
+    priceOverrides,
+    setPartPrice,
+  } = useBuildStore();
   const customParts = useBuildStore((s: BuildState) => s.customParts);
 
   const [query, setQuery] = useState("");
@@ -254,6 +264,9 @@ export function PartBox({ category }: PartBoxProps) {
               className="pf-box-panel"
             >
               <div ref={measurePanel}>
+                {/* Alta manual de esta categoría, en la cabecera del desplegable */}
+                <PartUrlInput category={category} />
+
                 {/* Barra de búsqueda */}
                 <div className="pf-box-search">
                   <span className="pf-box-search-icon" aria-hidden="true">
@@ -308,18 +321,22 @@ export function PartBox({ category }: PartBoxProps) {
 
                 {/* Piezas custom añadidas por enlace (reutilizables) */}
                 {customPartsForCategory.length > 0 && (
-                  <li className="pf-custom-group">
+                  <div className="pf-custom-group">
                     <span className="pf-custom-group-label">Añadidos por enlace</span>
-                    {customPartsForCategory.map((part) => (
-                      <CustomPartRow
-                        key={part.id}
-                        part={part}
-                        selectedId={selected?.id}
-                        onPick={selectPart}
-                        onDelete={() => deleteCustomPart(part.id)}
-                      />
-                    ))}
-                  </li>
+                    <ul className="pf-custom-list">
+                      {customPartsForCategory.map((part) => (
+                        <CustomPartRow
+                          key={part.id}
+                          part={part}
+                          price={priceOverrides[part.id] ?? part.price}
+                          selectedId={selected?.id}
+                          onPick={selectPart}
+                          onPriceChange={(value) => setPartPrice(part, value)}
+                          onDelete={() => deleteCustomPart(part.id)}
+                        />
+                      ))}
+                    </ul>
+                  </div>
                 )}
 
                 <ul className="pf-option-list">
@@ -332,9 +349,11 @@ export function PartBox({ category }: PartBoxProps) {
                       )}
                       <OptionRow
                         part={part}
+                        price={priceOverrides[part.id] ?? part.price}
                         selectedId={selected?.id}
                         issues={issues}
                         onPick={selectPart}
+                        onPriceChange={(value) => setPartPrice(part, value)}
                       />
                     </Fragment>
                   ))}
@@ -355,27 +374,33 @@ export function PartBox({ category }: PartBoxProps) {
 
 interface OptionRowProps {
   part: Part;
+  /** Precio efectivo: el corregido a mano si existe. */
+  price: number;
   selectedId?: string;
   /** Motivos de incompatibilidad ya calculados por la lista ordenada. */
   issues: string[];
   onPick: (part: Part) => void;
+  onPriceChange: (price: number) => void;
 }
 
-function OptionRow({ part, selectedId, issues, onPick }: OptionRowProps) {
+function OptionRow({ part, price, selectedId, issues, onPick, onPriceChange }: OptionRowProps) {
   const incompatible = issues.length > 0;
   const isSelected = selectedId === part.id;
 
   return (
-    <li>
+    <li
+      className={`pf-option ${isSelected ? "pf-option-selected" : ""} ${
+        incompatible ? "pf-option-disabled" : ""
+      }`}
+      title={incompatible ? issues[0] : undefined}
+    >
       <button
         type="button"
-        className={`pf-option ${isSelected ? "pf-option-selected" : ""} ${
-          incompatible ? "pf-option-disabled" : ""
-        }`}
+        className="pf-option-hit"
         disabled={incompatible}
         aria-disabled={incompatible}
+        aria-label={`Seleccionar ${part.name}`}
         onClick={() => onPick(part)}
-        title={incompatible ? issues[0] : undefined}
       >
         <div className="pf-option-thumb">
           <PartThumb
@@ -392,7 +417,6 @@ function OptionRow({ part, selectedId, issues, onPick }: OptionRowProps) {
         <div className="pf-option-body">
           <div className="pf-option-top">
             <span className="pf-option-name">{part.name}</span>
-            <span className="pf-option-price">{formatMoney(part.price, part.currency)}</span>
           </div>
           <div className="pf-option-specs">
             {part.highlights.map((h) => (
@@ -407,7 +431,15 @@ function OptionRow({ part, selectedId, issues, onPick }: OptionRowProps) {
             </div>
           )}
         </div>
+      </button>
 
+      <div className="pf-option-side">
+        <PartPrice
+          value={price}
+          label={`Precio de ${part.name}`}
+          disabled={incompatible}
+          onCommit={onPriceChange}
+        />
         <div className="pf-option-status" aria-hidden="true">
           {isSelected ? (
             <span className="pf-check">✓</span>
@@ -417,7 +449,7 @@ function OptionRow({ part, selectedId, issues, onPick }: OptionRowProps) {
             <span className="pf-pick-hint">Seleccionar</span>
           )}
         </div>
-      </button>
+      </div>
     </li>
   );
 }
@@ -425,22 +457,27 @@ function OptionRow({ part, selectedId, issues, onPick }: OptionRowProps) {
 /** Fila de una pieza custom añadida por enlace (reutilizable en builds nuevas). */
 function CustomPartRow({
   part,
+  price,
   selectedId,
   onPick,
+  onPriceChange,
   onDelete,
 }: {
   part: Part;
+  price: number;
   selectedId?: string;
   onPick: (part: Part) => void;
+  onPriceChange: (price: number) => void;
   onDelete: () => void;
 }) {
   const isSelected = selectedId === part.id;
 
   return (
-    <li className="pf-custom-row">
+    <li className={`pf-option pf-custom-row ${isSelected ? "pf-option-selected" : ""}`}>
       <button
         type="button"
-        className={`pf-option ${isSelected ? "pf-option-selected" : ""}`}
+        className="pf-option-hit"
+        aria-label={`Seleccionar ${part.name}`}
         onClick={() => onPick(part)}
       >
         <div className="pf-option-thumb">
@@ -457,7 +494,6 @@ function CustomPartRow({
         <div className="pf-option-body">
           <div className="pf-option-top">
             <span className="pf-option-name">{part.name}</span>
-            <span className="pf-option-price">{formatMoney(part.price, part.currency)}</span>
           </div>
           {part.source && (
             <span className="pf-custom-source">
@@ -465,26 +501,29 @@ function CustomPartRow({
             </span>
           )}
         </div>
-        <div className="pf-option-status" aria-hidden="true">
-          {isSelected ? (
-            <span className="pf-check">✓</span>
-          ) : (
-            <span className="pf-pick-hint">Seleccionar</span>
-          )}
-        </div>
-        <button
-          type="button"
-          className="pf-custom-delete"
-          aria-label={`Quitar ${part.name}`}
-          title="Quitar de mis piezas"
-          onClick={(e) => {
-            e.stopPropagation();
-            onDelete();
-          }}
-        >
-          ×
-        </button>
       </button>
+
+      <div className="pf-option-side">
+        <PartPrice value={price} label={`Precio de ${part.name}`} onCommit={onPriceChange} />
+        <div className="pf-option-side-foot">
+          <span className="pf-option-status" aria-hidden="true">
+            {isSelected ? (
+              <span className="pf-check">✓</span>
+            ) : (
+              <span className="pf-pick-hint">Seleccionar</span>
+            )}
+          </span>
+          <button
+            type="button"
+            className="pf-custom-delete"
+            aria-label={`Quitar ${part.name}`}
+            title="Quitar de mis piezas"
+            onClick={onDelete}
+          >
+            ×
+          </button>
+        </div>
+      </div>
     </li>
   );
 }

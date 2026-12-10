@@ -4,6 +4,7 @@ import type { BuildIds, BuildSelection, Part, PartCategory } from "../types";
 import { CATEGORY_ORDER } from "../types";
 import { cleanseSelection } from "../data/compatibility";
 import { getPartRepository } from "../data/repository";
+import { inferSocket } from "../data/productUrl/specs";
 
 /** Aviso temporal para el usuario (info/error). */
 export interface ToastState {
@@ -13,6 +14,9 @@ export interface ToastState {
 
 /** Piezas añadidas por enlace, indexadas por id. */
 export type CustomParts = Record<string, Part>;
+
+/** Precio corregido a mano para piezas del catálogo (id → importe). */
+export type PriceOverrides = Record<string, number>;
 
 /** Cache de extracción: URL → datos leídos (válido 24 h). */
 export interface UrlCacheEntry {
@@ -31,6 +35,8 @@ export interface BuildState {
   build: BuildSelection;
   /** Piezas añadidas por enlace, fuera del catálogo. */
   customParts: CustomParts;
+  /** Precios corregidos a mano, por id de pieza del catálogo. */
+  priceOverrides: PriceOverrides;
   /** Servicio de montaje añadido al presupuesto. */
   assemblyService: boolean;
   /** Categoría cuya caja está desplegada. */
@@ -52,12 +58,20 @@ export interface BuildState {
   addCustomPart: (part: Part) => void;
   /** Borra una pieza custom del catálogo personal y de la build. */
   deleteCustomPart: (partId: string) => void;
+  /** Corrige el precio de una pieza (custom o del catálogo) y lo persiste. */
+  setPartPrice: (part: Part, price: number) => void;
   /** Re-resuelve la selección actual contra el repositorio activo (tras cargar TPU/API). */
   refreshFromRepository: () => void;
   /** Guarda un resultado de extracción en la caché de 24 h. */
   cacheUrl: (url: string, entry: Omit<UrlCacheEntry, "fetchedAt">) => void;
   /** Devuelve la entrada cacheada si existe y no ha expirado. */
   getCachedUrl: (url: string) => UrlCacheEntry | null;
+}
+
+/** Aplica el precio corregido a una pieza del catálogo, si lo tiene. */
+function withPrice(part: Part, priceOverrides: PriceOverrides): Part {
+  const override = priceOverrides[part.id];
+  return override === undefined || override === part.price ? part : { ...part, price: override };
 }
 
 /**
@@ -68,6 +82,7 @@ function buildFromIds(
   ids: BuildIds,
   customParts: CustomParts,
   clearedParts: Part[] = [],
+  priceOverrides: PriceOverrides = {},
 ): Pick<BuildState, "build" | "clearedParts"> {
   const repo = getPartRepository();
   const build: BuildSelection = {};
@@ -76,7 +91,7 @@ function buildFromIds(
     if (!id) continue;
     const part = customParts[id] ?? repo.getPartById(id);
     // Id desconocido (pieza retirada del catálogo): slot vacío, sin crash.
-    if (part) build[category] = part;
+    if (part) build[category] = withPrice(part, priceOverrides);
   }
   // Guardilla defensiva: un cambio de catálogo puede haber dejado la
   // combinación guardada incompatible; se limpia y se avisa.
@@ -115,6 +130,24 @@ function selectWithCompatibility(
  * - v1: `buildIds`, sin piezas custom.
  * - v2: añade `customParts`.
  */
+/**
+ * Rellena el socket de las piezas guardadas antes de que existiera la
+ * deducción: una CPU/placa antigua sin socket no restringía nada. Solo
+ * toca piezas sin socket; si el nombre no lo permite, se queda igual.
+ */
+function withInferredSocket(part: Part): Part {
+  if (part.socket) return part;
+  const socket = inferSocket(part.category, part.name);
+  if (!socket) return part;
+  return {
+    ...part,
+    socket,
+    highlights: part.highlights.map((h) =>
+      h === "añadido a mano" || h === "specs sin verificar" ? `${socket} · inferido` : h,
+    ),
+  };
+}
+
 function migratePersistedState(persisted: unknown, version: number): unknown {
   if (!persisted || typeof persisted !== "object") return persisted;
   const legacy = persisted as Record<string, unknown>;
@@ -132,6 +165,7 @@ function migratePersistedState(persisted: unknown, version: number): unknown {
     // debe existir para que `merge` no lo reciba undefined.
     return { ...legacy, customParts: {} };
   }
+  if (version < 3) return { ...legacy, priceOverrides: {} };
   return persisted;
 }
 
@@ -140,13 +174,15 @@ export const useBuildStore = create<BuildState>()(
     (set, get) => ({
       build: {},
       customParts: {},
+      priceOverrides: {},
       urlCache: {},
       assemblyService: false,
       openCategory: null,
       clearedParts: [],
       toast: null,
 
-      selectPart: (part) => set((state) => selectWithCompatibility(state.build, part)),
+      selectPart: (part) =>
+        set((state) => selectWithCompatibility(state.build, withPrice(part, state.priceOverrides))),
 
       removePart: (category) =>
         set((state) => {
@@ -201,10 +237,38 @@ export const useBuildStore = create<BuildState>()(
         });
       },
 
+      setPartPrice: (part, price) => {
+        if (!Number.isFinite(price) || price <= 0) return;
+        const rounded = Math.round(price * 100) / 100;
+        set((state) => {
+          const build: BuildSelection = { ...state.build };
+          const current = build[part.category];
+          if (current?.id === part.id) build[part.category] = { ...current, price: rounded };
+
+          const custom = state.customParts[part.id];
+          if (custom) {
+            return {
+              build,
+              customParts: { ...state.customParts, [part.id]: { ...custom, price: rounded } },
+            };
+          }
+
+          const priceOverrides = { ...state.priceOverrides };
+          if (rounded === part.price) delete priceOverrides[part.id];
+          else priceOverrides[part.id] = rounded;
+          return { build, priceOverrides };
+        });
+      },
+
       refreshFromRepository: () =>
         set((state) => {
           const ids = idsFromBuild(state.build);
-          const { build, clearedParts } = buildFromIds(ids, state.customParts, state.clearedParts);
+          const { build, clearedParts } = buildFromIds(
+            ids,
+            state.customParts,
+            state.clearedParts,
+            state.priceOverrides,
+          );
           return { build, clearedParts };
         }),
 
@@ -226,13 +290,14 @@ export const useBuildStore = create<BuildState>()(
     }),
     {
       name: "pc-factory-build",
-      version: 2,
+      version: 3,
       migrate: migratePersistedState,
       partialize: (state) => ({
         // Solo se persisten los ids y las piezas custom (que no están en
         // el catálogo, así que no se pueden rehidratar de otro modo).
         buildIds: idsFromBuild(state.build),
         customParts: state.customParts,
+        priceOverrides: state.priceOverrides,
         assemblyService: state.assemblyService,
       }),
       merge: (persisted, current) => {
@@ -241,17 +306,28 @@ export const useBuildStore = create<BuildState>()(
           /** Shape legado v0: objetos completos. */
           build?: BuildSelection;
           customParts?: CustomParts;
+          priceOverrides?: PriceOverrides;
           assemblyService?: boolean;
         };
         // v2 usa `buildIds`; el v0 (sin `version` guardado) se convierte
         // aquí: solo importan los ids, los datos vivos vienen del repo.
-        const customParts = saved.customParts ?? {};
+        const customParts: CustomParts = {};
+        for (const [id, part] of Object.entries(saved.customParts ?? {})) {
+          customParts[id] = withInferredSocket(part);
+        }
         const ids = saved.buildIds ?? (saved.build ? idsFromBuild(saved.build) : {});
-        const { build, clearedParts } = buildFromIds(ids, customParts, current.clearedParts);
+        const priceOverrides = saved.priceOverrides ?? {};
+        const { build, clearedParts } = buildFromIds(
+          ids,
+          customParts,
+          current.clearedParts,
+          priceOverrides,
+        );
         return {
           ...current,
           build,
           customParts,
+          priceOverrides,
           urlCache: {},
           assemblyService: saved.assemblyService ?? false,
           // La caja desplegada no se persiste; se conserva el valor

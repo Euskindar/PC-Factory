@@ -636,6 +636,15 @@ html {
   overflow: hidden;
 }
 
+/* Alta manual dentro de cada caja: misma entrada, sin barra global. */
+.pf-box-panel .pf-url {
+  margin: 10px 10px 0;
+}
+
+.pf-box-panel .pf-url-manual {
+  margin-top: 0;
+}
+
 /* ── Búsqueda y filtros dentro del desplegable ── */
 .pf-box-search {
   display: flex;
@@ -760,9 +769,9 @@ html {
 .pf-option {
   width: 100%;
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   text-align: left;
   color: inherit;
   background: var(--panel);
@@ -776,10 +785,29 @@ html {
     transform 0.18s;
 }
 
-.pf-option:hover:not(:disabled) {
+.pf-option:hover:not(.pf-option-disabled) {
   border-color: rgba(139, 92, 246, 0.45);
   background: var(--panel-2);
   transform: translateX(2px);
+}
+
+/* Zona que selecciona la pieza: todo menos el precio editable. */
+.pf-option-hit {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pf-option-hit:disabled {
+  cursor: not-allowed;
 }
 
 .pf-option-selected {
@@ -812,8 +840,8 @@ html {
 .pf-option-top {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
   gap: 12px;
+  min-width: 0;
 }
 
 .pf-option-name {
@@ -825,11 +853,59 @@ html {
   text-overflow: ellipsis;
 }
 
-.pf-option-price {
-  font-family: var(--font-mono);
-  font-size: 0.82rem;
-  color: var(--accent-soft);
+/* Precio editable de cada fila. */
+.pf-option-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
   flex-shrink: 0;
+}
+
+.pf-option-side-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pf-price-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 6px;
+  background: #14141f;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r-sm);
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+
+.pf-price-field:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-glow);
+}
+
+.pf-price-field input {
+  width: 72px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: var(--accent-soft);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  text-align: right;
+}
+
+.pf-price-currency {
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+}
+
+.pf-price-field-disabled {
+  opacity: 0.5;
 }
 
 .pf-option-specs {
@@ -880,8 +956,8 @@ html {
 .pf-option-status {
   display: flex;
   align-items: center;
-  justify-content: center;
-  min-width: 44px;
+  justify-content: flex-end;
+  min-width: 0;
 }
 
 .pf-check {
@@ -1663,7 +1739,9 @@ html {
 
 @media (max-width: 1080px) {
   .pf-layout {
-    grid-template-columns: 1fr;
+    /* minmax(0, …) para que un nombre largo de pieza no ensanche la página:
+       la columna se encoge y el texto se recorta con puntos suspensivos. */
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .pf-summary {
@@ -1930,7 +2008,7 @@ html {
 
 .pf-url-fields {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   gap: 10px;
   margin-bottom: 14px;
 }
@@ -2128,6 +2206,12 @@ html {
   background: var(--panel-2);
   border-radius: var(--r-sm);
   border: 1px dashed var(--border-soft);
+}
+
+.pf-custom-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 
 .pf-custom-group-label {
