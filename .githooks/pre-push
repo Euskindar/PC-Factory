@@ -12,6 +12,9 @@ set -u
 
 zero=0000000000000000000000000000000000000000
 
+# Decodifica base64 de forma portable: GNU usa -d, BSD/macOS usa -D.
+b64_decode() { base64 -d 2>/dev/null || base64 -D 2>/dev/null; }
+
 # Modelo/endpoint en uso: el activo de OpenCode en el momento de la llamada,
 # resuelto tras situarse en la raiz del repo con scripts/ocr-review.mjs (ver
 # mas abajo). Override explicito: OCR_LLM_MODEL se aplica con --model (unica
@@ -252,9 +255,9 @@ if [ -z "$ocr_home" ]; then
     IFS='|' read -r _b_ocr_url _b_ocr_model _b_ocr_key <<EOF
 $ocr_cfg_joined
 EOF
-    ocr_url="$(printf '%s' "${_b_ocr_url:-}" | base64 -d 2>/dev/null || true)"
-    ocr_model="$(printf '%s' "${_b_ocr_model:-}" | base64 -d 2>/dev/null || true)"
-    ocr_token="$(printf '%s' "${_b_ocr_key:-}" | base64 -d 2>/dev/null || true)"
+    ocr_url="$(printf '%s' "${_b_ocr_url:-}" | b64_decode || true)"
+    ocr_model="$(printf '%s' "${_b_ocr_model:-}" | b64_decode || true)"
+    ocr_token="$(printf '%s' "${_b_ocr_key:-}" | b64_decode || true)"
   fi
 fi
 if [ -z "$OCR_MODEL_OVERRIDE" ] && [ -z "$ocr_model" ]; then
@@ -263,12 +266,16 @@ if [ -z "$OCR_MODEL_OVERRIDE" ] && [ -z "$ocr_model" ]; then
   echo "pre-push: aviso, no pude resolver el modelo activo (sin sesion/opencode.json de OpenCode ni config global de OCR)" >&2
 fi
 : "${OCR_LLM_URL:=${ocr_url:-http://localhost:8081}}"
-: "${OCR_LLM_TOKEN:=${ocr_token:-dummy}}"
+: "${OCR_LLM_TOKEN:=${ocr_token:-}}"
 : "${OCR_LLM_MODEL:=${ocr_model:-}}"
 if [ -n "$ocr_home" ]; then
   export OCR_HOME="$ocr_home"
 fi
-export OCR_LLM_URL OCR_LLM_TOKEN OCR_LLM_MODEL OCR_LLM_TIMEOUT
+export OCR_LLM_URL OCR_LLM_MODEL OCR_LLM_TIMEOUT
+# El token solo se exporta si hay alguno: con la config aislada (OCR_HOME) la
+# credencial viaja dentro del config; un "dummy" engañaría a un CLI que ignore
+# OCR_HOME y acabara usando la config global.
+[ -n "$OCR_LLM_TOKEN" ] && export OCR_LLM_TOKEN
 if [ "${OCR_HOOK_DRY_RUN:-0}" = "1" ]; then
   echo "pre-push [dry-run]: ocr review --from $from_sha --to $to_sha --timeout $OCR_REVIEW_TIMEOUT --effort $OCR_EFFORT --format json --output $OCR_REPORT_FILE (modelo $OCR_LLM_MODEL, fuente ${ocr_active_src:-config global}, shell timeout ${OCR_TIMEOUT}s)"
   exit 0
@@ -363,11 +370,11 @@ load_review_state() {
       IFS='|' read -r _b_sid _b_rng _b_sha _b_tim _b_res <<EOF
 $_state_vars
 EOF
-      last_session_id="$(printf '%s' "$_b_sid" | base64 -d 2>/dev/null || true)"
-      last_review_range="$(printf '%s' "$_b_rng" | base64 -d 2>/dev/null || true)"
-      last_review_sha="$(printf '%s' "$_b_sha" | base64 -d 2>/dev/null || true)"
-      last_review_time="$(printf '%s' "$_b_tim" | base64 -d 2>/dev/null || true)"
-      resolved_list="$(printf '%s' "$_b_res" | base64 -d 2>/dev/null || true)"
+      last_session_id="$(printf '%s' "$_b_sid" | b64_decode || true)"
+      last_review_range="$(printf '%s' "$_b_rng" | b64_decode || true)"
+      last_review_sha="$(printf '%s' "$_b_sha" | b64_decode || true)"
+      last_review_time="$(printf '%s' "$_b_tim" | b64_decode || true)"
+      resolved_list="$(printf '%s' "$_b_res" | b64_decode || true)"
     fi
   fi
 }

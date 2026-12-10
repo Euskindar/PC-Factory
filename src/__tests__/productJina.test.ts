@@ -213,6 +213,8 @@ describe("extractJinaProduct", () => {
     expect(draft?.price).toBe(115.99);
     expect(draft?.currency).toBe("EUR");
     expect(draft?.candidates.map((c) => c.value)).toContain(95.86);
+    // Fuente única de verdad: el precio devuelto es siempre candidates[0].
+    expect(draft?.candidates[0].value).toBe(draft?.price);
   });
 
   it("no toca el precio si Amazon ya envía a España", () => {
@@ -224,6 +226,18 @@ describe("extractJinaProduct", () => {
     );
 
     expect(draft?.price).toBe(95.86);
+  });
+
+  it("no infla el precio con banners de otros destinos", () => {
+    const draft = extractJinaProduct(
+      readerJson(["Deliver to Italy", "Deliver to France", "€95.86€95.86"].join("\n\n"), {
+        title: "GIGABYTE B650 Eagle Placa Base",
+      }),
+      "https://www.amazon.es/GIGABYTE-B650-Eagle-Placa-Base/dp/B0DBM78F2D/",
+    );
+
+    expect(draft?.price).toBe(95.86);
+    expect(draft?.candidates.map((c) => c.value)).not.toContain(115.99);
   });
 
   it("descarta píxeles de seguimiento y elige la foto grande del producto", () => {

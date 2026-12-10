@@ -1,4 +1,4 @@
-export { extractJinaProduct, extractProduct } from "./extract";
+export { extractJinaProduct, extractProduct, SPAIN_VAT_RATE } from "./extract";
 export { fetchProductDraft } from "./fetch";
 export type { FetchFailure, FetchOutcome, Transport } from "./fetch";
 export { customPartId, draftToPart } from "./toPart";

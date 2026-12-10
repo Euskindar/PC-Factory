@@ -148,11 +148,16 @@ export function extractJinaProduct(data: unknown, rawUrl: string): ProductDraft 
   // español. Se añade el importe con IVA como precio principal y se conserva
   // el original como alternativa.
   const vatPrice = spanishVatPrice(content, url, candidates);
-  const ranked = rankCandidates(vatPrice ? [...candidates, vatPrice] : candidates);
   // `jinaPriceCandidates` añade al final las señales más fiables (buy box y,
   // después, el botón de compra): la última de ellas es el precio elegido.
-  const best =
-    vatPrice ?? [...candidates].reverse().find((c) => c.confidence === "high") ?? ranked[0];
+  // Fuente única de verdad: `best` siempre es `ranked[0]`. Cuando se elige un
+  // candidato que no sería el primero tras ordenar (el con IVA o la última
+  // señal "high"), se coloca delante del pool para que `price`, `priceText` y
+  // `candidates[0]` no puedan discrepar.
+  const chosen =
+    vatPrice ?? [...candidates].reverse().find((c) => c.confidence === "high");
+  const ranked = rankCandidates(chosen ? [chosen, ...candidates] : candidates);
+  const best = ranked[0];
 
   if (!rawTitle && ranked.length === 0) return null;
 
@@ -320,11 +325,19 @@ function firstBuyBoxPrice(content: string, plausible: ScannedPrice[]): ScannedPr
   return first[first.length - 1];
 }
 
+/** Tasa del IVA español: se aplica sobre el precio sin IVA (1,21×). */
+export const SPAIN_VAT_RATE = 1.21;
+
 /**
  * Amazon.es sirve al lector los precios **sin IVA** cuando el envío es a
  * EE. UU. (el lector sale desde allí): 95,86 € × 1,21 = 115,99 €, que es lo
  * que paga un comprador español. Como la app asume siempre envío a España,
- * se añade el 21 % cuando la página declara otro destino.
+ * se añade el 21 % cuando la página declara EE. UU. como destino.
+ *
+ * El disparador es estrecho a propósito: solo "Deliver to <EE. UU.>", porque
+ * un banner "Deliver to Italy/France…", una dirección guardada o una tarjeta
+ * de recomendados no deben inflar un precio ya correcto. Solo se infla el
+ * candidato que de verdad se elige (el mismo que `best` arriba).
  */
 function spanishVatPrice(
   content: string,
@@ -332,7 +345,9 @@ function spanishVatPrice(
   candidates: PriceCandidate[],
 ): PriceCandidate | undefined {
   if (!/(^|\.)amazon\.es$/i.test(url.hostname)) return undefined;
-  if (!/deliver to (?!spain|españa)/i.test(content)) return undefined;
+  const deliveredToUs =
+    /\bdeliver to (united states|u\.s\.a\.?|usa|estados unidos|ee\.?\s?uu\.?)\b/i;
+  if (!deliveredToUs.test(content)) return undefined;
   if (/\biva\s+incl/i.test(content)) return undefined;
 
   const base =
@@ -340,7 +355,7 @@ function spanishVatPrice(
     rankCandidates(candidates)[0];
   if (!base || (base.currency && base.currency !== "EUR")) return undefined;
 
-  const value = Math.round(base.value * 121) / 100;
+  const value = Math.round(base.value * SPAIN_VAT_RATE * 100) / 100;
   if (!Number.isFinite(value) || value <= base.value) return undefined;
 
   return {
