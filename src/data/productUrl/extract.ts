@@ -387,6 +387,11 @@ function jinaPriceCandidates(content: string, metadata: Record<string, unknown>)
     });
   }
 
+  // scanMarkdownPrices devuelve los importes agrupados por patrón, no por
+  // posición en la página: se ordenan por index para que "el último importe"
+  // (lookup del CTA y clústeres del buy-box) esté bien definido.
+  plausible.sort((a, b) => a.index - b.index);
+
   // Importe pegado a la ficha de compra (IVA, envío incluido…). Las tiendas
   // repiten ese patrón en cada tarjeta de recomendados, así que vale el primer
   // bloque de precios de la página y, dentro de él, el último importe: es el

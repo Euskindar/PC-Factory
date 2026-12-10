@@ -50,6 +50,25 @@ describe("extractJinaProduct", () => {
     expect(draft?.currency).toBe("USD");
   });
 
+  it("elige el importe más cercano al CTA aunque los patrones vengan agrupados", () => {
+    const draft = extractJinaProduct(
+      readerJson("Otro modelo €899,00 en oferta\n\nPrecio: 1.299,00€\n\nComprar ahora"),
+      URL_,
+    );
+
+    expect(draft?.price).toBe(1299);
+    expect(draft?.currency).toBe("EUR");
+  });
+
+  it("el clúster buy-box devuelve el último importe por posición, no por patrón", () => {
+    const draft = extractJinaProduct(
+      readerJson("€899,00 con IVA incl.\n\n1.299,00€ con envío gratis"),
+      URL_,
+    );
+
+    expect(draft?.price).toBe(1299);
+  });
+
   it("usa el precio y la moneda de los metadatos cuando el markdown no los trae", () => {
     const draft = extractJinaProduct(
       readerJson("Producto disponible. Consulta las opciones.", {

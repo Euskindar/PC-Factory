@@ -122,7 +122,13 @@ run_ocr_review() {
       # cmd.exe no hereda de forma fiable el entorno WSL: si el gate exporto
       # OCR_HOME (config aislada del modelo activo), se pasa explicitamente.
       if [ -n "${OCR_HOME:-}" ] && command -v cygpath >/dev/null 2>&1; then
-        timeout "$OCR_TIMEOUT" cmd.exe /C "set \"OCR_HOME=$(cygpath -w "$OCR_HOME")\" && ocr.cmd review $*"
+        # Cada argumento se cita por separado: `$*` se re-divide con IFS (pierde
+        # límites de argumento) y un `&`/`|` suelto rompería la cadena de cmd.
+        _ocr_cmd="set \"OCR_HOME=$(cygpath -w "$OCR_HOME")\" && ocr.cmd review"
+        for _ocr_a in "$@"; do
+          _ocr_cmd="$_ocr_cmd \"$_ocr_a\""
+        done
+        timeout "$OCR_TIMEOUT" cmd.exe /C "$_ocr_cmd"
       else
         timeout "$OCR_TIMEOUT" cmd.exe /C ocr.cmd review "$@"
       fi
