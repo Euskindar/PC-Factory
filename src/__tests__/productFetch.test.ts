@@ -232,4 +232,43 @@ describe("fetchProductDraft", () => {
     expect(outcome.reason).toBe("bad-url");
     expect(calls).toHaveLength(0);
   });
+
+  it("aborta a mitad de vuelo: resuelve con error y no lanza excepción", async () => {
+    const controller = new AbortController();
+    // Como el fetch real: la promesa muere con AbortError al abortar la señal.
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const signal = init?.signal;
+      if (signal?.aborted) {
+        throw new DOMException("The operation was aborted.", "AbortError");
+      }
+      await new Promise<never>((_resolve, reject) => {
+        signal?.addEventListener("abort", () => {
+          reject(new DOMException("The operation was aborted.", "AbortError"));
+        });
+      });
+      return response(PAGE);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const promise = fetchProductDraft(URL_, controller.signal);
+    controller.abort();
+    const outcome = await promise;
+
+    expect(outcome.status).toBe("error");
+    // Cancelado a mitad de vuelo: no se siguen pidiendo candidatos.
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("no lanza ninguna petición si la señal ya está abortada", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const calls = stubFetch(() => response(PAGE));
+
+    const outcome = await fetchProductDraft(URL_, controller.signal);
+
+    expect(outcome.status).toBe("error");
+    if (outcome.status !== "error") return;
+    expect(outcome.message).toBe("Lectura cancelada.");
+    expect(calls).toHaveLength(0);
+  });
 });

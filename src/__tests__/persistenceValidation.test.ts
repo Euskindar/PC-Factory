@@ -82,3 +82,91 @@ test("ignora las categorías de buildIds que no existen", async () => {
   expect(build.cpu?.id).toBe("cpu-ryzen5-7600");
   expect(Object.keys(build)).toEqual(["cpu"]);
 });
+
+/** Pieza custom completa de referencia, sobrescribible campo a campo. */
+function customFixture(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    id: "custom-1",
+    name: "Pieza de prueba",
+    category: "cpu",
+    brand: "Marca",
+    price: 100,
+    image: "marca",
+    accent: "#123456",
+    highlights: ["añadido a mano"],
+    ...overrides,
+  };
+}
+
+test("una pieza custom sin brand, image o accent se descarta", async () => {
+  const useBuildStore = await freshStore({
+    version: 3,
+    state: {
+      customParts: {
+        valida: customFixture({ id: "custom-valida" }),
+        "sin-brand": customFixture({ id: "sin-brand", brand: undefined }),
+        "sin-image": customFixture({ id: "sin-image", image: undefined }),
+        "sin-accent": customFixture({ id: "sin-accent", accent: undefined }),
+        "brand-vacia": customFixture({ id: "brand-vacia", brand: "" }),
+        "accent-vacio": customFixture({ id: "accent-vacio", accent: "" }),
+      },
+    },
+  });
+
+  // Solo sobrevive la pieza completa (el saneado indexa por `part.id`):
+  // el `as Part` queda respaldado por la validación de los campos
+  // obligatorios de `Part`.
+  expect(Object.keys(useBuildStore.getState().customParts)).toEqual(["custom-valida"]);
+});
+
+test("los ids peligrosos se descartan sin tocar el prototipo", async () => {
+  const useBuildStore = await freshStore({
+    version: 3,
+    state: {
+      customParts: {
+        evil: customFixture({ id: "__proto__" }),
+        "evil-constructor": customFixture({ id: "constructor" }),
+        "evil-prototype": customFixture({ id: "prototype" }),
+        valida: customFixture({ id: "custom-valida" }),
+      },
+    },
+  });
+
+  const { customParts } = useBuildStore.getState();
+  // El prototipo sigue intacto: ninguna asignación lo reasignó.
+  expect(Object.getPrototypeOf(customParts)).toBe(Object.prototype);
+  // Solo entra la pieza con id seguro.
+  expect(Object.keys(customParts)).toEqual(["custom-valida"]);
+});
+
+test("un payload v0 con build corrupto no lanza y deja la build vacía", async () => {
+  // `version: 0` fuerza la rama v0 de la migración; el `build` legado
+  // no es un objeto no-array usable y no debe desreferenciarse.
+  for (const build of ["basura", null, 42]) {
+    const useBuildStore = await freshStore({ version: 0, state: { build } });
+    expect(useBuildStore.getState().build).toEqual({});
+    expect(useBuildStore.getState().customParts).toEqual({});
+  }
+});
+
+test("assemblyService que no es true se convierte a false", async () => {
+  const useBuildStore = await freshStore({
+    version: 3,
+    state: { assemblyService: "yes" },
+  });
+
+  expect(useBuildStore.getState().assemblyService).toBe(false);
+});
+test("un buildId reservado no resuelve contra el prototipo", async () => {
+  // `customParts["__proto__"]` devuelve `Object.prototype` (truthy): sin
+  // filtrar el id, `buildFromIds` lo trataría como una pieza y la build
+  // quedaría con basura en lugar de vacía.
+  const useBuildStore = await freshStore({
+    version: 3,
+    state: {
+      buildIds: { cpu: "__proto__", gpu: "constructor", ram: "prototype" },
+    },
+  });
+
+  expect(useBuildStore.getState().build).toEqual({});
+});

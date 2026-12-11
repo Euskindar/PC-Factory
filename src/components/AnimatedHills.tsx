@@ -24,25 +24,6 @@ export function AnimatedHills() {
     let t = 0;
     let lastTime = 0;
     let running = true;
-    let visible = true;
-
-    const onReducedChange = (e: MediaQueryListEvent) => {
-      reduced = e.matches;
-      running = !reduced;
-      cancelAnimationFrame(rafId);
-      if (reduced) draw();
-      else rafId = requestAnimationFrame(loop);
-    };
-
-    const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      width = window.innerWidth;
-      height = window.innerHeight;
-      canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      draw();
-    };
 
     const draw = () => {
       if (width === 0 || height === 0) return;
@@ -65,10 +46,7 @@ export function AnimatedHills() {
     };
 
     const loop = (now: number) => {
-      if (!running || !visible) {
-        rafId = 0;
-        return;
-      }
+      if (!running) return;
       if (!lastTime) lastTime = now;
       const dt = Math.min((now - lastTime) / 1000, 0.05);
       lastTime = now;
@@ -77,48 +55,57 @@ export function AnimatedHills() {
       rafId = requestAnimationFrame(loop);
     };
 
-    // Pausa el rAF cuando el canvas sale de la vista: no se gasta CPU
-    // dibujando lo que nadie ve. Se reanuda con lastTime a cero para que el
-    // primer frame no salte una montaña entera.
-    const observer = new IntersectionObserver((entries) => {
-      const entry = entries[0];
-      if (!entry) return;
-      visible = entry.isIntersecting;
-      if (visible) {
-        if (running && !reduced) {
-          lastTime = 0;
-          if (!rafId) rafId = requestAnimationFrame(loop);
-        }
+    // Única pareja de arranque/parada: garantiza como mucho un rAF activo y
+    // una reanudación simétrica. lastTime a 0 evita saltar frames al volver.
+    const stop = () => {
+      running = false;
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    };
+
+    const start = () => {
+      if (rafId || reduced || document.hidden) return;
+      running = true;
+      lastTime = 0;
+      rafId = requestAnimationFrame(loop);
+    };
+
+    const resize = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      draw();
+    };
+
+    const onReducedChange = (e: MediaQueryListEvent) => {
+      reduced = e.matches;
+      if (reduced) {
+        stop();
+        draw();
       } else {
-        cancelAnimationFrame(rafId);
-        rafId = 0;
+        start();
       }
-    });
-    observer.observe(canvas);
+    };
 
     const onVisibility = () => {
       if (document.hidden) {
-        running = false;
-        cancelAnimationFrame(rafId);
+        stop();
       } else {
-        running = true;
-        rafId = requestAnimationFrame(loop);
+        start();
       }
     };
 
     resize();
-    if (reduced) {
-      draw();
-    } else {
-      rafId = requestAnimationFrame(loop);
-    }
+    start();
     window.addEventListener("resize", resize);
     document.addEventListener("visibilitychange", onVisibility);
     reducedQuery.addEventListener("change", onReducedChange);
 
     return () => {
-      cancelAnimationFrame(rafId);
-      observer.disconnect();
+      stop();
       window.removeEventListener("resize", resize);
       document.removeEventListener("visibilitychange", onVisibility);
       reducedQuery.removeEventListener("change", onReducedChange);

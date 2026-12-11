@@ -53,6 +53,9 @@ export interface BuildState {
   selectPart: (part: Part) => void;
   removePart: (category: PartCategory) => void;
   clearBuild: () => void;
+  /** Vacía la build y también los datos persistidos (piezas custom y
+   *  precios corregidos): recuperación total tras un error de render. */
+  clearUserData: () => void;
   setOpenCategory: (category: PartCategory | null) => void;
   setAssemblyService: (enabled: boolean) => void;
   dismissCleared: () => void;
@@ -156,10 +159,13 @@ function migratePersistedState(persisted: unknown, version: number): unknown {
   const legacy = persisted as Record<string, unknown>;
 
   if (version < 1) {
+    // El build legado puede no ser un objeto no-array (payload corrupto):
+    // idsFromBuild lo desreferenciaría, así que se trata como {}.
+    const legacyBuild = asRecord(legacy.build);
     return {
       ...legacy,
       build: undefined,
-      buildIds: idsFromBuild(legacy.build as BuildSelection),
+      buildIds: idsFromBuild((legacyBuild ?? {}) as BuildSelection),
       customParts: {},
     };
   }
@@ -179,13 +185,31 @@ function migratePersistedState(persisted: unknown, version: number): unknown {
  * y el resto se descarta sin lanzar errores.
  */
 
-/** Conserva solo ids string cuya clave sea una categoría conocida. */
+/** Devuelve `raw` si es un objeto no-array; `null` en cualquier otro caso. */
+function asRecord(raw: unknown): Record<string, unknown> | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  return raw as Record<string, unknown>;
+}
+
+/**
+ * Claves que, asignadas como propiedad de un objeto plano, reasignan su
+ * prototipo o exponen los internos de `Object` (prototype pollution).
+ */
+const RESERVED_IDS = new Set(["__proto__", "constructor", "prototype"]);
+
+/** Conserva solo ids string no vacíos cuya clave sea una categoría conocida. */
 function sanitizeIds(raw: unknown): BuildIds {
   const ids: BuildIds = {};
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return ids;
+  const record = asRecord(raw);
+  if (!record) return ids;
   for (const category of CATEGORY_ORDER) {
-    const value = (raw as Record<string, unknown>)[category];
-    if (typeof value === "string") ids[category] = value;
+    const value = record[category];
+    // Un id reservado se resuelve contra el prototipo al leerlo
+    // (`customParts["__proto__"]` es `Object.prototype`, truthy), así que
+    // acabaría metiendo basura en la build.
+    if (typeof value === "string" && value !== "" && !RESERVED_IDS.has(value)) {
+      ids[category] = value;
+    }
   }
   return ids;
 }
@@ -193,14 +217,26 @@ function sanitizeIds(raw: unknown): BuildIds {
 /** Conserva solo piezas custom con la forma mínima de un `Part`. */
 function sanitizeCustomParts(raw: unknown): CustomParts {
   const parts: CustomParts = {};
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return parts;
-  for (const value of Object.values(raw)) {
-    if (!value || typeof value !== "object" || Array.isArray(value)) continue;
-    const part = value as Partial<Part>;
+  const record = asRecord(raw);
+  if (!record) return parts;
+  for (const value of Object.values(record)) {
+    const entry = asRecord(value);
+    if (!entry) continue;
+    const part = entry as Partial<Part>;
     if (typeof part.id !== "string" || part.id === "") continue;
+    // El id se usa como clave de `parts`: uno reservado corrompería el
+    // objeto (o su prototipo), así que se descarta la pieza entera.
+    if (RESERVED_IDS.has(part.id)) continue;
     if (typeof part.name !== "string") continue;
     if (typeof part.price !== "number" || !Number.isFinite(part.price)) continue;
     if (typeof part.category !== "string" || !CATEGORY_ORDER.includes(part.category)) continue;
+    // `brand`, `image` y `accent` son obligatorios en `Part`: sin
+    // validarlos, el `as Part` de abajo no estaría respaldado y el render
+    // de la pieza reventaría. `image` admite "" (clave SVG vacía = la
+    // miniatura cae a la forma de la categoría).
+    if (typeof part.brand !== "string" || part.brand === "") continue;
+    if (typeof part.image !== "string") continue;
+    if (typeof part.accent !== "string" || part.accent === "") continue;
     // `withInferredSocket` itera `highlights`: una pieza sin él (aunque
     // el resto sea válido) reventaría al deducir el socket, se descarta.
     if (!Array.isArray(part.highlights)) continue;
@@ -214,8 +250,9 @@ function sanitizeCustomParts(raw: unknown): CustomParts {
 /** Conserva solo overrides de precio numéricos, finitos y positivos. */
 function sanitizePriceOverrides(raw: unknown): PriceOverrides {
   const overrides: PriceOverrides = {};
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return overrides;
-  for (const [id, value] of Object.entries(raw)) {
+  const record = asRecord(raw);
+  if (!record) return overrides;
+  for (const [id, value] of Object.entries(record)) {
     if (typeof value === "number" && Number.isFinite(value) && value > 0) {
       overrides[id] = value;
     }
@@ -249,6 +286,16 @@ export const useBuildStore = create<BuildState>()(
       clearBuild: () =>
         set({
           build: {},
+          assemblyService: false,
+          openCategory: null,
+          clearedParts: [],
+        }),
+
+      clearUserData: () =>
+        set({
+          build: {},
+          customParts: {},
+          priceOverrides: {},
           assemblyService: false,
           openCategory: null,
           clearedParts: [],

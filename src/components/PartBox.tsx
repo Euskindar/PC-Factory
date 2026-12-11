@@ -210,7 +210,9 @@ export function PartBox({ category }: PartBoxProps) {
       aria-label={CATEGORY_LABELS[category]}
       onKeyDown={(event) => {
         // Escape cierra el panel y devuelve el foco al botón de la caja.
-        if (event.key === "Escape" && open) {
+        // Si un widget anidado ya consumió la tecla (p. ej. PartPrice),
+        // no cerrar el desplegable.
+        if (event.key === "Escape" && open && !event.defaultPrevented) {
           setOpenCategory(null);
           toggleRef.current?.focus();
         }
@@ -417,6 +419,13 @@ export function PartBox({ category }: PartBoxProps) {
   );
 }
 
+/** Estado de la fila: selección (check), bloqueo (candado) o pista de pick. */
+function renderStatus(isSelected: boolean, incompatible: boolean) {
+  if (isSelected) return <span className="pf-check">✓</span>;
+  if (incompatible) return <span className="pf-lock">🔒</span>;
+  return <span className="pf-pick-hint">Seleccionar</span>;
+}
+
 interface OptionRowProps {
   part: Part;
   /** Precio efectivo: el corregido a mano si existe. */
@@ -437,7 +446,7 @@ function OptionRow({ part, price, selectedId, issues, onPick, onPriceChange }: O
       className={`pf-option ${isSelected ? "pf-option-selected" : ""} ${
         incompatible ? "pf-option-disabled" : ""
       }`}
-      title={incompatible ? issues[0] : undefined}
+      title={incompatible ? issues.join(" · ") : undefined}
     >
       <button
         type="button"
@@ -486,13 +495,7 @@ function OptionRow({ part, price, selectedId, issues, onPick, onPriceChange }: O
           onCommit={onPriceChange}
         />
         <div className="pf-option-status" aria-hidden="true">
-          {isSelected ? (
-            <span className="pf-check">✓</span>
-          ) : incompatible ? (
-            <span className="pf-lock">🔒</span>
-          ) : (
-            <span className="pf-pick-hint">Seleccionar</span>
-          )}
+          {renderStatus(isSelected, incompatible)}
         </div>
       </div>
     </li>
@@ -524,7 +527,7 @@ function CustomPartRow({
       className={`pf-option pf-custom-row ${isSelected ? "pf-option-selected" : ""} ${
         incompatible ? "pf-option-disabled" : ""
       }`}
-      title={issues[0]}
+      title={incompatible ? issues.join(" · ") : undefined}
     >
       <button
         type="button"
@@ -563,16 +566,15 @@ function CustomPartRow({
       </button>
 
       <div className="pf-option-side">
-        <PartPrice value={price} label={`Precio de ${part.name}`} onCommit={onPriceChange} />
+        <PartPrice
+          value={price}
+          label={`Precio de ${part.name}`}
+          disabled={incompatible}
+          onCommit={onPriceChange}
+        />
         <div className="pf-option-side-foot">
           <span className="pf-option-status" aria-hidden="true">
-            {isSelected ? (
-              <span className="pf-check">✓</span>
-            ) : incompatible ? (
-              <span className="pf-lock">🔒</span>
-            ) : (
-              <span className="pf-pick-hint">Seleccionar</span>
-            )}
+            {renderStatus(isSelected, incompatible)}
           </span>
         </div>
       </div>

@@ -1,3 +1,4 @@
+import { CATEGORY_ORDER } from "../types";
 import type { Part, PartCategory } from "../types";
 import { getPartRepository, setPartRepository } from "./repository";
 import { getPartsByCategory as getLocalParts } from "./catalog";
@@ -57,7 +58,12 @@ async function mcpCall<T>(
   } catch (err) {
     // Aborto por timeout: error claro para que Promise.allSettled de
     // initTpuRepository no se cuelgue; el resto de errores se relanzan.
-    if (err instanceof DOMException && err.name === "AbortError") {
+    // AbortSignal.timeout rechaza con "TimeoutError" (no "AbortError"),
+    // así que se aceptan ambos nombres.
+    if (
+      err instanceof DOMException &&
+      (err.name === "TimeoutError" || err.name === "AbortError")
+    ) {
       throw new Error("TPU MCP timeout: " + category);
     }
     throw err;
@@ -362,10 +368,32 @@ function readTpuCache(): Part[] | null {
     if (typeof parsed.savedAt !== "number") return null;
     if (Date.now() - parsed.savedAt > TPU_CACHE_TTL_MS) return null;
     if (!Array.isArray(parsed.parts) || parsed.parts.length === 0) return null;
-    return parsed.parts;
+    // sessionStorage es editable por cualquier código de la página y puede
+    // contener piezas de una versión anterior: se descartan las inválidas.
+    const parts = parsed.parts.filter(isValidCachedPart);
+    // Sin piezas válidas, se recarga por red.
+    return parts.length > 0 ? parts : null;
   } catch {
     return null;
   }
+}
+
+/** Valida la forma de una pieza leída de la caché de sesión. */
+function isValidCachedPart(value: unknown): value is Part {
+  if (typeof value !== "object" || value === null) return false;
+  const p = value as Record<string, unknown>;
+  const isNonEmptyString = (v: unknown) => typeof v === "string" && v.length > 0;
+  return (
+    isNonEmptyString(p.id) &&
+    isNonEmptyString(p.name) &&
+    isNonEmptyString(p.brand) &&
+    isNonEmptyString(p.image) &&
+    isNonEmptyString(p.accent) &&
+    typeof p.price === "number" &&
+    Number.isFinite(p.price) &&
+    typeof p.category === "string" &&
+    CATEGORY_ORDER.includes(p.category as PartCategory)
+  );
 }
 
 /** Guarda las piezas mapeadas en la caché de sesión; falla en silencio. */
@@ -407,6 +435,25 @@ function buildRepository(fetched: Partial<Record<PartCategory, Part[]>>): void {
 }
 
 /**
+ * Agrupa piezas por categoría (en el orden de CATEGORY_ORDER) y cuenta
+ * cuántas hay de cada una. Compartido por las ramas de caché y de red.
+ */
+function groupAndCount(parts: Part[]): {
+  fetched: Partial<Record<PartCategory, Part[]>>;
+  categories: PartCategory[];
+  counts: Partial<Record<PartCategory, number>>;
+} {
+  const fetched: Partial<Record<PartCategory, Part[]>> = {};
+  for (const p of parts) {
+    (fetched[p.category] ??= []).push(p);
+  }
+  const categories = CATEGORY_ORDER.filter((cat) => (fetched[cat]?.length ?? 0) > 0);
+  const counts: Partial<Record<PartCategory, number>> = {};
+  for (const cat of categories) counts[cat] = fetched[cat]?.length ?? 0;
+  return { fetched, categories, counts };
+}
+
+/**
  * Carga el subconjunto gratuito de TPU para CPU/GPU/SSD y registra un
  * repositorio híbrido: TPU para esas categorías, catálogo local para el resto.
  * Puede llamarse tras el primer render: main.tsx renderiza primero con el
@@ -421,46 +468,37 @@ export async function initTpuRepository(): Promise<TpuLoadResult> {
   // Caché de sesión: si hay piezas recientes, se evitan los 3 fetch.
   const cached = readTpuCache();
   if (cached) {
-    const fetched: Partial<Record<PartCategory, Part[]>> = {};
-    for (const p of cached) {
-      (fetched[p.category] ??= []).push(p);
-    }
+    const { fetched, categories: hitCategories, counts: hitCounts } = groupAndCount(cached);
     buildRepository(fetched);
-
-    const hitCategories = Object.keys(fetched) as PartCategory[];
-    const hitCounts: Partial<Record<PartCategory, number>> = {};
-    for (const cat of hitCategories) hitCounts[cat] = fetched[cat]?.length ?? 0;
     return { ok: true, categories: hitCategories, counts: hitCounts, error: undefined };
   }
 
-  const fetched: Partial<Record<PartCategory, Part[]>> = {};
-  const counts: Partial<Record<PartCategory, number>> = {};
-
   const results = await Promise.allSettled(categories.map((c) => fetchTpuCategory(c)));
   const errors: string[] = [];
+  const allParts: Part[] = [];
   results.forEach((r, i) => {
     const cat = categories[i];
     if (r.status === "fulfilled" && r.value.length > 0) {
-      fetched[cat] = r.value;
-      counts[cat] = r.value.length;
+      allParts.push(...r.value);
     } else {
       errors.push(cat);
       // Fallback por categoría: mantener catálogo local
     }
   });
 
+  const { fetched, categories: loadedCategories, counts } = groupAndCount(allParts);
   buildRepository(fetched);
 
   // Solo se cachea el catálogo completo: guardar una carga parcial dejaría
   // una categoría vacía durante 12 h; si algo falló, el próximo arranque
   // reintenta la red.
   if (errors.length === 0) {
-    writeTpuCache(Object.values(fetched).flatMap((parts) => parts ?? []));
+    writeTpuCache(allParts);
   }
 
   return {
     ok: errors.length < categories.length,
-    categories: Object.keys(fetched) as PartCategory[],
+    categories: loadedCategories,
     counts,
     error: errors.length ? `Fallback local en: ${errors.join(", ")}` : undefined,
   };

@@ -39,6 +39,9 @@ function withTimeout(timeoutMs: number, external?: AbortSignal) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   if (external) {
+    // El evento "abort" solo se dispara hacia el futuro: si la señal externa
+    // ya está abortada, la petición moriría al timeout en vez de al instante.
+    if (external.aborted) controller.abort();
     external.addEventListener("abort", () => controller.abort(), { once: true });
   }
   return { signal: controller.signal, done: () => clearTimeout(timer) };
@@ -154,6 +157,10 @@ export async function fetchProductDraft(
   rawUrl: string,
   signal?: AbortSignal,
 ): Promise<FetchOutcome> {
+  // La señal puede llegar ya abortada si el abort llega con la lectura en
+  // curso y quien llama vuelve a consultarla; PartUrlInput ignora el
+  // resultado tras cancelar, así que este mensaje no aparece en la UI, pero
+  // la función debe responder sin lanzar ninguna petición.
   if (signal?.aborted) {
     return { status: "error", reason: "network", message: "Lectura cancelada." };
   }
@@ -183,6 +190,8 @@ export async function fetchProductDraft(
   let failure: FetchFailure = "blocked";
 
   for (const [index, candidate] of candidates.entries()) {
+    // Si el usuario cancela entre candidatos, no seguir pidiendo el resto.
+    if (signal?.aborted) break;
     const proxied = await fetchReaderJson(
       candidate.href,
       index === 0 ? PROXY_TIMEOUT_MS : FALLBACK_TIMEOUT_MS,
