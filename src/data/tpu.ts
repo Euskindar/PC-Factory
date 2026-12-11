@@ -21,6 +21,11 @@ const MCP_ENDPOINTS: Partial<Record<PartCategory, string>> = {
 // quede colgada en silencio si el servicio no responde.
 const TPU_TIMEOUT_MS = 10_000;
 
+// Caché de sesión de las piezas ya mapeadas (cpu/gpu/storage): evita
+// repetir los 3 endpoints de TPU en cada recarga de la app.
+const TPU_CACHE_KEY = "pc-factory:tpu:v1";
+const TPU_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
+
 type McpResult = {
   result?: { content?: Array<{ type: string; text: string }> };
   error?: { message?: string };
@@ -65,7 +70,7 @@ async function mcpCall<T>(
   return JSON.parse(text) as T;
 }
 
-function normalizeSocket(raw: string | undefined): string | undefined {
+export function normalizeSocket(raw: string | undefined): string | undefined {
   if (!raw) return undefined;
   const s = raw.trim();
   // "Intel Socket 1700" -> "LGA1700", "AMD Socket AM5" -> "AM5", "AMD Socket AM4" -> "AM4"
@@ -226,7 +231,7 @@ type TpuSsd = {
   _type?: string;
 };
 
-function mapCpu(c: TpuCpu): Part | null {
+export function mapCpu(c: TpuCpu): Part | null {
   if (c._type === "withheld") return null;
   if (c.mobile || c.server) return null; // PC de escritorio
   const socket = normalizeSocket(c.socket);
@@ -251,7 +256,7 @@ function mapCpu(c: TpuCpu): Part | null {
   };
 }
 
-function mapGpu(g: TpuGpu): Part | null {
+export function mapGpu(g: TpuGpu): Part | null {
   if (g._type === "withheld") return null;
   if (g.mobile || g.workstation || g.igp) return null;
   const vramGb = g.memSize ? Math.round(g.memSize / 1024) : undefined;
@@ -285,7 +290,7 @@ function mapGpu(g: TpuGpu): Part | null {
   };
 }
 
-function mapSsd(s: TpuSsd): Part | null {
+export function mapSsd(s: TpuSsd): Part | null {
   if (s._type === "withheld") return null;
   const capGb = s.capacityGB;
   const capacity = capGb >= 1000 ? `${capGb / 1000} TB` : `${capGb} GB`;
@@ -341,30 +346,44 @@ export interface TpuLoadResult {
   error?: string;
 }
 
+/** Forma guardada en la caché de sesión de TPU. */
+type TpuCacheEntry = { savedAt: number; parts: Part[] };
+
 /**
- * Carga el subconjunto gratuito de TPU para CPU/GPU/SSD y registra un
- * repositorio híbrido: TPU para esas categorías, catálogo local para el resto.
- * Puede llamarse tras el primer render: main.tsx renderiza primero con el
- * catálogo local y, al terminar esta carga, invoca refreshFromRepository().
+ * Lee la caché de sesión con las piezas ya mapeadas. Devuelve null si no
+ * hay entrada, el JSON es inválido, ha caducado el TTL o falla el acceso
+ * a sessionStorage (p. ej. modo privado).
  */
-export async function initTpuRepository(): Promise<TpuLoadResult> {
-  const categories: Array<"cpu" | "gpu" | "storage"> = ["cpu", "gpu", "storage"];
-  const fetched: Partial<Record<PartCategory, Part[]>> = {};
-  const counts: Partial<Record<PartCategory, number>> = {};
+function readTpuCache(): Part[] | null {
+  try {
+    const raw = sessionStorage.getItem(TPU_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as TpuCacheEntry;
+    if (typeof parsed.savedAt !== "number") return null;
+    if (Date.now() - parsed.savedAt > TPU_CACHE_TTL_MS) return null;
+    if (!Array.isArray(parsed.parts) || parsed.parts.length === 0) return null;
+    return parsed.parts;
+  } catch {
+    return null;
+  }
+}
 
-  const results = await Promise.allSettled(categories.map((c) => fetchTpuCategory(c)));
-  const errors: string[] = [];
-  results.forEach((r, i) => {
-    const cat = categories[i];
-    if (r.status === "fulfilled" && r.value.length > 0) {
-      fetched[cat] = r.value;
-      counts[cat] = r.value.length;
-    } else {
-      errors.push(cat);
-      // Fallback por categoría: mantener catálogo local
-    }
-  });
+/** Guarda las piezas mapeadas en la caché de sesión; falla en silencio. */
+function writeTpuCache(parts: Part[]): void {
+  try {
+    const entry: TpuCacheEntry = { savedAt: Date.now(), parts };
+    sessionStorage.setItem(TPU_CACHE_KEY, JSON.stringify(entry));
+  } catch {
+    // Incluye QuotaExceededError: la caché es una optimización, nunca esencial.
+  }
+}
 
+/**
+ * Construye y registra el repositorio híbrido: las categorías traídas de
+ * TPU (red o caché) se sirven de esas piezas y el resto cae al catálogo
+ * local. Compartido por el camino de red y el de caché.
+ */
+function buildRepository(fetched: Partial<Record<PartCategory, Part[]>>): void {
   const byId = new Map<string, Part>();
   for (const cat of Object.keys(fetched) as PartCategory[]) {
     for (const p of fetched[cat] ?? []) byId.set(p.id, p);
@@ -385,6 +404,59 @@ export async function initTpuRepository(): Promise<TpuLoadResult> {
       return byId.get(id) ?? prev.getPartById(id);
     },
   });
+}
+
+/**
+ * Carga el subconjunto gratuito de TPU para CPU/GPU/SSD y registra un
+ * repositorio híbrido: TPU para esas categorías, catálogo local para el resto.
+ * Puede llamarse tras el primer render: main.tsx renderiza primero con el
+ * catálogo local y, al terminar esta carga, invoca refreshFromRepository().
+ *
+ * Si la caché de sesión sigue dentro del TTL, se reutilizan las piezas
+ * mapeadas y no se toca la red.
+ */
+export async function initTpuRepository(): Promise<TpuLoadResult> {
+  const categories: Array<"cpu" | "gpu" | "storage"> = ["cpu", "gpu", "storage"];
+
+  // Caché de sesión: si hay piezas recientes, se evitan los 3 fetch.
+  const cached = readTpuCache();
+  if (cached) {
+    const fetched: Partial<Record<PartCategory, Part[]>> = {};
+    for (const p of cached) {
+      (fetched[p.category] ??= []).push(p);
+    }
+    buildRepository(fetched);
+
+    const hitCategories = Object.keys(fetched) as PartCategory[];
+    const hitCounts: Partial<Record<PartCategory, number>> = {};
+    for (const cat of hitCategories) hitCounts[cat] = fetched[cat]?.length ?? 0;
+    return { ok: true, categories: hitCategories, counts: hitCounts, error: undefined };
+  }
+
+  const fetched: Partial<Record<PartCategory, Part[]>> = {};
+  const counts: Partial<Record<PartCategory, number>> = {};
+
+  const results = await Promise.allSettled(categories.map((c) => fetchTpuCategory(c)));
+  const errors: string[] = [];
+  results.forEach((r, i) => {
+    const cat = categories[i];
+    if (r.status === "fulfilled" && r.value.length > 0) {
+      fetched[cat] = r.value;
+      counts[cat] = r.value.length;
+    } else {
+      errors.push(cat);
+      // Fallback por categoría: mantener catálogo local
+    }
+  });
+
+  buildRepository(fetched);
+
+  // Solo se cachea el catálogo completo: guardar una carga parcial dejaría
+  // una categoría vacía durante 12 h; si algo falló, el próximo arranque
+  // reintenta la red.
+  if (errors.length === 0) {
+    writeTpuCache(Object.values(fetched).flatMap((parts) => parts ?? []));
+  }
 
   return {
     ok: errors.length < categories.length,

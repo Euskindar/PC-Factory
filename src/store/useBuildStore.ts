@@ -172,6 +172,57 @@ function migratePersistedState(persisted: unknown, version: number): unknown {
   return persisted;
 }
 
+/**
+ * Saneado del payload persistido: lo que hay en localStorage no es de
+ * fiar (edición a mano, versiones viejas, almacenamiento corrupto), así
+ * que no se confía en su forma: se conserva solo lo que pasa la validación
+ * y el resto se descarta sin lanzar errores.
+ */
+
+/** Conserva solo ids string cuya clave sea una categoría conocida. */
+function sanitizeIds(raw: unknown): BuildIds {
+  const ids: BuildIds = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return ids;
+  for (const category of CATEGORY_ORDER) {
+    const value = (raw as Record<string, unknown>)[category];
+    if (typeof value === "string") ids[category] = value;
+  }
+  return ids;
+}
+
+/** Conserva solo piezas custom con la forma mínima de un `Part`. */
+function sanitizeCustomParts(raw: unknown): CustomParts {
+  const parts: CustomParts = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return parts;
+  for (const value of Object.values(raw)) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) continue;
+    const part = value as Partial<Part>;
+    if (typeof part.id !== "string" || part.id === "") continue;
+    if (typeof part.name !== "string") continue;
+    if (typeof part.price !== "number" || !Number.isFinite(part.price)) continue;
+    if (typeof part.category !== "string" || !CATEGORY_ORDER.includes(part.category)) continue;
+    // `withInferredSocket` itera `highlights`: una pieza sin él (aunque
+    // el resto sea válido) reventaría al deducir el socket, se descarta.
+    if (!Array.isArray(part.highlights)) continue;
+    // Se indexa por `part.id` (no por la clave del objeto): es lo que
+    // consulta buildFromIds al resolver la selección.
+    parts[part.id] = withInferredSocket(part as Part);
+  }
+  return parts;
+}
+
+/** Conserva solo overrides de precio numéricos, finitos y positivos. */
+function sanitizePriceOverrides(raw: unknown): PriceOverrides {
+  const overrides: PriceOverrides = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return overrides;
+  for (const [id, value] of Object.entries(raw)) {
+    if (typeof value === "number" && Number.isFinite(value) && value > 0) {
+      overrides[id] = value;
+    }
+  }
+  return overrides;
+}
+
 export const useBuildStore = create<BuildState>()(
   persist(
     (set, get) => ({
@@ -313,14 +364,15 @@ export const useBuildStore = create<BuildState>()(
           priceOverrides?: PriceOverrides;
           assemblyService?: boolean;
         };
+        // El payload viene de localStorage y no es de fiar: se sanea antes
+        // de usarlo; lo que no pasa la validación se descarta.
+        const customParts = sanitizeCustomParts(saved.customParts);
         // v2 usa `buildIds`; el v0 (sin `version` guardado) se convierte
         // aquí: solo importan los ids, los datos vivos vienen del repo.
-        const customParts: CustomParts = {};
-        for (const [id, part] of Object.entries(saved.customParts ?? {})) {
-          customParts[id] = withInferredSocket(part);
-        }
-        const ids = saved.buildIds ?? (saved.build ? idsFromBuild(saved.build) : {});
-        const priceOverrides = saved.priceOverrides ?? {};
+        // Si el `build` legado no es un objeto, se trata como {}.
+        const legacyBuild = saved.build && typeof saved.build === "object" ? saved.build : {};
+        const ids = sanitizeIds(saved.buildIds ?? idsFromBuild(legacyBuild));
+        const priceOverrides = sanitizePriceOverrides(saved.priceOverrides);
         const { build, clearedParts } = buildFromIds(
           ids,
           customParts,
@@ -333,7 +385,7 @@ export const useBuildStore = create<BuildState>()(
           customParts,
           priceOverrides,
           urlCache: {},
-          assemblyService: saved.assemblyService ?? false,
+          assemblyService: saved.assemblyService === true,
           // La caja desplegada no se persiste; se conserva el valor
           // por defecto (null) salvo que algo la abriera tras cargar.
           openCategory: current.openCategory,
