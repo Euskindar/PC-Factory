@@ -60,4 +60,11 @@ describe("getPartsByCategory (precálculo por categoría)", () => {
   it("reutiliza la misma lista entre llamadas (prueba del precálculo)", () => {
     expect(getPartsByCategory("ram")).toBe(getPartsByCategory("ram"));
   });
+
+  it("devuelve la lista congelada: la caché compartida no es mutable", () => {
+    const rams = getPartsByCategory("ram");
+    expect(Object.isFrozen(rams)).toBe(true);
+    // Módulos ESM → strict mode: mutar la lista congelada lanza TypeError.
+    expect(() => rams.push(rams[0])).toThrow(TypeError);
+  });
 });

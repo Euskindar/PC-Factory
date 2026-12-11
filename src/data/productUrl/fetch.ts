@@ -38,13 +38,22 @@ const MAX_BODY = 6_000_000;
 function withTimeout(timeoutMs: number, external?: AbortSignal) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const onAbort = () => controller.abort();
   if (external) {
     // El evento "abort" solo se dispara hacia el futuro: si la señal externa
     // ya está abortada, la petición moriría al timeout en vez de al instante.
     if (external.aborted) controller.abort();
-    external.addEventListener("abort", () => controller.abort(), { once: true });
+    external.addEventListener("abort", onAbort, { once: true });
   }
-  return { signal: controller.signal, done: () => clearTimeout(timer) };
+  return {
+    signal: controller.signal,
+    done: () => {
+      clearTimeout(timer);
+      // El listener quedaría reteniendo su closure en la señal externa (que
+      // vive más que la petición) si no se retira al terminar la lectura.
+      external?.removeEventListener("abort", onAbort);
+    },
+  };
 }
 
 async function fetchHtml(

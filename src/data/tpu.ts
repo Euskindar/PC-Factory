@@ -18,6 +18,11 @@ const MCP_ENDPOINTS: Partial<Record<PartCategory, string>> = {
   storage: "https://www.techpowerup.com/ssd-specs/api/mcp",
 };
 
+// Categorías que produce TPU: derivadas de las claves de MCP_ENDPOINTS,
+// sin duplicar la lista a mano. La caché de sesión solo acepta estas:
+// el resto de categorías vienen del catálogo local.
+const TPU_CATEGORIES: ReadonlyArray<PartCategory> = Object.keys(MCP_ENDPOINTS) as PartCategory[];
+
 // Timeout de las llamadas MCP de TPU (ms): evita que la hidratación
 // quede colgada en silencio si el servicio no responde.
 const TPU_TIMEOUT_MS = 10_000;
@@ -357,8 +362,9 @@ type TpuCacheEntry = { savedAt: number; parts: Part[] };
 
 /**
  * Lee la caché de sesión con las piezas ya mapeadas. Devuelve null si no
- * hay entrada, el JSON es inválido, ha caducado el TTL o falla el acceso
- * a sessionStorage (p. ej. modo privado).
+ * hay entrada, el JSON es inválido, ha caducado el TTL, falla el acceso a
+ * sessionStorage (p. ej. modo privado) o, tras validar, no están completas
+ * las tres categorías de TPU (en ese caso se recarga por red).
  */
 function readTpuCache(): Part[] | null {
   try {
@@ -371,14 +377,21 @@ function readTpuCache(): Part[] | null {
     // sessionStorage es editable por cualquier código de la página y puede
     // contener piezas de una versión anterior: se descartan las inválidas.
     const parts = parsed.parts.filter(isValidCachedPart);
-    // Sin piezas válidas, se recarga por red.
-    return parts.length > 0 ? parts : null;
+    // La caché solo se escribe cuando las 3 categorías vinieron de red: si
+    // la validación pierde alguna (o no queda ninguna), se trata como miss
+    // y se recarga por red en vez de servir un catálogo parcial con ok:true.
+    const present = new Set(parts.map((p) => p.category));
+    return TPU_CATEGORIES.every((cat) => present.has(cat)) ? parts : null;
   } catch {
     return null;
   }
 }
 
-/** Valida la forma de una pieza leída de la caché de sesión. */
+/**
+ * Valida la forma de una pieza leída de la caché de sesión: campos
+ * obligatorios, precio finito, categoría dentro de las de TPU y
+ * highlights no vacío (siempre se consume como array de strings).
+ */
 function isValidCachedPart(value: unknown): value is Part {
   if (typeof value !== "object" || value === null) return false;
   const p = value as Record<string, unknown>;
@@ -392,7 +405,12 @@ function isValidCachedPart(value: unknown): value is Part {
     typeof p.price === "number" &&
     Number.isFinite(p.price) &&
     typeof p.category === "string" &&
-    CATEGORY_ORDER.includes(p.category as PartCategory)
+    // TPU solo produce cpu/gpu/storage: una entrada manipulada con otra
+    // categoría podría secuestrar el catálogo local de esa categoría.
+    TPU_CATEGORIES.includes(p.category as PartCategory) &&
+    Array.isArray(p.highlights) &&
+    p.highlights.length > 0 &&
+    p.highlights.every(isNonEmptyString)
   );
 }
 

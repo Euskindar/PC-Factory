@@ -647,9 +647,11 @@ export const CATALOG: Part[] = [
 const PARTS_BY_ID = new Map<string, Part>(CATALOG.map((p) => [p.id, p]));
 
 // Precálculo O(1): filtrar CATALOG por categoría en cada llamada de
-// getPartsByCategory era O(n) por consulta; las listas se resuelven una vez.
-const PARTS_BY_CATEGORY = new Map<PartCategory, Part[]>(
-  CATEGORY_ORDER.map((c) => [c, CATALOG.filter((p) => p.category === c)]),
+// getPartsByCategory era O(n) por consulta; las listas se resuelven una vez
+// y se congelan: todos los llamadores comparten la misma instancia y
+// ninguno puede mutar la caché.
+const PARTS_BY_CATEGORY = new Map<PartCategory, readonly Part[]>(
+  CATEGORY_ORDER.map((c) => [c, Object.freeze(CATALOG.filter((p) => p.category === c))]),
 );
 
 /**
@@ -661,7 +663,12 @@ const TPU_CATEGORIES: ReadonlySet<PartCategory> = new Set(["cpu", "gpu", "storag
 
 export function getPartsByCategory(category: PartCategory): Part[] {
   if (TPU_CATEGORIES.has(category)) return [];
-  return PARTS_BY_CATEGORY.get(category) ?? [];
+  // `as Part[]`: la lista cacheada está congelada (Object.freeze al
+  // construir el mapa), así que la aserción es segura — ningún llamador
+  // puede mutar la instancia compartida. Se mantiene el tipo público
+  // Part[] porque PartRepository (repository.ts) declara esa firma y un
+  // retorno readonly Part[] rompería su asignación en localCatalogRepository.
+  return (PARTS_BY_CATEGORY.get(category) ?? []) as Part[];
 }
 
 export function getPartById(id: string): Part | undefined {

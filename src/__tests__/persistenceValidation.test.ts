@@ -170,3 +170,54 @@ test("un buildId reservado no resuelve contra el prototipo", async () => {
 
   expect(useBuildStore.getState().build).toEqual({});
 });
+
+test("una pieza custom con highlights inválidos se descarta", async () => {
+  // El render hace `part.highlights.join(" · ")` y los pinta como hijos de
+  // React: un array vacío, elementos no string o strings vacíos reventarían
+  // en render, así que la pieza no debe superar el saneado.
+  const useBuildStore = await freshStore({
+    version: 3,
+    state: {
+      customParts: {
+        "h-vacios": customFixture({ id: "h-vacios", highlights: [] }),
+        "h-no-string": customFixture({ id: "h-no-string", highlights: [{}, 1] }),
+        "h-cadena-vacia": customFixture({ id: "h-cadena-vacia", highlights: [""] }),
+        valida: customFixture({ id: "custom-valida" }),
+      },
+    },
+  });
+
+  expect(Object.keys(useBuildStore.getState().customParts)).toEqual(["custom-valida"]);
+});
+
+test("los priceOverrides con claves reservadas o vacías se descartan", async () => {
+  // La clave se indexa tal cual: una clave reservada corrompería la lectura
+  // (`overrides["__proto__"]` es `Object.prototype`, truthy) y una vacía no
+  // identifica ninguna pieza.
+  const useBuildStore = await freshStore({
+    version: 3,
+    state: {
+      // Clave computada: define la propiedad propia `__proto__` (en un
+      // literal normal fijaría el prototipo y `Object.entries` no la vería).
+      priceOverrides: { ["__proto__"]: 9, "": 7, constructor: 3, "cpu-x": 5 },
+    },
+  });
+
+  const { priceOverrides } = useBuildStore.getState();
+  expect(Object.keys(priceOverrides)).toEqual(["cpu-x"]);
+  expect(priceOverrides["cpu-x"]).toBe(5);
+  // El prototipo sigue intacto: ninguna asignación lo reasignó.
+  expect(Object.getPrototypeOf(priceOverrides)).toBe(Object.prototype);
+});
+
+test("un buildId heredado de Object.prototype no resuelve a basura", async () => {
+  // `customParts["toString"]` devuelve `Object.prototype.toString` (una
+  // función, truthy): sin `Object.hasOwn`, `buildFromIds` metería esa
+  // función en la build en lugar de dejar el slot vacío.
+  const useBuildStore = await freshStore({
+    version: 3,
+    state: { buildIds: { cpu: "toString", gpu: "valueOf", ram: "hasOwnProperty" } },
+  });
+
+  expect(useBuildStore.getState().build).toEqual({});
+});

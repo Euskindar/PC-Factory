@@ -95,7 +95,11 @@ function buildFromIds(
   for (const category of CATEGORY_ORDER) {
     const id = ids[category];
     if (!id) continue;
-    const part = customParts[id] ?? repo.getPartById(id);
+    // `Object.hasOwn` evita que un id heredado de `Object.prototype`
+    // (`toString`, `valueOf`, `hasOwnProperty`…) resuelva a una función
+    // truthy y cuele basura en la build; `RESERVED_IDS` queda como defensa
+    // de escritura y el `hasOwn` cierra el caso genérico de lectura.
+    const part = Object.hasOwn(customParts, id) ? customParts[id] : repo.getPartById(id);
     // Id desconocido (pieza retirada del catálogo): slot vacío, sin crash.
     if (part) build[category] = withPrice(part, priceOverrides);
   }
@@ -237,9 +241,17 @@ function sanitizeCustomParts(raw: unknown): CustomParts {
     if (typeof part.brand !== "string" || part.brand === "") continue;
     if (typeof part.image !== "string") continue;
     if (typeof part.accent !== "string" || part.accent === "") continue;
-    // `withInferredSocket` itera `highlights`: una pieza sin él (aunque
-    // el resto sea válido) reventaría al deducir el socket, se descarta.
-    if (!Array.isArray(part.highlights)) continue;
+    // `withInferredSocket` itera `highlights` y el render los une con
+    // `.join(" · ")` y los pinta como hijos de React: un array vacío,
+    // elementos no string o strings vacíos reventarían más abajo, así que
+    // se descarta la pieza entera.
+    if (
+      !Array.isArray(part.highlights) ||
+      part.highlights.length === 0 ||
+      !part.highlights.every((h) => typeof h === "string" && h !== "")
+    ) {
+      continue;
+    }
     // Se indexa por `part.id` (no por la clave del objeto): es lo que
     // consulta buildFromIds al resolver la selección.
     parts[part.id] = withInferredSocket(part as Part);
@@ -253,6 +265,10 @@ function sanitizePriceOverrides(raw: unknown): PriceOverrides {
   const record = asRecord(raw);
   if (!record) return overrides;
   for (const [id, value] of Object.entries(record)) {
+    // Una clave vacía o reservada corrompería el objeto al leerlo
+    // (`overrides["__proto__"]` es `Object.prototype`, truthy): se
+    // descartan igual que en los otros dos saneadores.
+    if (id === "" || RESERVED_IDS.has(id)) continue;
     if (typeof value === "number" && Number.isFinite(value) && value > 0) {
       overrides[id] = value;
     }
@@ -416,8 +432,10 @@ export const useBuildStore = create<BuildState>()(
         const customParts = sanitizeCustomParts(saved.customParts);
         // v2 usa `buildIds`; el v0 (sin `version` guardado) se convierte
         // aquí: solo importan los ids, los datos vivos vienen del repo.
-        // Si el `build` legado no es un objeto, se trata como {}.
-        const legacyBuild = saved.build && typeof saved.build === "object" ? saved.build : {};
+        // Mismo guard que la rama v0 de `migratePersistedState`: un array
+        // (u otro valor no-objeto) se trata como {}; se reutiliza
+        // `asRecord` para que ambos caminos acepten lo mismo.
+        const legacyBuild = (asRecord(saved.build) ?? {}) as BuildSelection;
         const ids = sanitizeIds(saved.buildIds ?? idsFromBuild(legacyBuild));
         const priceOverrides = sanitizePriceOverrides(saved.priceOverrides);
         const { build, clearedParts } = buildFromIds(

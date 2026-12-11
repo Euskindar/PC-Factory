@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { initTpuRepository, mapCpu, mapGpu, mapSsd, normalizeSocket } from "../data/tpu";
+import { getPartRepository } from "../data/repository";
 
 /**
  * Pruebas de las funciones puras de mapeo de TechPowerUp (sin red ni
@@ -154,6 +155,32 @@ function mockTpuFetch(payload: { cpu?: unknown[]; gpu?: unknown[]; storage?: unk
   });
 }
 
+/** Escribe una entrada de caché de sesión como si viniera de una carga previa. */
+function seedCache(parts: unknown[]): void {
+  sessionStorage.setItem(TPU_CACHE_KEY, JSON.stringify({ savedAt: Date.now(), parts }));
+}
+
+/**
+ * Pieza TPU válida según la validación de caché (los campos que comprueba);
+ * los overrides permiten romper un campo concreto para las pruebas negativas.
+ */
+function cachedPart(
+  category: "cpu" | "gpu" | "storage",
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    id: `tpu-${category}-1`,
+    name: `Pieza ${category}`,
+    category,
+    brand: "Marca",
+    price: 100,
+    image: "intel",
+    accent: "#2e7df6",
+    highlights: ["8 núcleos · 16 hilos"],
+    ...overrides,
+  };
+}
+
 beforeEach(() => {
   sessionStorage.clear();
 });
@@ -186,4 +213,74 @@ test("una carga completa se cachea y la siguiente arranca sin red", async () => 
   expect(cached.ok).toBe(true);
   expect(cached.categories).toHaveLength(3);
   expect(offline).not.toHaveBeenCalled();
+});
+
+test("una pieza de caché con highlights inválidos se descarta", async () => {
+  // Storage tiene una pieza válida + dos inválidas (sin highlights y con
+  // highlights: [1]): la categoría no queda vacía, la caché sigue dando hit,
+  // pero las piezas inválidas no llegan al repositorio.
+  seedCache([
+    cachedPart("cpu"),
+    cachedPart("gpu"),
+    cachedPart("storage"),
+    cachedPart("storage", { id: "tpu-ssd-nohl", highlights: undefined }),
+    cachedPart("storage", { id: "tpu-ssd-bad", highlights: [1] }),
+  ]);
+  const offline = vi.fn(async () => {
+    throw new Error("sin red");
+  });
+  vi.stubGlobal("fetch", offline);
+  const result = await initTpuRepository();
+  expect(result.ok).toBe(true);
+  expect(offline).not.toHaveBeenCalled();
+  expect(result.counts.storage).toBe(1);
+  const storage = getPartRepository().getPartsByCategory("storage");
+  expect(storage.map((p) => p.id)).toEqual(["tpu-storage-1"]);
+});
+
+test("si la caché pierde una categoría al validar, se recarga por red", async () => {
+  // La única pieza de storage tiene highlights inválidos: tras el filtro
+  // falta la categoría, así que la caché completa se ignora.
+  seedCache([cachedPart("cpu"), cachedPart("gpu"), cachedPart("storage", { highlights: [1] })]);
+  const net = mockTpuFetch({ cpu: [CPU_RAW], gpu: [GPU_RAW], storage: [SSD_RAW] });
+  vi.stubGlobal("fetch", net);
+  const result = await initTpuRepository();
+  expect(result.ok).toBe(true);
+  expect(net).toHaveBeenCalledTimes(3);
+  expect(result.categories).toEqual(["cpu", "gpu", "storage"]);
+  // La carga completa de red sustituye la caché defectuosa.
+  const stored = JSON.parse(sessionStorage.getItem(TPU_CACHE_KEY) ?? "null");
+  expect(stored?.parts).toHaveLength(3);
+});
+
+test("una pieza de caché con categoría fuera de TPU se descarta", async () => {
+  // Entrada manipulada con una categoría válida de CATEGORY_ORDER pero que
+  // TPU no produce: se descarta y no secuestra el catálogo local de placas.
+  seedCache([
+    cachedPart("cpu"),
+    cachedPart("gpu"),
+    cachedPart("storage"),
+    cachedPart("storage", { id: "tpu-mb-fake", category: "motherboard" }),
+  ]);
+  const offline = vi.fn(async () => {
+    throw new Error("sin red");
+  });
+  vi.stubGlobal("fetch", offline);
+  const result = await initTpuRepository();
+  expect(result.ok).toBe(true);
+  expect(offline).not.toHaveBeenCalled();
+  expect(result.categories).toEqual(["cpu", "gpu", "storage"]);
+  const repo = getPartRepository();
+  expect(repo.getPartsByCategory("motherboard").some((p) => p.id === "tpu-mb-fake")).toBe(false);
+  expect(repo.getPartById("tpu-mb-fake")).toBeUndefined();
+});
+
+test("una caché con solo 2 de las 3 categorías se ignora y se pide red", async () => {
+  seedCache([cachedPart("cpu"), cachedPart("gpu")]); // sin storage
+  const net = mockTpuFetch({ cpu: [CPU_RAW], gpu: [GPU_RAW], storage: [SSD_RAW] });
+  vi.stubGlobal("fetch", net);
+  const result = await initTpuRepository();
+  expect(result.ok).toBe(true);
+  expect(net).toHaveBeenCalledTimes(3);
+  expect(result.categories).toEqual(["cpu", "gpu", "storage"]);
 });

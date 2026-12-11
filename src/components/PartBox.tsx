@@ -213,6 +213,18 @@ export function PartBox({ category }: PartBoxProps) {
         // Si un widget anidado ya consumió la tecla (p. ej. PartPrice),
         // no cerrar el desplegable.
         if (event.key === "Escape" && open && !event.defaultPrevented) {
+          // Con el foco en un campo de texto, los navegadores limpian el
+          // input con Escape de forma NO cancelable (defaultPrevented sigue
+          // en false): ignorar el evento para no cerrar el desplegable a la
+          // vez que se limpia la búsqueda. Con el foco en el toggle o en una
+          // fila, Escape sí cierra y devuelve el foco al botón.
+          const target = event.target;
+          if (
+            target instanceof Element &&
+            target.closest("input, textarea, select, [contenteditable='true']")
+          ) {
+            return;
+          }
           setOpenCategory(null);
           toggleRef.current?.focus();
         }
@@ -452,7 +464,6 @@ function OptionRow({ part, price, selectedId, issues, onPick, onPriceChange }: O
         type="button"
         className="pf-option-hit"
         disabled={incompatible}
-        aria-disabled={incompatible}
         aria-label={`Seleccionar ${part.name}`}
         onClick={() => onPick(part)}
       >
@@ -533,7 +544,6 @@ function CustomPartRow({
         type="button"
         className="pf-option-hit"
         disabled={incompatible}
-        aria-disabled={incompatible}
         aria-label={`Seleccionar ${part.name}`}
         onClick={() => onPick(part)}
       >
