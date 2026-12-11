@@ -1,4 +1,4 @@
-import { render, screen, within, fireEvent } from "@testing-library/react";
+import { render, screen, within, fireEvent, act } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { test, expect, beforeEach, vi } from "vitest";
 import App from "../App";
@@ -359,4 +359,69 @@ test("AnimatedHills renderiza un canvas con clase pf-hills", () => {
   const canvas = document.querySelector("canvas.pf-hills");
   expect(canvas).not.toBeNull();
   expect(canvas).toHaveClass("pf-hills");
+});
+
+/** Pieza custom mínima de placa base, como las que crea `draftToPart`. */
+function customMotherboard(): Part {
+  return {
+    id: "custom:mb-test",
+    name: "Placa de tienda",
+    category: "motherboard",
+    brand: "TestStore",
+    price: 199,
+    image: "",
+    accent: "#8b5cf6",
+    highlights: ["TestStore"],
+    isCustom: true,
+  };
+}
+
+test("los filtros del catálogo no ocultan las piezas custom añadidas por enlace", () => {
+  useBuildStore.setState({ customParts: {} });
+  render(<App />);
+  openCategory("Placa base");
+
+  // Pieza custom traída por enlace: no rellena claves de catálogo como
+  // `formFactor`, así que un filtro activo la escondería si se le
+  // aplicaran los filtros del catálogo (OCR #14).
+  act(() => {
+    useBuildStore.getState().addCustomPart(customMotherboard());
+  });
+  // addCustomPart selecciona la pieza y cierra el panel: se reabre.
+  openCategory("Placa base");
+
+  const customGroup = () => document.querySelector(".pf-custom-group");
+  expect(customGroup()).not.toBeNull();
+  expect(customGroup()?.textContent).toContain("Placa de tienda");
+  expect(screen.getByText("Añadidos por enlace")).toBeInTheDocument();
+
+  // Filtro de categoría activo (Formato ATX): el catálogo se filtra, pero
+  // el grupo «Añadidos por enlace» sobrevive.
+  const formatSelect = screen.getByRole("combobox", { name: /Formato/i });
+  fireEvent.change(formatSelect, { target: { value: "ATX" } });
+
+  expect(customGroup()).not.toBeNull();
+  expect(customGroup()?.textContent).toContain("Placa de tienda");
+  expect(screen.getByText("ASUS ROG STRIX B650E-F")).toBeInTheDocument();
+  expect(screen.queryByText("Gigabyte B650M Aorus Elite")).not.toBeInTheDocument();
+});
+
+test("la búsqueda por texto también filtra las piezas custom", () => {
+  useBuildStore.setState({ customParts: {} });
+  render(<App />);
+  openCategory("Placa base");
+
+  act(() => {
+    useBuildStore.getState().addCustomPart(customMotherboard());
+  });
+  openCategory("Placa base");
+
+  const search = screen.getByRole("searchbox", { name: /Buscar/i });
+  fireEvent.change(search, { target: { value: "zzz" } });
+  expect(document.querySelector(".pf-custom-group")).toBeNull();
+
+  fireEvent.change(search, { target: { value: "tienda" } });
+  const customGroup = document.querySelector(".pf-custom-group");
+  expect(customGroup).not.toBeNull();
+  expect(customGroup?.textContent).toContain("Placa de tienda");
 });

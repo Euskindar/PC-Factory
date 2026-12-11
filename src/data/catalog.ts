@@ -661,14 +661,13 @@ const PARTS_BY_CATEGORY = new Map<PartCategory, readonly Part[]>(
  */
 const TPU_CATEGORIES: ReadonlySet<PartCategory> = new Set(["cpu", "gpu", "storage"]);
 
-export function getPartsByCategory(category: PartCategory): Part[] {
+export function getPartsByCategory(category: PartCategory): readonly Part[] {
   if (TPU_CATEGORIES.has(category)) return [];
-  // `as Part[]`: la lista cacheada está congelada (Object.freeze al
-  // construir el mapa), así que la aserción es segura — ningún llamador
-  // puede mutar la instancia compartida. Se mantiene el tipo público
-  // Part[] porque PartRepository (repository.ts) declara esa firma y un
-  // retorno readonly Part[] rompería su asignación en localCatalogRepository.
-  return (PARTS_BY_CATEGORY.get(category) ?? []) as Part[];
+  // La lista cacheada está congelada (Object.freeze al construirla), así
+  // que la instancia compartida es inmutable. El tipo declarado es
+  // `readonly` para que un llamador futuro que intente mutarla
+  // (sort/reverse/push) falle en compilación en vez de reventar en runtime.
+  return PARTS_BY_CATEGORY.get(category) ?? [];
 }
 
 export function getPartById(id: string): Part | undefined {

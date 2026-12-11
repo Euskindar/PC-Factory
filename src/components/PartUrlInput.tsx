@@ -80,9 +80,19 @@ export function PartUrlInput({ category }: { category: PartCategory }) {
 
   /** Lectura en curso: se cancela al resetear el formulario o desmontar. */
   const abortRef = useRef<AbortController | null>(null);
-  useEffect(() => () => abortRef.current?.abort(), []);
+  /** Token de la última lectura lanzada: solo su resultado se aplica. */
+  const readIdRef = useRef(0);
 
   const link = normalizeHttpUrl(source);
+  // El enlace vigente, legible desde el callback asíncrono sin depender de
+  // closures. Al cambiar la caja se aborta cualquier lectura en curso: una
+  // respuesta obsoleta no debe pisar lo que el usuario escribió (OCR #15).
+  // El cleanup también cubre el desmontaje.
+  const linkRef = useRef(link);
+  useEffect(() => {
+    linkRef.current = link;
+    return () => abortRef.current?.abort();
+  }, [link]);
   // Lo leído solo cuenta mientras la caja siga apuntando a ese enlace.
   const activeDraft = draft && link === draft.url ? draft : null;
 
@@ -131,6 +141,7 @@ export function PartUrlInput({ category }: { category: PartCategory }) {
     if (!link || loading) return;
     if (!canRead) return;
 
+    const readId = ++readIdRef.current;
     setLoading(true);
     setError(null);
     setAdded(null);
@@ -173,8 +184,20 @@ export function PartUrlInput({ category }: { category: PartCategory }) {
     abortRef.current = controller;
 
     const outcome = await fetchProductDraft(link, controller.signal);
-    if (controller.signal.aborted) return;
+    // Si se lanzó una lectura más reciente, este resultado es obsoleto: no
+    // se toca el formulario (la lectura nueva es dueña de `loading`).
+    if (readId !== readIdRef.current) return;
+    // Cancelada (cambió la caja, se reseteó el formulario o se desmontó):
+    // no se prerrellena nada, pero `loading` se libera para que el usuario
+    // pueda leer el enlace nuevo.
+    if (controller.signal.aborted) {
+      setLoading(false);
+      return;
+    }
     setLoading(false);
+    // La caja ya no apunta al enlace que se leyó (el usuario lo editó
+    // mientras leía): el resultado es obsoleto y no pisa lo que escribió.
+    if (linkRef.current !== link) return;
 
     if (outcome.status === "ok") {
       setReadStatus("ok");

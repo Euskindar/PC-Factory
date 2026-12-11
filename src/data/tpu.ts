@@ -29,7 +29,11 @@ const TPU_TIMEOUT_MS = 10_000;
 
 // Caché de sesión de las piezas ya mapeadas (cpu/gpu/storage): evita
 // repetir los 3 endpoints de TPU en cada recarga de la app.
-const TPU_CACHE_KEY = "pc-factory:tpu:v1";
+// Al cambiar los heurísticos de mapeo/precio, subir TPU_SCHEMA_VERSION:
+// la clave vieja deja de leerse y la caché se reconstruye por red en vez
+// de servir material obsoleto hasta que expire el TTL (12 h).
+const TPU_SCHEMA_VERSION = 1;
+const TPU_CACHE_KEY = `pc-factory:tpu:v${TPU_SCHEMA_VERSION}`;
 const TPU_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
 
 type McpResult = {
@@ -61,15 +65,16 @@ async function mcpCall<T>(
       }),
     });
   } catch (err) {
-    // Aborto por timeout: error claro para que Promise.allSettled de
-    // initTpuRepository no se cuelgue; el resto de errores se relanzan.
-    // AbortSignal.timeout rechaza con "TimeoutError" (no "AbortError"),
-    // así que se aceptan ambos nombres.
+    // Aborto por timeout: se relanza con un mensaje legible conservando el
+    // error original como cause (la motivación es el diagnóstico, no colgar:
+    // Promise.allSettled solo se cuelga de promesas que nunca se resuelven,
+    // no de una rejection). AbortSignal.timeout rechaza con "TimeoutError"
+    // (no "AbortError"), así que se aceptan ambos nombres.
     if (
       err instanceof DOMException &&
       (err.name === "TimeoutError" || err.name === "AbortError")
     ) {
-      throw new Error("TPU MCP timeout: " + category);
+      throw new Error("TPU MCP timeout: " + category, { cause: err });
     }
     throw err;
   }
@@ -372,6 +377,9 @@ function readTpuCache(): Part[] | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as TpuCacheEntry;
     if (typeof parsed.savedAt !== "number") return null;
+    // savedAt en el futuro (clock skew o sessionStorage editado a mano):
+    // la diferencia sería negativa y la entrada no caducaría nunca.
+    if (parsed.savedAt > Date.now()) return null;
     if (Date.now() - parsed.savedAt > TPU_CACHE_TTL_MS) return null;
     if (!Array.isArray(parsed.parts) || parsed.parts.length === 0) return null;
     // sessionStorage es editable por cualquier código de la página y puede
@@ -389,8 +397,9 @@ function readTpuCache(): Part[] | null {
 
 /**
  * Valida la forma de una pieza leída de la caché de sesión: campos
- * obligatorios, precio finito, categoría dentro de las de TPU y
- * highlights no vacío (siempre se consume como array de strings).
+ * obligatorios, precio finito, categoría dentro de las de TPU,
+ * highlights no vacío (siempre se consume como array de strings) y el
+ * campo que exige la lógica de cada categoría (socket en cpu).
  */
 function isValidCachedPart(value: unknown): value is Part {
   if (typeof value !== "object" || value === null) return false;
@@ -410,7 +419,11 @@ function isValidCachedPart(value: unknown): value is Part {
     TPU_CATEGORIES.includes(p.category as PartCategory) &&
     Array.isArray(p.highlights) &&
     p.highlights.length > 0 &&
-    p.highlights.every(isNonEmptyString)
+    p.highlights.every(isNonEmptyString) &&
+    // mapCpu exige socket: una pieza cpu de caché sin él pasaría la
+    // validación y desactivaría en silencio las comprobaciones de
+    // socket/PSU en compatibility.ts.
+    (p.category !== "cpu" || isNonEmptyString(p.socket))
   );
 }
 
@@ -434,14 +447,16 @@ function buildRepository(fetched: Partial<Record<PartCategory, Part[]>>): void {
   for (const cat of Object.keys(fetched) as PartCategory[]) {
     for (const p of fetched[cat] ?? []) byId.set(p.id, p);
   }
-  // Las categorías no cubiertas por TPU siguen viniendo del catálogo local.
-  for (const cat of ["motherboard", "ram", "psu", "case", "cooler"] as PartCategory[]) {
+  // Las categorías no cubiertas por TPU siguen viniendo del catálogo local:
+  // se derivan de CATEGORY_ORDER evitando TPU_CATEGORIES, sin listarlas a mano.
+  for (const cat of CATEGORY_ORDER) {
+    if (TPU_CATEGORIES.includes(cat)) continue;
     for (const p of getLocalParts(cat)) byId.set(p.id, p);
   }
 
   const prev = getPartRepository();
   setPartRepository({
-    getPartsByCategory(category: PartCategory): Part[] {
+    getPartsByCategory(category: PartCategory): readonly Part[] {
       const tpu = fetched[category];
       if (tpu && tpu.length > 0) return tpu;
       return prev.getPartsByCategory(category);
@@ -481,7 +496,8 @@ function groupAndCount(parts: Part[]): {
  * mapeadas y no se toca la red.
  */
 export async function initTpuRepository(): Promise<TpuLoadResult> {
-  const categories: Array<"cpu" | "gpu" | "storage"> = ["cpu", "gpu", "storage"];
+  // Las mismas claves que MCP_ENDPOINTS (TPU_CATEGORIES), sin duplicarlas.
+  const categories = TPU_CATEGORIES as ReadonlyArray<"cpu" | "gpu" | "storage">;
 
   // Caché de sesión: si hay piezas recientes, se evitan los 3 fetch.
   const cached = readTpuCache();

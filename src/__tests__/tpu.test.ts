@@ -119,7 +119,11 @@ test("mapSsd deduce la interfaz desde protocol o interface", () => {
 
 /* ── Caché de sesión de initTpuRepository ─────────────────────────────── */
 
+// Refleja `pc-factory:tpu:v${TPU_SCHEMA_VERSION}` de src/data/tpu.ts
+// (si se bumpea la versión del esquema, este literal debe actualizarse).
 const TPU_CACHE_KEY = "pc-factory:tpu:v1";
+// Clave anterior al versionado explícito del esquema: ya no debe leerse.
+const TPU_LEGACY_CACHE_KEY = "pc-factory:tpu";
 
 const CPU_RAW = {
   id: 1,
@@ -156,8 +160,8 @@ function mockTpuFetch(payload: { cpu?: unknown[]; gpu?: unknown[]; storage?: unk
 }
 
 /** Escribe una entrada de caché de sesión como si viniera de una carga previa. */
-function seedCache(parts: unknown[]): void {
-  sessionStorage.setItem(TPU_CACHE_KEY, JSON.stringify({ savedAt: Date.now(), parts }));
+function seedCache(parts: unknown[], savedAt: number = Date.now()): void {
+  sessionStorage.setItem(TPU_CACHE_KEY, JSON.stringify({ savedAt, parts }));
 }
 
 /**
@@ -177,6 +181,8 @@ function cachedPart(
     image: "intel",
     accent: "#2e7df6",
     highlights: ["8 núcleos · 16 hilos"],
+    // La validación de caché exige socket en cpu (lo consume compatibility.ts).
+    ...(category === "cpu" ? { socket: "AM5" } : {}),
     ...overrides,
   };
 }
@@ -277,6 +283,48 @@ test("una pieza de caché con categoría fuera de TPU se descarta", async () => 
 
 test("una caché con solo 2 de las 3 categorías se ignora y se pide red", async () => {
   seedCache([cachedPart("cpu"), cachedPart("gpu")]); // sin storage
+  const net = mockTpuFetch({ cpu: [CPU_RAW], gpu: [GPU_RAW], storage: [SSD_RAW] });
+  vi.stubGlobal("fetch", net);
+  const result = await initTpuRepository();
+  expect(result.ok).toBe(true);
+  expect(net).toHaveBeenCalledTimes(3);
+  expect(result.categories).toEqual(["cpu", "gpu", "storage"]);
+});
+
+test("una caché con savedAt en el futuro se ignora y se pide red", async () => {
+  // Clock skew o sessionStorage editado a mano: una diferencia negativa no
+  // debe mantener la entrada viva más allá del TTL.
+  seedCache([cachedPart("cpu"), cachedPart("gpu"), cachedPart("storage")], Date.now() + 60_000);
+  const net = mockTpuFetch({ cpu: [CPU_RAW], gpu: [GPU_RAW], storage: [SSD_RAW] });
+  vi.stubGlobal("fetch", net);
+  const result = await initTpuRepository();
+  expect(result.ok).toBe(true);
+  expect(net).toHaveBeenCalledTimes(3);
+  expect(result.categories).toEqual(["cpu", "gpu", "storage"]);
+});
+
+test("una entrada con la clave de caché vieja (sin versión) no se sirve", async () => {
+  // Semilla bajo la clave pre-versionado: la carga actual solo lee la clave
+  // versionada, así que va a red y reescribe bajo la clave nueva.
+  sessionStorage.setItem(
+    TPU_LEGACY_CACHE_KEY,
+    JSON.stringify({
+      savedAt: Date.now(),
+      parts: [cachedPart("cpu"), cachedPart("gpu"), cachedPart("storage")],
+    }),
+  );
+  const net = mockTpuFetch({ cpu: [CPU_RAW], gpu: [GPU_RAW], storage: [SSD_RAW] });
+  vi.stubGlobal("fetch", net);
+  const result = await initTpuRepository();
+  expect(result.ok).toBe(true);
+  expect(net).toHaveBeenCalledTimes(3);
+  expect(sessionStorage.getItem(TPU_CACHE_KEY)).not.toBeNull();
+});
+
+test("una pieza cpu de caché sin socket se descarta y se recarga por red", async () => {
+  // mapCpu exige socket; sin él la pieza se descarta, falta la categoría
+  // y la caché completa se ignora.
+  seedCache([cachedPart("cpu", { socket: undefined }), cachedPart("gpu"), cachedPart("storage")]);
   const net = mockTpuFetch({ cpu: [CPU_RAW], gpu: [GPU_RAW], storage: [SSD_RAW] });
   vi.stubGlobal("fetch", net);
   const result = await initTpuRepository();

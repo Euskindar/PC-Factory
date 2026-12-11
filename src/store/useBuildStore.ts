@@ -76,6 +76,11 @@ export interface BuildState {
 
 /** Aplica el precio corregido a una pieza del catálogo, si lo tiene. */
 function withPrice(part: Part, priceOverrides: PriceOverrides): Part {
+  // `Object.hasOwn` evita que un id que colisione con un miembro de
+  // `Object.prototype` (`toString`, `valueOf`…) resuelva a la función
+  // heredada: el guard de abajo fallaría y se asignaría una función
+  // como precio (mismo patrón que `buildFromIds` al resolver piezas).
+  if (!Object.hasOwn(priceOverrides, part.id)) return part;
   const override = priceOverrides[part.id];
   return override === undefined || override === part.price ? part : { ...part, price: override };
 }
@@ -131,6 +136,24 @@ function selectWithCompatibility(
   const withPart: BuildSelection = { ...build, [part.category]: part };
   const { cleaned, cleared } = cleanseSelection(withPart);
   return { build: cleaned, clearedParts: cleared, openCategory: null };
+}
+
+/**
+ * Reset de la build compartido por `clearBuild` y `clearUserData`: los
+ * cuatro campos se reinician igual en los dos, así que viven en un único
+ * sitio y no pueden divergir. `toast` se queda fuera a propósito
+ * (decisión consciente: no es un dato de usuario que pueda corromperse).
+ */
+function clearedBuildState(): Pick<
+  BuildState,
+  "build" | "assemblyService" | "openCategory" | "clearedParts"
+> {
+  return {
+    build: {},
+    assemblyService: false,
+    openCategory: null,
+    clearedParts: [],
+  };
 }
 
 /**
@@ -218,43 +241,95 @@ function sanitizeIds(raw: unknown): BuildIds {
   return ids;
 }
 
+/**
+ * Una pieza custom solo pasa el saneado si cumple toda la forma mínima
+ * esperada: cualquier campo presente con un tipo inválido descarta la
+ * pieza entera (coherente con `highlights`), porque el resto de la app
+ * los consume sin revalidar. El predicado de tipo respalda el `Part` del
+ * llamador (y acota `part.id` para indexar `parts`).
+ */
+function isValidCustomPart(part: Partial<Part>): part is Part {
+  if (typeof part.id !== "string" || part.id === "") return false;
+  // El id se usa como clave de `parts`: uno reservado corrompería el
+  // objeto (o su prototipo), así que se descarta la pieza entera.
+  if (RESERVED_IDS.has(part.id)) return false;
+  if (typeof part.name !== "string") return false;
+  // `0` es legítimo (`draftToPart` lo usa para el precio a mano); un
+  // negativo es dato corrupto. Se descarta la pieza en vez de clampar a
+  // 0: clampar reescribiría datos del usuario en silencio y enmascararía
+  // la corrupción; descartar es coherente con el resto del saneado.
+  if (typeof part.price !== "number" || !Number.isFinite(part.price) || part.price < 0) {
+    return false;
+  }
+  if (typeof part.category !== "string" || !CATEGORY_ORDER.includes(part.category)) return false;
+  // `brand`, `image` y `accent` son obligatorios en `Part`: sin
+  // validarlos, el `as Part` del llamador no estaría respaldado y el
+  // render de la pieza reventaría. `image` admite "" (clave SVG vacía =
+  // la miniatura cae a la forma de la categoría).
+  if (typeof part.brand !== "string" || part.brand === "") return false;
+  if (typeof part.image !== "string") return false;
+  if (typeof part.accent !== "string" || part.accent === "") return false;
+  // `withInferredSocket` itera `highlights` y el render los une con
+  // `.join(" · ")` y los pinta como hijos de React: un array vacío,
+  // elementos no string o strings vacíos reventarían más abajo, así que
+  // se descarta la pieza entera.
+  if (
+    !Array.isArray(part.highlights) ||
+    part.highlights.length === 0 ||
+    !part.highlights.every((h) => typeof h === "string" && h !== "")
+  ) {
+    return false;
+  }
+  // Campos opcionales que la lógica consume sin revalidar:
+  // - `socket`: un truthy no string (p. ej. `123`) hace que
+  //   `withInferredSocket` salte la inferencia y fluya a las
+  //   comparaciones string de `cleanseSelection`.
+  // - `supportedSockets`: `cooler.supportedSockets.includes(...)` en
+  //   compatibility.ts lanza si no es array; un elemento no string o
+  //   vacío falsea el soporte.
+  // - `imageUrl`: pasa directo al render de la miniatura remota.
+  if (part.socket !== undefined && (typeof part.socket !== "string" || part.socket === "")) {
+    return false;
+  }
+  const sockets = part.supportedSockets;
+  if (
+    sockets !== undefined &&
+    (!Array.isArray(sockets) || !sockets.every((s) => typeof s === "string" && s !== ""))
+  ) {
+    return false;
+  }
+  if (part.imageUrl !== undefined && typeof part.imageUrl !== "string") return false;
+  return true;
+}
+
 /** Conserva solo piezas custom con la forma mínima de un `Part`. */
 function sanitizeCustomParts(raw: unknown): CustomParts {
   const parts: CustomParts = {};
   const record = asRecord(raw);
   if (!record) return parts;
-  for (const value of Object.values(record)) {
+  // Claves descartadas: alimentan el aviso dev de abajo. Una pieza que
+  // creó el usuario puede desaparecer al rehidratar y, sin diagnóstico,
+  // es indistinguible de un bug.
+  const discarded: string[] = [];
+  for (const [key, value] of Object.entries(record)) {
     const entry = asRecord(value);
-    if (!entry) continue;
+    if (!entry) {
+      discarded.push(key);
+      continue;
+    }
     const part = entry as Partial<Part>;
-    if (typeof part.id !== "string" || part.id === "") continue;
-    // El id se usa como clave de `parts`: uno reservado corrompería el
-    // objeto (o su prototipo), así que se descarta la pieza entera.
-    if (RESERVED_IDS.has(part.id)) continue;
-    if (typeof part.name !== "string") continue;
-    if (typeof part.price !== "number" || !Number.isFinite(part.price)) continue;
-    if (typeof part.category !== "string" || !CATEGORY_ORDER.includes(part.category)) continue;
-    // `brand`, `image` y `accent` son obligatorios en `Part`: sin
-    // validarlos, el `as Part` de abajo no estaría respaldado y el render
-    // de la pieza reventaría. `image` admite "" (clave SVG vacía = la
-    // miniatura cae a la forma de la categoría).
-    if (typeof part.brand !== "string" || part.brand === "") continue;
-    if (typeof part.image !== "string") continue;
-    if (typeof part.accent !== "string" || part.accent === "") continue;
-    // `withInferredSocket` itera `highlights` y el render los une con
-    // `.join(" · ")` y los pinta como hijos de React: un array vacío,
-    // elementos no string o strings vacíos reventarían más abajo, así que
-    // se descarta la pieza entera.
-    if (
-      !Array.isArray(part.highlights) ||
-      part.highlights.length === 0 ||
-      !part.highlights.every((h) => typeof h === "string" && h !== "")
-    ) {
+    if (!isValidCustomPart(part)) {
+      discarded.push(key);
       continue;
     }
     // Se indexa por `part.id` (no por la clave del objeto): es lo que
     // consulta buildFromIds al resolver la selección.
-    parts[part.id] = withInferredSocket(part as Part);
+    parts[part.id] = withInferredSocket(part);
+  }
+  // Aviso solo en dev (sin toast ni UI): el descarte es intencional,
+  // pero debe poder diagnosticarse.
+  if (import.meta.env.DEV && discarded.length > 0) {
+    console.warn("[useBuildStore] piezas custom descartadas al hidratar:", discarded);
   }
   return parts;
 }
@@ -264,14 +339,25 @@ function sanitizePriceOverrides(raw: unknown): PriceOverrides {
   const overrides: PriceOverrides = {};
   const record = asRecord(raw);
   if (!record) return overrides;
+  // Claves descartadas: mismo criterio de diagnóstico que en
+  // `sanitizeCustomParts` (aviso solo en dev).
+  const discarded: string[] = [];
   for (const [id, value] of Object.entries(record)) {
     // Una clave vacía o reservada corrompería el objeto al leerlo
     // (`overrides["__proto__"]` es `Object.prototype`, truthy): se
     // descartan igual que en los otros dos saneadores.
-    if (id === "" || RESERVED_IDS.has(id)) continue;
+    if (id === "" || RESERVED_IDS.has(id)) {
+      discarded.push(id);
+      continue;
+    }
     if (typeof value === "number" && Number.isFinite(value) && value > 0) {
       overrides[id] = value;
+    } else {
+      discarded.push(id);
     }
+  }
+  if (import.meta.env.DEV && discarded.length > 0) {
+    console.warn("[useBuildStore] priceOverrides descartados al hidratar:", discarded);
   }
   return overrides;
 }
@@ -299,22 +385,13 @@ export const useBuildStore = create<BuildState>()(
           return { build: next, clearedParts: [] };
         }),
 
-      clearBuild: () =>
-        set({
-          build: {},
-          assemblyService: false,
-          openCategory: null,
-          clearedParts: [],
-        }),
+      clearBuild: () => set(clearedBuildState()),
 
       clearUserData: () =>
         set({
-          build: {},
+          ...clearedBuildState(),
           customParts: {},
           priceOverrides: {},
-          assemblyService: false,
-          openCategory: null,
-          clearedParts: [],
         }),
 
       setOpenCategory: (category) =>
@@ -432,11 +509,15 @@ export const useBuildStore = create<BuildState>()(
         const customParts = sanitizeCustomParts(saved.customParts);
         // v2 usa `buildIds`; el v0 (sin `version` guardado) se convierte
         // aquí: solo importan los ids, los datos vivos vienen del repo.
-        // Mismo guard que la rama v0 de `migratePersistedState`: un array
-        // (u otro valor no-objeto) se trata como {}; se reutiliza
-        // `asRecord` para que ambos caminos acepten lo mismo.
+        // `??` solo salta el ausente/null: un `buildIds` corrupto (p. ej.
+        // "basura" o un array) es truthy y ganaba al build legado válido,
+        // y `sanitizeIds` devolvía {}. Se valida la forma de ambos
+        // candidatos con `asRecord` (mismo guard que la rama v0 de
+        // `migratePersistedState`): el legado solo se prueba si
+        // `buildIds` no es un objeto no-array.
+        const savedIds = asRecord(saved.buildIds);
         const legacyBuild = (asRecord(saved.build) ?? {}) as BuildSelection;
-        const ids = sanitizeIds(saved.buildIds ?? idsFromBuild(legacyBuild));
+        const ids = sanitizeIds(savedIds ?? idsFromBuild(legacyBuild));
         const priceOverrides = sanitizePriceOverrides(saved.priceOverrides);
         const { build, clearedParts } = buildFromIds(
           ids,

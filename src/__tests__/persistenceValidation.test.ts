@@ -221,3 +221,97 @@ test("un buildId heredado de Object.prototype no resuelve a basura", async () =>
 
   expect(useBuildStore.getState().build).toEqual({});
 });
+
+test("una pieza custom con socket, supportedSockets o imageUrl inválidos se descarta", async () => {
+  // Campos opcionales que la lógica consume sin revalidar: un `socket`
+  // truthy no string (123) hace que `withInferredSocket` salte la
+  // inferencia y fluya a las comparaciones string de compatibility;
+  // `supportedSockets` no array revienta en `.includes(...)`; `imageUrl`
+  // no string pasa directo al render. Coherente con `highlights`: se
+  // descarta la pieza entera.
+  const useBuildStore = await freshStore({
+    version: 3,
+    state: {
+      customParts: {
+        "socket-num": customFixture({ id: "socket-num", socket: 123 }),
+        "socket-vacio": customFixture({ id: "socket-vacio", socket: "" }),
+        "sockets-string": customFixture({ id: "sockets-string", supportedSockets: "LGA1700" }),
+        "sockets-elemento-malo": customFixture({
+          id: "sockets-elemento-malo",
+          supportedSockets: ["AM5", 7],
+        }),
+        "image-url-num": customFixture({ id: "image-url-num", imageUrl: 5 }),
+        valida: customFixture({
+          id: "custom-valida",
+          socket: "AM5",
+          supportedSockets: ["AM5", "LGA1700"],
+          imageUrl: "https://ejemplo.com/foto.png",
+        }),
+      },
+    },
+  });
+
+  expect(Object.keys(useBuildStore.getState().customParts)).toEqual(["custom-valida"]);
+});
+
+test("price negativo se descarta y price 0 se conserva", async () => {
+  // `0` es legítimo (`draftToPart` lo usa para el precio a mano); un
+  // negativo es dato corrupto: se descarta la pieza en vez de clampar
+  // (clampar reescribiría datos del usuario en silencio).
+  const useBuildStore = await freshStore({
+    version: 3,
+    state: {
+      customParts: {
+        negativo: customFixture({ id: "custom-negativo", price: -10 }),
+        cero: customFixture({ id: "custom-cero", price: 0 }),
+      },
+    },
+  });
+
+  const { customParts } = useBuildStore.getState();
+  expect(Object.keys(customParts)).toEqual(["custom-cero"]);
+  expect(customParts["custom-cero"].price).toBe(0);
+});
+
+test("un buildIds corrupto no tapa al build legado válido", async () => {
+  // `"basura"` y `[]` son truthy: con `??` ganaban a `saved.build` y
+  // `sanitizeIds` devolvía {}, dejando la build vacía aunque el payload
+  // legado guardara una selección resoluble del catálogo. La forma de
+  // ambos candidatos se valida con `asRecord` antes de decidirse.
+  const legacyBuild = {
+    cpu: { id: "cpu-ryzen5-7600", name: "AMD Ryzen 5 7600", category: "cpu", price: 230 },
+  };
+  for (const buildIds of ["basura", []]) {
+    const useBuildStore = await freshStore({
+      version: 3,
+      state: { buildIds, build: legacyBuild },
+    });
+    expect(useBuildStore.getState().build.cpu?.id).toBe("cpu-ryzen5-7600");
+  }
+});
+
+test("un override no se aplica a un id que colisiona con Object.prototype", async () => {
+  // `priceOverrides["toString"]` sin propiedad propia resuelve a
+  // `Object.prototype.toString` (una función): sin `Object.hasOwn` en
+  // `withPrice`, el guard `override === undefined || ...` fallaba y la
+  // función se asignaba como precio de la pieza.
+  const useBuildStore = await freshStore({
+    version: 3,
+    state: {
+      buildIds: { cpu: "toString" },
+      customParts: {
+        // "toString" no está en RESERVED_IDS: la pieza sobrevive al
+        // saneado y pasa por `withPrice` al resolver la build.
+        colision: customFixture({ id: "toString", price: 100 }),
+      },
+      // Override presente para OTRA pieza: el heredado del prototipo no
+      // debe colarse en la pieza con id "toString".
+      priceOverrides: { "cpu-x": 5 },
+    },
+  });
+
+  const { build } = useBuildStore.getState();
+  expect(build.cpu?.id).toBe("toString");
+  expect(typeof build.cpu?.price).toBe("number");
+  expect(build.cpu?.price).toBe(100);
+});

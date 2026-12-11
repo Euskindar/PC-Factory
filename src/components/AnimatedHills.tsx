@@ -23,7 +23,9 @@ export function AnimatedHills() {
     let rafId = 0;
     let t = 0;
     let lastTime = 0;
-    let running = true;
+    // Sin rAF programado todavía: `start()` lo pone a true al arrancar,
+    // así el flag refleja siempre si hay un bucle activo.
+    let running = false;
 
     const draw = () => {
       if (width === 0 || height === 0) return;

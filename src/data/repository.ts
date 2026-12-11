@@ -19,8 +19,9 @@ import { getPartById, getPartsByCategory } from "./catalog";
  * límite (carga inicial), no en cada consulta de la UI.
  */
 export interface PartRepository {
-  /** Opciones disponibles para una categoría. */
-  getPartsByCategory(category: PartCategory): Part[];
+  /** Opciones disponibles para una categoría. Lista de solo lectura:
+   *  las implementaciones pueden compartirla entre llamadas. */
+  getPartsByCategory(category: PartCategory): readonly Part[];
   /** Pieza concreta por id (rehidratación desde almacenamiento). */
   getPartById(id: string): Part | undefined;
 }

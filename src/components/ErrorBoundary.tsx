@@ -30,9 +30,12 @@ export class ErrorBoundary extends React.Component<Props, State> {
     return { hasError: true, error };
   }
 
-  override componentDidCatch(error: Error, info: React.ErrorInfo): void {
+  override componentDidCatch(error: unknown, info: React.ErrorInfo): void {
     // El valor real queda solo aquí (consola), no en el DOM en producción.
-    console.error("[PC Factory] Error de render", error, info.componentStack);
+    // React no siempre propaga un `Error` (strings, objetos o promesas
+    // rechazadas): el mensaje se accede de forma segura.
+    const message = error instanceof Error ? error.message : String(error);
+    console.error("[PC Factory] Error de render:", message, error, info.componentStack);
   }
 
   private handleClearAndReload = (): void => {

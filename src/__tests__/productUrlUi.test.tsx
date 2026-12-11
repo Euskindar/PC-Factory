@@ -253,4 +253,46 @@ describe("PartUrlInput", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(useBuildStore.getState().customParts).toEqual({});
   });
+
+  it("una lectura obsoleta no pisa el formulario tras cambiar el enlace", async () => {
+    // Fetch diferido: la respuesta solo llega cuando el test la libera.
+    let releaseGate: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      releaseGate = resolve;
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        await gate;
+        return { ok: true, status: 200, text: async () => PAGE } as unknown as Response;
+      }),
+    );
+
+    render(<PartUrlInput category="gpu" />);
+    const source = openManual();
+
+    fireEvent.change(source, { target: { value: URL_ } });
+    fireEvent.click(screen.getByRole("button", { name: "Leer enlace" }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Leyendo…" })).toBeDisabled(),
+    );
+
+    // El usuario edita la caja mientras lee: la petición queda obsoleta.
+    fireEvent.change(source, {
+      target: { value: "https://www.pccomponentes.com/otra-tarjeta" },
+    });
+    fireEvent.change(screen.getByLabelText("Nombre"), {
+      target: { value: "Escrito a mano" },
+    });
+
+    // Llega la respuesta vieja: no debe prerrellenar ni marcar «leído».
+    releaseGate();
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Leer enlace" })).toBeEnabled(),
+    );
+
+    expect(screen.getByLabelText("Nombre")).toHaveValue("Escrito a mano");
+    expect(screen.queryByText("leído del enlace")).toBeNull();
+    expect(useBuildStore.getState().build.gpu).toBeUndefined();
+  });
 });

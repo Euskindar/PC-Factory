@@ -59,7 +59,7 @@ const FILTERS: Partial<
 };
 
 /** Extrae los valores únicos (para los selects de filtro) de una lista. */
-function uniqueValues(list: Part[], get: (p: Part) => string | undefined): string[] {
+function uniqueValues(list: readonly Part[], get: (p: Part) => string | undefined): string[] {
   const seen = new Set<string>();
   for (const p of list) {
     const v = get(p);
@@ -155,14 +155,24 @@ export function PartBox({ category }: PartBoxProps) {
   const filtersDef = useMemo(() => FILTERS[category] ?? [], [category]);
   const q = query.trim().toLowerCase();
 
-  // Búsqueda (nombre + marca) y filtros activos; se comparte entre el
-  // catálogo y las piezas custom para que ambos grupos sean coherentes.
-  const matches = useCallback(
+  // Búsqueda libre por texto (nombre + marca): se comparte entre el
+  // catálogo y las piezas custom para que el grupo «Añadidos por enlace»
+  // también respete la búsqueda.
+  const matchesText = useCallback(
     (part: Part) => {
-      if (q) {
-        const haystack = `${part.name} ${part.brand}`.toLowerCase();
-        if (!haystack.includes(q)) return false;
-      }
+      if (!q) return true;
+      const haystack = `${part.name} ${part.brand}`.toLowerCase();
+      return haystack.includes(q);
+    },
+    [q],
+  );
+
+  // Filtros de categoría (2-3 por categoría): SOLO se aplican al catálogo.
+  // Las piezas custom vienen de `draftToPart` y no rellenan claves como
+  // ramType, vram o wattage; si se les aplicaran los filtros, el grupo
+  // «Añadidos por enlace» desaparecería en cuanto se activara cualquier filtro.
+  const matchesFilters = useCallback(
+    (part: Part) => {
       for (const f of filtersDef) {
         const fv = filters[f.key];
         if (!fv) continue;
@@ -171,22 +181,23 @@ export function PartBox({ category }: PartBoxProps) {
       }
       return true;
     },
-    [q, filters, filtersDef],
+    [filters, filtersDef],
   );
 
   const visibleOptions = useMemo(
-    () => sortedOptions.filter(({ part }) => matches(part)),
-    [sortedOptions, matches],
+    () => sortedOptions.filter(({ part }) => matchesText(part) && matchesFilters(part)),
+    [sortedOptions, matchesText, matchesFilters],
   );
 
-  // Piezas custom de esta categoría, con sus incompatibilidades y filtros.
+  // Piezas custom de esta categoría, con sus incompatibilidades. Solo
+  // sometidas a la búsqueda por texto, nunca a los filtros del catálogo.
   const customRows = useMemo(
     () =>
       Object.values(customParts)
         .filter((p) => p.category === category)
         .map((part) => ({ part, issues: getCompatibilityIssues(part, rest) }))
-        .filter(({ part }) => matches(part)),
-    [category, customParts, rest, matches],
+        .filter(({ part }) => matchesText(part)),
+    [category, customParts, rest, matchesText],
   );
 
   // Valores disponibles para cada filtro (basados en TODAS las opciones).

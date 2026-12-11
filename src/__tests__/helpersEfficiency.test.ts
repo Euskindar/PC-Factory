@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { detectCurrency } from "../data/productUrl/price";
 import { formatMoney } from "../data/money";
 import { getPartsByCategory } from "../data/catalog";
+import type { Part } from "../types";
 
 describe("detectCurrency (regex precompilados)", () => {
   it("detecta EUR por símbolo", () => {
@@ -65,6 +66,6 @@ describe("getPartsByCategory (precálculo por categoría)", () => {
     const rams = getPartsByCategory("ram");
     expect(Object.isFrozen(rams)).toBe(true);
     // Módulos ESM → strict mode: mutar la lista congelada lanza TypeError.
-    expect(() => rams.push(rams[0])).toThrow(TypeError);
+    expect(() => (rams as Part[]).push(rams[0])).toThrow(TypeError);
   });
 });
