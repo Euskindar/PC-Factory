@@ -19,7 +19,7 @@ PC Factory es una experiencia web de alta gama diseñada para entusiastas del ha
 - **8 Categorías Críticas**: Selección optimizada de CPU, Placa Base, GPU, RAM, Almacenamiento, Fuente, Chasis y Refrigeración.
 - **Compatibilidad en Vivo** ✅: El sistema bloquea automáticamente piezas incompatibles y muestra el motivo exacto (Socket, dimensiones, vatios, etc.).
 - **Priorización Visual**: Las piezas compatibles aparecen siempre primero; las incompatibles se desplazan al final del desplegable.
-- **Piezas por enlace**: pega la URL de un producto (Amazon, Coolmod, PcComponentes…) y se extraen nombre, precio y ficha para confirmarlos antes de añadirlos. Todos los precios son editables a mano, también los del catálogo.
+- **Piezas por enlace**: pega la URL de un producto (Amazon, Coolmod, PcComponentes…) y se extraen nombre, precio y ficha para confirmarlos antes de añadirlos. Todos los precios son editables a mano, también los del catálogo. Editar un precio no convierte moneda: la pieza conserva la suya y el PDF la pinta tal cual (los totales se agrupan por moneda, no se suman).
 
 ### 🖥️ Experiencia Visual y Técnica
 

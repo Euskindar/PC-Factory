@@ -95,6 +95,8 @@ export function PartBox({ category }: PartBoxProps) {
 
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<Record<string, string>>({});
+  // Referencia al botón de la caja: Escape devuelve el foco aquí.
+  const toggleRef = useRef<HTMLButtonElement | null>(null);
 
   // Altura real del contenido: el panel anima height, así al filtrar no
   // quedan opciones recortadas ni hueco vacío bajo la lista.
@@ -143,30 +145,48 @@ export function PartBox({ category }: PartBoxProps) {
     [options, rest],
   );
 
+  // Recuento de las opciones compatibles con la build actual (sin filtros).
+  const compatibleCount = useMemo(
+    () => sortedOptions.filter((o) => o.issues.length === 0).length,
+    [sortedOptions],
+  );
+
   // Aplica búsqueda y filtros.
   const filtersDef = useMemo(() => FILTERS[category] ?? [], [category]);
   const q = query.trim().toLowerCase();
-  const customPartsForCategory = useMemo(
-    () => Object.values(customParts).filter((p) => p.category === category),
-    [category, customParts],
+
+  // Búsqueda (nombre + marca) y filtros activos; se comparte entre el
+  // catálogo y las piezas custom para que ambos grupos sean coherentes.
+  const matches = useCallback(
+    (part: Part) => {
+      if (q) {
+        const haystack = `${part.name} ${part.brand}`.toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
+      for (const f of filtersDef) {
+        const fv = filters[f.key];
+        if (!fv) continue;
+        const actual = f.get(part);
+        if (actual !== fv) return false;
+      }
+      return true;
+    },
+    [q, filters, filtersDef],
   );
 
   const visibleOptions = useMemo(
+    () => sortedOptions.filter(({ part }) => matches(part)),
+    [sortedOptions, matches],
+  );
+
+  // Piezas custom de esta categoría, con sus incompatibilidades y filtros.
+  const customRows = useMemo(
     () =>
-      sortedOptions.filter(({ part }) => {
-        if (q) {
-          const haystack = `${part.name} ${part.brand}`.toLowerCase();
-          if (!haystack.includes(q)) return false;
-        }
-        for (const f of filtersDef) {
-          const fv = filters[f.key];
-          if (!fv) continue;
-          const actual = f.get(part);
-          if (actual !== fv) return false;
-        }
-        return true;
-      }),
-    [sortedOptions, q, filters, filtersDef],
+      Object.values(customParts)
+        .filter((p) => p.category === category)
+        .map((part) => ({ part, issues: getCompatibilityIssues(part, rest) }))
+        .filter(({ part }) => matches(part)),
+    [category, customParts, rest, matches],
   );
 
   // Valores disponibles para cada filtro (basados en TODAS las opciones).
@@ -188,12 +208,20 @@ export function PartBox({ category }: PartBoxProps) {
     <section
       className={`pf-box ${open ? "pf-box-open" : ""} ${selected ? "pf-box-filled" : ""}`}
       aria-label={CATEGORY_LABELS[category]}
+      onKeyDown={(event) => {
+        // Escape cierra el panel y devuelve el foco al botón de la caja.
+        if (event.key === "Escape" && open) {
+          setOpenCategory(null);
+          toggleRef.current?.focus();
+        }
+      }}
     >
       {/* Cabecera / caja */}
       <div className="pf-box-header">
         <button
           type="button"
           className="pf-box-toggle"
+          ref={toggleRef}
           aria-expanded={open}
           aria-controls={`panel-${category}`}
           onClick={() => {
@@ -232,7 +260,7 @@ export function PartBox({ category }: PartBoxProps) {
                 <span className="pf-box-main pf-box-pick">
                   Selecciona {CATEGORY_LABELS[category].toLowerCase()}
                 </span>
-                <span className="pf-box-sub">{options.length} opciones compatibles</span>
+                <span className="pf-box-sub">{compatibleCount} opciones compatibles</span>
               </span>
             )}
           </div>
@@ -337,14 +365,15 @@ export function PartBox({ category }: PartBoxProps) {
                 )}
 
                 {/* Piezas custom añadidas por enlace (reutilizables) */}
-                {customPartsForCategory.length > 0 && (
+                {customRows.length > 0 && (
                   <div className="pf-custom-group">
                     <span className="pf-custom-group-label">Añadidos por enlace</span>
                     <ul className="pf-custom-list">
-                      {customPartsForCategory.map((part) => (
+                      {customRows.map(({ part, issues }) => (
                         <CustomPartRow
                           key={part.id}
                           part={part}
+                          issues={issues}
                           price={priceOverrides[part.id] ?? part.price}
                           selectedId={selected?.id}
                           onPick={selectPart}
@@ -442,7 +471,7 @@ function OptionRow({ part, price, selectedId, issues, onPick, onPriceChange }: O
             ))}
           </div>
           {incompatible && (
-            <div className="pf-option-warning" role="alert">
+            <div className="pf-option-warning">
               ⚠ {issues[0]}
             </div>
           )}
@@ -475,22 +504,33 @@ function CustomPartRow({
   part,
   price,
   selectedId,
+  issues,
   onPick,
   onPriceChange,
 }: {
   part: Part;
   price: number;
   selectedId?: string;
+  /** Motivos de incompatibilidad con el resto de la build. */
+  issues: string[];
   onPick: (part: Part) => void;
   onPriceChange: (price: number) => void;
 }) {
   const isSelected = selectedId === part.id;
+  const incompatible = issues.length > 0;
 
   return (
-    <li className={`pf-option pf-custom-row ${isSelected ? "pf-option-selected" : ""}`}>
+    <li
+      className={`pf-option pf-custom-row ${isSelected ? "pf-option-selected" : ""} ${
+        incompatible ? "pf-option-disabled" : ""
+      }`}
+      title={issues[0]}
+    >
       <button
         type="button"
         className="pf-option-hit"
+        disabled={incompatible}
+        aria-disabled={incompatible}
         aria-label={`Seleccionar ${part.name}`}
         onClick={() => onPick(part)}
       >
@@ -514,6 +554,11 @@ function CustomPartRow({
               {part.source.store} · {part.source.fetchedAt?.slice(0, 10)}
             </span>
           )}
+          {incompatible && (
+            <div className="pf-option-warning">
+              ⚠ {issues[0]}
+            </div>
+          )}
         </div>
       </button>
 
@@ -523,6 +568,8 @@ function CustomPartRow({
           <span className="pf-option-status" aria-hidden="true">
             {isSelected ? (
               <span className="pf-check">✓</span>
+            ) : incompatible ? (
+              <span className="pf-lock">🔒</span>
             ) : (
               <span className="pf-pick-hint">Seleccionar</span>
             )}

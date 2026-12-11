@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, LazyMotion, domAnimation, m } from "framer-motion";
 import type { PartCategory } from "../types";
 import { CATEGORY_LABELS } from "../types";
@@ -49,6 +49,8 @@ export function PartUrlInput({ category }: { category: PartCategory }) {
   const [draft, setDraft] = useState<ProductDraft | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  /** Resultado de la última lectura: marca el badge «leído del enlace». */
+  const [readStatus, setReadStatus] = useState<"idle" | "ok" | "error">("idle");
   /** El alta vive en un desplegable cerrado por defecto. */
   const [manualOpen, setManualOpen] = useState(false);
   // Altura real del formulario: el panel anima height, así al leer un
@@ -75,6 +77,10 @@ export function PartUrlInput({ category }: { category: PartCategory }) {
   const [attempted, setAttempted] = useState(false);
   /** Favicon que falló, por URL, para no repetir la petición rota. */
   const [failedLogo, setFailedLogo] = useState<string | null>(null);
+
+  /** Lectura en curso: se cancela al resetear el formulario o desmontar. */
+  const abortRef = useRef<AbortController | null>(null);
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   const link = normalizeHttpUrl(source);
   // Lo leído solo cuenta mientras la caja siga apuntando a ese enlace.
@@ -108,6 +114,9 @@ export function PartUrlInput({ category }: { category: PartCategory }) {
   }
 
   function resetForm() {
+    abortRef.current?.abort();
+    setLoading(false);
+    setReadStatus("idle");
     setDraft(null);
     setManualOpen(false);
     setError(null);
@@ -153,15 +162,22 @@ export function PartUrlInput({ category }: { category: PartCategory }) {
               ]
             : [],
       };
+      setReadStatus("ok");
       setDraft(cachedDraft);
       seedFrom(cachedDraft);
       return;
     }
 
-    const outcome = await fetchProductDraft(link);
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    const outcome = await fetchProductDraft(link, controller.signal);
+    if (controller.signal.aborted) return;
     setLoading(false);
 
     if (outcome.status === "ok") {
+      setReadStatus("ok");
       setDraft(outcome.draft);
       seedFrom(outcome.draft);
       // Guardar en caché de 24 h. También las lecturas sin precio: nombre,
@@ -172,6 +188,7 @@ export function PartUrlInput({ category }: { category: PartCategory }) {
 
     // Error: si hay algo leído se reaprovecha; si no, la caja ya guarda el
     // enlace y el usuario rellena los tres campos a mano.
+    setReadStatus("error");
     setError(outcome.message);
     if (outcome.draft) {
       setDraft(outcome.draft);
@@ -245,7 +262,9 @@ export function PartUrlInput({ category }: { category: PartCategory }) {
 
   // La lectura solo prerrellena: cualquier dato se puede corregir después.
   const draftBadge =
-    activeDraft && hasProductTitle(activeDraft) ? "leído del enlace" : "datos a mano";
+    activeDraft && readStatus === "ok" && hasProductTitle(activeDraft)
+      ? "leído del enlace"
+      : "datos a mano";
 
   const fields = (
     <div className="pf-url-fields">

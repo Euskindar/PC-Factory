@@ -17,6 +17,10 @@ const MCP_ENDPOINTS: Partial<Record<PartCategory, string>> = {
   storage: "https://www.techpowerup.com/ssd-specs/api/mcp",
 };
 
+// Timeout de las llamadas MCP de TPU (ms): evita que la hidratación
+// quede colgada en silencio si el servicio no responde.
+const TPU_TIMEOUT_MS = 10_000;
+
 type McpResult = {
   result?: { content?: Array<{ type: string; text: string }> };
   error?: { message?: string };
@@ -29,19 +33,30 @@ async function mcpCall<T>(
 ): Promise<T | null> {
   const url = MCP_ENDPOINTS[category];
   if (!url) return null;
-  const res = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json, text/event-stream",
-    },
-    body: JSON.stringify({
-      jsonrpc: "2.0",
-      id: 1,
-      method: "tools/call",
-      params: { name: tool, arguments: args },
-    }),
-  });
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+      },
+      signal: AbortSignal.timeout(TPU_TIMEOUT_MS),
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name: tool, arguments: args },
+      }),
+    });
+  } catch (err) {
+    // Aborto por timeout: error claro para que Promise.allSettled de
+    // initTpuRepository no se cuelgue; el resto de errores se relanzan.
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw new Error("TPU MCP timeout: " + category);
+    }
+    throw err;
+  }
   if (!res.ok) throw new Error(`TPU MCP ${category} ${res.status}`);
   const json = (await res.json()) as McpResult;
   if (json.error) throw new Error(json.error.message ?? "MCP error");

@@ -32,10 +32,10 @@ Permitir que el usuario pegue el enlace de un producto de **cualquier tienda** e
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `src/types.ts`                 | `Part` es la unidad de datos: `id, name, category, brand, price, image, accent, highlights` + campos opcionales de specs. `price` es `number`. `BuildSelection = Partial<Record<PartCategory, Part>>`. |
 | `src/data/repository.ts`       | Interfaz `PartRepository` (`getPartsByCategory`, `getPartById`) + `setPartRepository`. Es el punto de extensión previsto: _«cuando exista la API… bastará con implementar esta misma interfaz»_.       |
-| `src/store/useBuildStore.ts`   | Zustand + `persist`. **Solo persiste `buildIds`** (`Partial<Record<PartCategory, string>>`) y rehidrata resolviendo ids contra el repositorio. `version: 1` con `migrate`.                             |
-| `src/components/PartThumb.tsx` | `image` **no es una URL**: es la clave del render SVG (`"intel"`, `"amd"`…). No hay soporte de imagen remota.                                                                                          |
+| `src/store/useBuildStore.ts`   | Zustand + `persist`. Persiste `buildIds`, `customParts`, `priceOverrides` y `assemblyService`; rehidrata resolviendo ids contra `customParts` y el repositorio. `version: 3` con `migrate: migratePersistedState`. |
+| `src/components/PartThumb.tsx` | `image` **no es una URL**: es la clave del render SVG (`"intel"`, `"amd"`…). Si hay `imageUrl`, se pinta `<img>` con `onError` → cae al SVG.                                                                                          |
 | `src/App.tsx`                  | Layout: `.pf-picker-head` → `.pf-boxes` (`CATEGORY_ORDER.map → PartBox` + `AssemblyBox`). Ahí va la caja nueva.                                                                                        |
-| `src/data/pdf.ts`              | `jspdf-autotable`, 4 columnas: CATEGORÍA / COMPONENTE / DETALLE / PRECIO. Importe formateado a mano con `"$" + n.toLocaleString("en-US")`.                                                             |
+| `src/data/pdf.ts`              | `jspdf-autotable`, 5 columnas: CATEGORÍA / COMPONENTE / TIENDA / DETALLE / PRECIO. Importes con `formatMoney` en la moneda de cada pieza y totales agrupados por moneda.                                                             |
 | jsPDF 4.2.1                    | `textWithLink(text, x, y, opts)` y `link(x, y, w, h, opts)` **existen** (`node_modules/jspdf/types/index.d.ts:1019-1020`).                                                                             |
 | jspdf-autotable 5              | Hooks `willDrawCell` / `didDrawCell` / `didParseCell` disponibles (`dist/index.d.ts:44-46`).                                                                                                           |
 | `src/data/tpu.ts`              | Ya hace `fetch` cross-origin a un endpoint MCP de TechPowerUp. Es el precedente de "datos remotos", pero ese endpoint **sí** manda CORS.                                                               |
@@ -437,8 +437,9 @@ interface BuildState {
 }
 ```
 
-- `partialize` guarda `buildIds`, `assemblyService`, `customParts`, `urlCache` y
-  `priceOverrides`. **No** se guardan imágenes base64 (solo URLs).
+- `partialize` guarda `buildIds`, `customParts`, `priceOverrides` y `assemblyService`.
+  `urlCache` **no** se guarda: la caché de extracción vive solo en memoria y se pierde al
+  recargar (`merge` la reinicia a `{}`). **No** se guardan imágenes base64 (solo URLs).
 - `migrate`: v0 → v1 pasa objetos completos a ids; v1 → v2 añade `customParts`; v2 → v3 añade
   `priceOverrides: {}`.
 - `buildFromIds(ids, customParts, cleared, priceOverrides)`: primero `customParts[id]`, luego
@@ -453,9 +454,11 @@ interface BuildState {
   «Añadidos por enlace», con su precio editable. El listado ya no lleva papelera por fila
   (retirada el 2026-12-10): el «Quitar» de la cabecera de la caja des-selecciona la pieza
   de la build, pero la conserva en el catálogo personal para reutilizarla.
-- Caché de extracción: `customPrices[url] = { price, fetchedAt, … }`. Si el usuario vuelve a
-  pegar la misma URL en < 24 h, se ofrece el precio cacheado antes de refrescar.
-  El PDF muestra «precio del DD/MM/AAAA» para que un presupuesto viejo no parezca actual.
+- Caché de extracción: `urlCache[url] = { title, price, currency, …, fetchedAt }` es la lectura
+  de ficha de esa URL (solo en memoria, TTL 24 h); `priceOverrides` guarda aparte el precio
+  corregido a mano de las piezas del catálogo (persistido). Si el usuario vuelve a pegar la
+  misma URL en < 24 h, se ofrece lo cacheado antes de refrescar. La fecha de lectura se ve en
+  la caja (fila de la pieza, junto a la tienda), no en el PDF.
 
 ### 5.6 PDF con enlaces
 
@@ -530,7 +533,7 @@ el resumen muestra «consumo estimado con valores por defecto» en vez de un nú
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | **F0 · Spike** ✅ (hecho)         | Transporte probado contra 5 tiendas reales                                                                                           | —                                                                                                                                                                 | **Hecho**: ver §4.1. Cascada `direct → jina → manual`; MediaMarkt/PCComponentes no se cubren sin proxy propio              |
 | **F1 · Extractor** ✅ (hecho)     | `extractProduct`, parseo de precios, inferencia de categoría, tipos, extractor de Amazon                                             | `src/data/productUrl/{types,price,category,extract,index}.ts`, `src/types.ts`, `src/__tests__/productUrl.test.ts`, `src/__tests__/fixtures/*`                     | **34 tests** en verde con fixtures reales de Coolmod, MediaMarkt y Amazon; 0 red                                           |
-| **F2 · UI + store** ✅ (hecho)    | `PartUrlInput` (barra + tarjeta editable + formulario manual), `addCustomPart`/`deleteCustomPart`, persistencia v2, **multi-moneda** | `components/PartUrlInput.tsx`, `data/money.ts`, `store/useBuildStore.ts`, `App.tsx`, `components/{PartBox,AssemblyBox,SummarySidebar,PartThumb}.tsx`, `index.css` | Hecho: cascada de transporte probada (5 tests), pieza custom persistida y rehidratada (test), totales agrupados por moneda |
+| **F2 · UI + store** ✅ (hecho)    | `PartUrlInput` (barra + tarjeta editable + formulario manual), `addCustomPart`/`deleteCustomPart`, persistencia v3, **multi-moneda** | `components/PartUrlInput.tsx`, `data/money.ts`, `store/useBuildStore.ts`, `App.tsx`, `components/{PartBox,AssemblyBox,SummarySidebar,PartThumb}.tsx`, `index.css` | Hecho: cascada de transporte probada (5 tests), pieza custom persistida y rehidratada (test), totales agrupados por moneda |
 | **F3 · PDF** ✅ (hecho)           | Columna TIENDA + `doc.link`, `buildBudgetRows` puro, subtotales por moneda                                                           | `data/pdf.ts`, `__tests__/pdf.test.ts`                                                                                                                            | Hecho: el PDF pinta el dominio, la celda es clicable y hay test de filas con y sin enlace                                  |
 | **F4 · Reutilización** ✅ (hecho) | Grupo «Añadidos por enlace» en `PartBox` (sin papelera por fila), caché 24 h                                                          | `PartBox.tsx`, store                                                                                                                                              | Una pieza custom aparece en builds nuevas y es reutilizable                                                                |
 | **F5 · Opcional**                 | `ownProxy`, moneda multidivisa                                                                                                       | —                                                                                                                                                                 | —                                                                                                                          |
@@ -591,7 +594,7 @@ PCComponentes, hay que añadir F5.1 (proxy propio) al MVP: +1-3 jornadas según 
   microdata-only, HTML sin datos → `null` controlado.
 - `productUrl/price.test.ts`: `1.299,00 €`, `$1,299.00`, `1 299,95 €`, `1299`.
 - `productUrl/category.test.ts`: RTX 5070 → gpu, Ryzen 7 → cpu, DDR5 → ram…
-- `store/migration.test.ts`: payload v1 (solo `buildIds`) → v2 conserva la build.
+- `__tests__/persistence.test.tsx`: payload v1 (solo `buildIds`) → v3 conserva la build.
 - `components/PartUrlInput.test.tsx`: fetch mockeado, flujo feliz, error CORS, manual.
 - `pdf.test.ts`: `buildBudgetRows` incluye la URL y el dominio correcto.
 

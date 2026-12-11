@@ -1,0 +1,63 @@
+import { describe, expect, it } from "vitest";
+import { detectCurrency } from "../data/productUrl/price";
+import { formatMoney } from "../data/money";
+import { getPartsByCategory } from "../data/catalog";
+
+describe("detectCurrency (regex precompilados)", () => {
+  it("detecta EUR por símbolo", () => {
+    expect(detectCurrency("1.699,95 €")).toBe("EUR");
+  });
+
+  it("detecta USD por código y por símbolo", () => {
+    expect(detectCurrency("USD 19.99")).toBe("USD");
+    expect(detectCurrency("$19.99")).toBe("USD");
+  });
+
+  it("devuelve undefined sin moneda detectable", () => {
+    expect(detectCurrency(undefined)).toBeUndefined();
+    expect(detectCurrency("sin moneda")).toBeUndefined();
+  });
+});
+
+describe("formatMoney (formateadores memoizados)", () => {
+  it("formatea EUR con agrupación es-ES", () => {
+    expect(formatMoney(1234.5, "EUR")).toBe("1.234,5 €");
+  });
+
+  it("devuelve el mismo string para USD sin lanzar", () => {
+    const a = formatMoney(1234.5, "USD");
+    const b = formatMoney(1234.5, "USD");
+    expect(a).toBe(b);
+    expect(a.length).toBeGreaterThan(0);
+  });
+
+  it("XXX es un código ISO válido (\"no currency\") y no lanza: se pinta con ¤", () => {
+    // Comportamiento real del módulo (igual que antes del memo): ICU acepta
+    // XXX y lo formatea con el símbolo genérico ¤, sin pasar por el catch.
+    expect(formatMoney(10, "XXX")).toBe("10\u00a0\u00a4");
+  });
+
+  it("cae al fallback número + código cuando Intl rechaza la moneda", () => {
+    // "US" no es un código ISO 4217 válido → Intl lanza RangeError y
+    // formatMoney devuelve el fallback "10 US".
+    expect(formatMoney(10, "US")).toContain("US");
+    // Segunda llamada con el código ya anotado como no soportado: sin throw.
+    expect(formatMoney(20, "US")).toContain("US");
+  });
+});
+
+describe("getPartsByCategory (precálculo por categoría)", () => {
+  it("devuelve [] para categorías servidas por TPU", () => {
+    expect(getPartsByCategory("cpu")).toEqual([]);
+  });
+
+  it("devuelve solo piezas de la categoría pedida", () => {
+    const rams = getPartsByCategory("ram");
+    expect(rams.length).toBeGreaterThan(0);
+    expect(rams.every((p) => p.category === "ram")).toBe(true);
+  });
+
+  it("reutiliza la misma lista entre llamadas (prueba del precálculo)", () => {
+    expect(getPartsByCategory("ram")).toBe(getPartsByCategory("ram"));
+  });
+});

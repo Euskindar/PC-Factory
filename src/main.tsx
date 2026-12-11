@@ -2,6 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import "./index.css";
 import App from "./App";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { initTpuRepository } from "./data/tpu";
 import { useBuildStore } from "./store/useBuildStore";
 
@@ -10,7 +11,9 @@ function bootstrap() {
   // y refreshFromRepository() re-resuelve la selección sin perder piezas.
   ReactDOM.createRoot(document.getElementById("root")!).render(
     <React.StrictMode>
-      <App />
+      <ErrorBoundary>
+        <App />
+      </ErrorBoundary>
     </React.StrictMode>,
   );
 

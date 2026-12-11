@@ -35,22 +35,26 @@ const READER_PROXY = "https://r.jina.ai/";
 /** Descarta payloads absurdos (tiendas que devuelven un bundle de 20 MB). */
 const MAX_BODY = 6_000_000;
 
-function withTimeout(timeoutMs: number) {
+function withTimeout(timeoutMs: number, external?: AbortSignal) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  if (external) {
+    external.addEventListener("abort", () => controller.abort(), { once: true });
+  }
   return { signal: controller.signal, done: () => clearTimeout(timer) };
 }
 
 async function fetchHtml(
   url: string,
   timeoutMs: number,
+  signal?: AbortSignal,
 ): Promise<{ ok: true; html: string } | { ok: false; reason: FetchFailure }> {
   if (typeof fetch !== "function") return { ok: false, reason: "network" };
 
-  const { signal, done } = withTimeout(timeoutMs);
+  const { signal: fetchSignal, done } = withTimeout(timeoutMs, signal);
   try {
     const response = await fetch(url, {
-      signal,
+      signal: fetchSignal,
       redirect: "follow",
       headers: { Accept: "text/html,application/xhtml+xml" },
     });
@@ -74,13 +78,14 @@ async function fetchHtml(
 async function fetchReaderJson(
   url: string,
   timeoutMs: number,
+  signal?: AbortSignal,
 ): Promise<{ ok: true; data: unknown } | { ok: false; reason: FetchFailure }> {
   if (typeof fetch !== "function") return { ok: false, reason: "network" };
 
-  const { signal, done } = withTimeout(timeoutMs);
+  const { signal: fetchSignal, done } = withTimeout(timeoutMs, signal);
   try {
     const response = await fetch(READER_PROXY + url, {
-      signal,
+      signal: fetchSignal,
       redirect: "follow",
       headers: { Accept: "application/json" },
     });
@@ -145,7 +150,14 @@ function hasPrice(draft: ProductDraft | null): draft is ProductDraft {
  * Intenta leer el producto: primero directo (tiendas con CORS o APIs de
  * producto), luego con el lector público.
  */
-export async function fetchProductDraft(rawUrl: string): Promise<FetchOutcome> {
+export async function fetchProductDraft(
+  rawUrl: string,
+  signal?: AbortSignal,
+): Promise<FetchOutcome> {
+  if (signal?.aborted) {
+    return { status: "error", reason: "network", message: "Lectura cancelada." };
+  }
+
   const url = normalizeUrl(rawUrl);
   if (!url) {
     return {
@@ -155,7 +167,7 @@ export async function fetchProductDraft(rawUrl: string): Promise<FetchOutcome> {
     };
   }
 
-  const direct = await fetchHtml(url.href, DIRECT_TIMEOUT_MS);
+  const direct = await fetchHtml(url.href, DIRECT_TIMEOUT_MS, signal);
   if (direct.ok) {
     const draft = extractProduct(direct.html, url.href);
     if (draft && hasPrice(draft)) {
@@ -174,6 +186,7 @@ export async function fetchProductDraft(rawUrl: string): Promise<FetchOutcome> {
     const proxied = await fetchReaderJson(
       candidate.href,
       index === 0 ? PROXY_TIMEOUT_MS : FALLBACK_TIMEOUT_MS,
+      signal,
     );
     if (!proxied.ok) {
       failure = proxied.reason;

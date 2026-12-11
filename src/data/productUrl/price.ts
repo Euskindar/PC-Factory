@@ -12,6 +12,10 @@ const SYMBOLS: Record<string, string> = {
 /** Códigos ISO que a veces van como texto. */
 const CODES = ["EUR", "USD", "GBP", "JPY", "CHF", "SEK", "NOK", "DKK", "PLN", "RUB"];
 
+// Regex precompilados por código: construirlos dentro de detectCurrency los
+// recreaba en cada llamada; al nivel de módulo se crean una sola vez.
+const CODE_PATTERNS = CODES.map((code) => [code, new RegExp("\\b" + code + "\\b")] as const);
+
 /** Moneda detectada en un texto libre ("1.699,95 €" → "EUR"). */
 export function detectCurrency(input: string | undefined | null): string | undefined {
   if (!input) return undefined;
@@ -19,7 +23,7 @@ export function detectCurrency(input: string | undefined | null): string | undef
     if (input.includes(symbol)) return code;
   }
   const upper = input.toUpperCase();
-  return CODES.find((code) => new RegExp("\\b" + code + "\\b").test(upper));
+  return CODE_PATTERNS.find(([, re]) => re.test(upper))?.[0];
 }
 
 /**

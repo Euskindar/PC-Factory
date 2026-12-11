@@ -24,6 +24,7 @@ export function AnimatedHills() {
     let t = 0;
     let lastTime = 0;
     let running = true;
+    let visible = true;
 
     const onReducedChange = (e: MediaQueryListEvent) => {
       reduced = e.matches;
@@ -64,7 +65,10 @@ export function AnimatedHills() {
     };
 
     const loop = (now: number) => {
-      if (!running) return;
+      if (!running || !visible) {
+        rafId = 0;
+        return;
+      }
       if (!lastTime) lastTime = now;
       const dt = Math.min((now - lastTime) / 1000, 0.05);
       lastTime = now;
@@ -72,6 +76,25 @@ export function AnimatedHills() {
       draw();
       rafId = requestAnimationFrame(loop);
     };
+
+    // Pausa el rAF cuando el canvas sale de la vista: no se gasta CPU
+    // dibujando lo que nadie ve. Se reanuda con lastTime a cero para que el
+    // primer frame no salte una montaña entera.
+    const observer = new IntersectionObserver((entries) => {
+      const entry = entries[0];
+      if (!entry) return;
+      visible = entry.isIntersecting;
+      if (visible) {
+        if (running && !reduced) {
+          lastTime = 0;
+          if (!rafId) rafId = requestAnimationFrame(loop);
+        }
+      } else {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    });
+    observer.observe(canvas);
 
     const onVisibility = () => {
       if (document.hidden) {
@@ -95,6 +118,7 @@ export function AnimatedHills() {
 
     return () => {
       cancelAnimationFrame(rafId);
+      observer.disconnect();
       window.removeEventListener("resize", resize);
       document.removeEventListener("visibilitychange", onVisibility);
       reducedQuery.removeEventListener("change", onReducedChange);

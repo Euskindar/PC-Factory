@@ -29,12 +29,7 @@ export function AssemblyBox() {
         />
 
         <span className="pf-box-thumb pf-service-thumb" aria-hidden="true">
-          <svg
-            viewBox="0 0 48 48"
-            className="part-thumb"
-            role="img"
-            aria-label="Servicio de montaje"
-          >
+          <svg viewBox="0 0 48 48" className="part-thumb">
             <rect x="0" y="0" width="48" height="48" rx="10" fill="#171722" />
             {/* Llave inglesa estilizada */}
             <g

@@ -15,6 +15,33 @@ const NUMBER_ES = new Intl.NumberFormat("es-ES", {
   useGrouping: "always",
 });
 
+// Memoización: crear un Intl.NumberFormat es caro y las divisas se repiten
+// entre llamadas, así que se cachea uno por moneda. Las que Intl rechaza se
+// anotan para no reintentar el throw en cada vez.
+const CURRENCY_FORMATTERS = new Map<string, Intl.NumberFormat>();
+const UNSUPPORTED_CURRENCIES = new Set<string>();
+
+function getCurrencyFormatter(currency: string): Intl.NumberFormat | null {
+  const cached = CURRENCY_FORMATTERS.get(currency);
+  if (cached) return cached;
+  if (UNSUPPORTED_CURRENCIES.has(currency)) return null;
+  try {
+    const formatter = new Intl.NumberFormat("es-ES", {
+      style: "currency",
+      currency,
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2,
+      useGrouping: "always",
+    });
+    CURRENCY_FORMATTERS.set(currency, formatter);
+    return formatter;
+  } catch {
+    // Código ISO desconocido: mejor mostrar el número con su código que fallar.
+    UNSUPPORTED_CURRENCIES.add(currency);
+    return null;
+  }
+}
+
 /**
  * Formatea un importe en su moneda.
  *
@@ -26,18 +53,9 @@ const NUMBER_ES = new Intl.NumberFormat("es-ES", {
  */
 export function formatMoney(amount: number, currency: string = DEFAULT_CURRENCY): string {
   if (currency === DEFAULT_CURRENCY) return NUMBER_ES.format(amount) + " €";
-  try {
-    return new Intl.NumberFormat("es-ES", {
-      style: "currency",
-      currency,
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 2,
-      useGrouping: "always",
-    }).format(amount);
-  } catch {
-    // Código ISO desconocido: mejor mostrar el número con su código que fallar.
-    return NUMBER_ES.format(amount) + " " + currency;
-  }
+  const formatter = getCurrencyFormatter(currency);
+  if (!formatter) return NUMBER_ES.format(amount) + " " + currency;
+  return formatter.format(amount);
 }
 
 /** Importe sin símbolo de moneda, listo para editar en un campo ("1.699,95"). */

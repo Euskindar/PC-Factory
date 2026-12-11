@@ -259,10 +259,16 @@ function scanMarkdownPrices(text: string): ScannedPrice[] {
       });
     }
   }
-  return out.filter(
-    (price, index, list) =>
-      list.findIndex((item) => item.index === price.index && item.value === price.value) === index,
-  );
+  // Deduplicación O(n): un Set con clave index:value conserva el orden de inserción.
+  const seen = new Set<string>();
+  const unique: ScannedPrice[] = [];
+  for (const price of out) {
+    const key = `${price.index}:${price.value}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    unique.push(price);
+  }
+  return unique;
 }
 
 function parseLoosePrice(raw: string): number | null {

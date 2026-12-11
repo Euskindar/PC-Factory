@@ -1,4 +1,5 @@
 import type { Part, PartCategory } from "../types";
+import { CATEGORY_ORDER } from "../types";
 
 /**
  * Catálogo de componentes.
@@ -645,6 +646,12 @@ export const CATALOG: Part[] = [
 
 const PARTS_BY_ID = new Map<string, Part>(CATALOG.map((p) => [p.id, p]));
 
+// Precálculo O(1): filtrar CATALOG por categoría en cada llamada de
+// getPartsByCategory era O(n) por consulta; las listas se resuelven una vez.
+const PARTS_BY_CATEGORY = new Map<PartCategory, Part[]>(
+  CATEGORY_ORDER.map((c) => [c, CATALOG.filter((p) => p.category === c)]),
+);
+
 /**
  * Categorías servidas por TPU (CPU/GPU/SSD). Se excluyen del catálogo
  * estático: TPU es la fuente para ellas. El catálogo local solo aporta
@@ -654,7 +661,7 @@ const TPU_CATEGORIES: ReadonlySet<PartCategory> = new Set(["cpu", "gpu", "storag
 
 export function getPartsByCategory(category: PartCategory): Part[] {
   if (TPU_CATEGORIES.has(category)) return [];
-  return CATALOG.filter((p) => p.category === category);
+  return PARTS_BY_CATEGORY.get(category) ?? [];
 }
 
 export function getPartById(id: string): Part | undefined {

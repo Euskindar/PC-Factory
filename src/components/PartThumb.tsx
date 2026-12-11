@@ -49,6 +49,8 @@ export function PartThumb({
         width={size}
         height={size}
         loading="lazy"
+        decoding="async"
+        referrerPolicy="no-referrer"
         className="part-thumb part-thumb-img"
         onError={() => setFailedPhoto(imageUrl)}
         onLoad={(event) => {
@@ -74,6 +76,8 @@ export function PartThumb({
         width={size}
         height={size}
         loading="lazy"
+        decoding="async"
+        referrerPolicy="no-referrer"
         className="part-thumb part-thumb-logo"
         onError={() => setFailedLogo(logo)}
       />
