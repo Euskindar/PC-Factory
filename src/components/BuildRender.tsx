@@ -85,12 +85,6 @@ export function BuildRender({ build }: BuildRenderProps) {
             />
           </g>
 
-          {!cs && (
-            <text x="170" y="34" textAnchor="middle" className="pf-render-hint">
-              Chasis
-            </text>
-          )}
-
           {/* Placa base */}
           <Motherboard x={64} y={54} present={!!mb} accent={mb?.accent} />
 
@@ -191,11 +185,6 @@ function Motherboard({ x, y, present, accent }: PresentProps & { x: number; y: n
           />
         </>
       )}
-      {!present && (
-        <text x={x + 8} y={y + 16} className="pf-render-hint" textAnchor="middle">
-          Placa
-        </text>
-      )}
     </g>
   );
 }
@@ -230,11 +219,6 @@ function CoolerGroup({
       {cpuPresent && (
         <rect x={x - 6} y={y - 4} width="28" height="28" rx="3" fill={cpu.accent} opacity="0.85" />
       )}
-      {!cpuPresent && (
-        <text x={x + 8} y={y + 14} className="pf-render-hint" textAnchor="middle">
-          CPU
-        </text>
-      )}
 
       {/* Cooler (torre) encima del socket */}
       <g>
@@ -262,11 +246,6 @@ function CoolerGroup({
             <circle cx={x + 8} cy={y - 21} r="2.5" fill={cooler.accent} />
           </>
         )}
-        {!coolerPresent && (
-          <text x={x + 8} y={y - 18} className="pf-render-hint" textAnchor="middle">
-            Cooler
-          </text>
-        )}
       </g>
     </g>
   );
@@ -291,11 +270,6 @@ function RamGroup({ x, y, present, accent }: PresentProps & { x: number; y: numb
           opacity={present ? 0.95 : 1}
         />
       ))}
-      {!present && (
-        <text x={x + 21} y={y + 62} className="pf-render-hint" textAnchor="middle">
-          RAM
-        </text>
-      )}
     </g>
   );
 }
@@ -315,7 +289,7 @@ function GpuBar({ x, y, present, accent }: PresentProps & { x: number; y: number
         strokeWidth={1.6}
         strokeDasharray={present ? undefined : "5 5"}
       />
-      {present ? (
+      {present && (
         <>
           <circle cx={x + 28} cy={y + 17} r="11" fill="none" stroke={stroke} strokeWidth="1.5" />
           <circle cx={x + 28} cy={y + 17} r="3" fill={stroke} />
@@ -325,10 +299,6 @@ function GpuBar({ x, y, present, accent }: PresentProps & { x: number; y: number
           <rect x={x + 90} y={y + 14} width="88" height="4" rx="2" fill={stroke} opacity="0.3" />
           <rect x={x + 90} y={y + 22} width="60" height="4" rx="2" fill={stroke} opacity="0.2" />
         </>
-      ) : (
-        <text x={x + 93} y={y + 21} className="pf-render-hint" textAnchor="middle">
-          GPU
-        </text>
       )}
     </g>
   );
@@ -355,11 +325,6 @@ function StorageBar({ x, y, present, accent }: PresentProps & { x: number; y: nu
           <rect x={x + 26} y={y + 4} width="18" height="8" rx="1.5" fill={stroke} opacity="0.5" />
         </>
       )}
-      {!present && (
-        <text x={x + 44} y={y + 12} className="pf-render-hint" textAnchor="middle">
-          SSD
-        </text>
-      )}
     </g>
   );
 }
@@ -379,7 +344,7 @@ function PsuBox({ x, y, present, accent }: PresentProps & { x: number; y: number
         strokeWidth={1.6}
         strokeDasharray={present ? undefined : "5 5"}
       />
-      {present ? (
+      {present && (
         <>
           <circle cx={x + 34} cy={y + 29} r="17" fill="none" stroke={stroke} strokeWidth="1.6" />
           <circle cx={x + 34} cy={y + 29} r="5" fill={stroke} />
@@ -399,10 +364,6 @@ function PsuBox({ x, y, present, accent }: PresentProps & { x: number; y: number
           <rect x={x + 60} y={y + 16} width="32" height="6" rx="2" fill={stroke} opacity="0.5" />
           <rect x={x + 60} y={y + 28} width="32" height="6" rx="2" fill={stroke} opacity="0.3" />
         </>
-      ) : (
-        <text x={x + 50} y={y + 33} className="pf-render-hint" textAnchor="middle">
-          Fuente
-        </text>
       )}
     </g>
   );

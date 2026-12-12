@@ -270,11 +270,62 @@ test("descargar PDF con build incompleta avisa en toast", () => {
   openCategory("Procesador");
   fireEvent.click(screen.getByText("AMD Ryzen 7 9800X3D"));
 
-  const pdfButton = screen.getByText("⤓ Descargar PDF");
+  const pdfButton = screen.getByRole("button", { name: /Descargar PDF/ });
   expect(pdfButton).toHaveClass("pf-summary-pdf-off");
+  // Sigue enfocable para explicar el motivo, pero se anuncia como no disponible.
+  expect(pdfButton).toHaveAttribute("aria-disabled", "true");
+  expect(screen.getByText("Faltan 7 piezas para exportar.")).toBeInTheDocument();
   fireEvent.click(pdfButton);
 
   expect(screen.getByText(/Completa la build primero: faltan 7 piezas/)).toBeInTheDocument();
+});
+
+test("vaciar la build ofrece deshacer y restaura las piezas", () => {
+  render(<App />);
+
+  openCategory("Procesador");
+  fireEvent.click(screen.getByText("AMD Ryzen 7 9800X3D"));
+
+  // Un único control de vaciado: el del resumen.
+  expect(screen.queryByText("Limpiar todo")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Vaciar" }));
+
+  expect(useBuildStore.getState().build.cpu).toBeUndefined();
+  expect(screen.getByText("Build vaciada")).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Deshacer" }));
+
+  expect(useBuildStore.getState().build.cpu?.name).toBe("AMD Ryzen 7 9800X3D");
+  expect(screen.queryByText("Build vaciada")).not.toBeInTheDocument();
+});
+
+test("el montaje se activa desde una sola superficie", () => {
+  // El store es único para todo el fichero: otros tests ya lo dejaron activo.
+  useBuildStore.setState({ assemblyService: false });
+  render(<App />);
+
+  // El resumen refleja el servicio, pero el único control está en su caja.
+  const summary = screen.getByLabelText("Resumen de la build");
+  expect(within(summary).queryAllByRole("checkbox")).toHaveLength(0);
+
+  const assembly = screen.getByLabelText("Servicios adicionales");
+  const checkbox = assembly.querySelector("input[type='checkbox']");
+  expect(checkbox).not.toBeNull();
+
+  fireEvent.click(checkbox!);
+  expect(within(summary).getByText("30 €", { selector: ".pf-sum-price" })).toBeInTheDocument();
+});
+
+test("la tecla / enfoca el buscador del panel abierto", () => {
+  render(<App />);
+
+  openCategory("Placa base");
+  const input = screen.getByRole("searchbox", { name: /Buscar/i });
+  expect(input).not.toHaveFocus();
+
+  fireEvent.keyDown(document, { key: "/" });
+
+  expect(input).toHaveFocus();
 });
 
 test("búsqueda filtra opciones por texto", () => {

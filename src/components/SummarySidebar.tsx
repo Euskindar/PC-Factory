@@ -11,12 +11,11 @@ interface SummarySidebarProps {
 }
 
 export function SummarySidebar({ build }: SummarySidebarProps) {
-  const { removePart, clearBuild, assemblyService, setAssemblyService, setToast } = useBuildStore(
+  const { removePart, clearBuild, assemblyService, setToast } = useBuildStore(
     useShallow((s) => ({
       removePart: s.removePart,
       clearBuild: s.clearBuild,
       assemblyService: s.assemblyService,
-      setAssemblyService: s.setAssemblyService,
       setToast: s.setToast,
     })),
   );
@@ -137,16 +136,7 @@ export function SummarySidebar({ build }: SummarySidebarProps) {
           </div>
           <div className="pf-sum-body">
             <span className="pf-sum-cat">Servicios</span>
-            <span className="pf-sum-name">
-              <label className="pf-service-inline">
-                <input
-                  type="checkbox"
-                  checked={assemblyService}
-                  onChange={(e) => setAssemblyService(e.target.checked)}
-                />
-                {ASSEMBLY_SERVICE.name}
-              </label>
-            </span>
+            <span className="pf-sum-name">{ASSEMBLY_SERVICE.name}</span>
           </div>
           <div className="pf-sum-right">
             <span className="pf-sum-price">
@@ -164,14 +154,23 @@ export function SummarySidebar({ build }: SummarySidebarProps) {
           </span>
         </div>
 
+        {/* Sigue enfocable (explica el motivo al pulsar), pero AT lo anuncia
+            como no disponible mientras falten piezas. */}
         <button
           type="button"
           className={`pf-summary-pdf ${complete ? "" : "pf-summary-pdf-off"}`}
           onClick={handleDownload}
+          aria-disabled={!complete}
+          aria-describedby={complete ? undefined : "pf-pdf-hint"}
           title={complete ? "Descargar PDF" : "Completa la build para descargar"}
         >
           ⤓ Descargar PDF
         </button>
+        {!complete && (
+          <p className="pf-summary-pdf-hint" id="pf-pdf-hint">
+            Faltan {total - filled} {total - filled === 1 ? "pieza" : "piezas"} para exportar.
+          </p>
+        )}
 
         <div className="pf-sum-metrics">
           <div className="pf-metric">

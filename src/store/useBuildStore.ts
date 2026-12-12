@@ -12,6 +12,12 @@ export interface ToastState {
   message: string;
 }
 
+/** Build previa a un vaciado manual, para ofrecer «Deshacer». */
+export interface ClearedSnapshot {
+  build: BuildSelection;
+  assemblyService: boolean;
+}
+
 /** Piezas añadidas por enlace, indexadas por id. */
 export type CustomParts = Record<string, Part>;
 
@@ -43,6 +49,8 @@ export interface BuildState {
   openCategory: PartCategory | null;
   /** Piezas eliminadas por incompatibilidad (para avisar al usuario). */
   clearedParts: Part[];
+  /** Build vaciada a mano; `null` si no hay nada que deshacer. */
+  lastCleared: ClearedSnapshot | null;
   /** Cache de extracción: URL → datos leídos (válido 24 h). */
   urlCache: Record<string, UrlCacheEntry>;
   toast: ToastState | null;
@@ -53,6 +61,10 @@ export interface BuildState {
   selectPart: (part: Part) => void;
   removePart: (category: PartCategory) => void;
   clearBuild: () => void;
+  /** Restaura la build vaciada con el último «Vaciar» (aviso con Deshacer). */
+  undoClearBuild: () => void;
+  /** Cierra el aviso de deshacer sin restaurar nada. */
+  dismissUndo: () => void;
   /** Vacía la build y también los datos persistidos (piezas custom y
    *  precios corregidos): recuperación total tras un error de render. */
   clearUserData: () => void;
@@ -146,13 +158,14 @@ function selectWithCompatibility(
  */
 function clearedBuildState(): Pick<
   BuildState,
-  "build" | "assemblyService" | "openCategory" | "clearedParts"
+  "build" | "assemblyService" | "openCategory" | "clearedParts" | "lastCleared"
 > {
   return {
     build: {},
     assemblyService: false,
     openCategory: null,
     clearedParts: [],
+    lastCleared: null,
   };
 }
 
@@ -372,6 +385,7 @@ export const useBuildStore = create<BuildState>()(
       assemblyService: false,
       openCategory: null,
       clearedParts: [],
+      lastCleared: null,
       toast: null,
       catalogVersion: 0,
 
@@ -385,7 +399,32 @@ export const useBuildStore = create<BuildState>()(
           return { build: next, clearedParts: [] };
         }),
 
-      clearBuild: () => set(clearedBuildState()),
+      clearBuild: () =>
+        set((state) => {
+          // Un vaciado con piezas guarda la instantánea para el aviso de
+          // deshacer; vaciar una build ya vacía no ofrece nada que recuperar.
+          const hadContent =
+            state.assemblyService || CATEGORY_ORDER.some((category) => !!state.build[category]);
+          return {
+            ...clearedBuildState(),
+            lastCleared: hadContent
+              ? { build: state.build, assemblyService: state.assemblyService }
+              : null,
+          };
+        }),
+
+      undoClearBuild: () =>
+        set((state) =>
+          state.lastCleared
+            ? {
+                build: state.lastCleared.build,
+                assemblyService: state.lastCleared.assemblyService,
+                lastCleared: null,
+              }
+            : {},
+        ),
+
+      dismissUndo: () => set({ lastCleared: null }),
 
       clearUserData: () =>
         set({

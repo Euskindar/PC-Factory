@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, LazyMotion, domAnimation, m } from "framer-motion";
 import type { BuildSelection, Part, PartCategory } from "../types";
 import { CATEGORY_LABELS } from "../types";
@@ -97,6 +97,8 @@ export function PartBox({ category }: PartBoxProps) {
   const [filters, setFilters] = useState<Record<string, string>>({});
   // Referencia al botón de la caja: Escape devuelve el foco aquí.
   const toggleRef = useRef<HTMLButtonElement | null>(null);
+  // Referencia al buscador del panel: la tecla `/` lo enfoca.
+  const searchRef = useRef<HTMLInputElement | null>(null);
 
   // Altura real del contenido: el panel anima height, así al filtrar no
   // quedan opciones recortadas ni hueco vacío bajo la lista.
@@ -116,6 +118,28 @@ export function PartBox({ category }: PartBoxProps) {
 
   const selected = build[category];
   const open = openCategory === category;
+
+  // Atajo de mostrador: con un panel abierto, `/` lleva al buscador sin
+  // apartar las manos del teclado. Solo hay un panel, así que el listener
+  // activo es único; se ignora si ya se está escribiendo en un campo.
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target;
+      if (
+        target instanceof Element &&
+        target.closest("input, textarea, select, [contenteditable='true']")
+      ) {
+        return;
+      }
+      if (!searchRef.current) return;
+      event.preventDefault();
+      searchRef.current.focus();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [open]);
 
   // catalogVersion invalida el memo cuando el repositorio se sustituye
   // (hidratación TPU tras el primer render); el void lo "usa" para exhaustive-deps.
@@ -344,10 +368,12 @@ export function PartBox({ category }: PartBoxProps) {
                   </span>
                   <input
                     type="search"
+                    ref={searchRef}
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder={`Buscar ${CATEGORY_LABELS[category].toLowerCase()}...`}
                     aria-label={`Buscar ${CATEGORY_LABELS[category].toLowerCase()}`}
+                    aria-keyshortcuts="/"
                   />
                   {query && (
                     <button

@@ -13,18 +13,29 @@ import { SummarySidebar } from "./components/SummarySidebar";
 import heroLogo from "./assets/hero.png";
 
 export default function App() {
-  const { build, assemblyService, clearedParts, toast, dismissCleared, clearBuild, setToast } =
-    useBuildStore(
-      useShallow((s) => ({
-        build: s.build,
-        assemblyService: s.assemblyService,
-        clearedParts: s.clearedParts,
-        toast: s.toast,
-        dismissCleared: s.dismissCleared,
-        clearBuild: s.clearBuild,
-        setToast: s.setToast,
-      })),
-    );
+  const {
+    build,
+    assemblyService,
+    clearedParts,
+    lastCleared,
+    toast,
+    dismissCleared,
+    undoClearBuild,
+    dismissUndo,
+    setToast,
+  } = useBuildStore(
+    useShallow((s) => ({
+      build: s.build,
+      assemblyService: s.assemblyService,
+      clearedParts: s.clearedParts,
+      lastCleared: s.lastCleared,
+      toast: s.toast,
+      dismissCleared: s.dismissCleared,
+      undoClearBuild: s.undoClearBuild,
+      dismissUndo: s.dismissUndo,
+      setToast: s.setToast,
+    })),
+  );
 
   // Auto-descarta el aviso de incompatibilidades pasados unos segundos.
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -37,6 +48,19 @@ export default function App() {
       };
     }
   }, [clearedParts, dismissCleared]);
+
+  // La opción de deshacer un «Vaciar» caduca sola: no es un dato que el
+  // técnico quiera arrastrar de una consulta a la siguiente.
+  const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    if (lastCleared) {
+      if (undoTimer.current) clearTimeout(undoTimer.current);
+      undoTimer.current = setTimeout(() => dismissUndo(), 8000);
+      return () => {
+        if (undoTimer.current) clearTimeout(undoTimer.current);
+      };
+    }
+  }, [lastCleared, dismissUndo]);
 
   // El toast informativo (p. ej. build incompleta al exportar) se
   // autocierra; el de compatibilidad tiene su propio temporizador.
@@ -104,11 +128,6 @@ export default function App() {
                   bloquean automáticamente.
                 </p>
               </div>
-              {filled > 0 && (
-                <button type="button" className="pf-picker-clear" onClick={clearBuild}>
-                  Limpiar todo
-                </button>
-              )}
             </div>
 
             <div className="pf-boxes">
@@ -169,6 +188,37 @@ export default function App() {
                 className="pf-toast-close"
                 aria-label="Cerrar aviso"
                 onClick={dismissCleared}
+              >
+                ×
+              </button>
+            </m.div>
+          )}
+
+          {/* Vaciar ofrece deshacer: un clic no debe costar la build entera */}
+          {lastCleared && (
+            <m.div
+              key="undo-toast"
+              className="pf-toast pf-toast-info"
+              initial={{ opacity: 0, y: 24 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 24 }}
+              transition={{ duration: 0.3 }}
+            >
+              <span className="pf-toast-icon" aria-hidden="true">
+                ↺
+              </span>
+              <div className="pf-toast-body" role="status">
+                <strong>Build vaciada</strong>
+                <span>Puedes recuperar las piezas que había.</span>
+              </div>
+              <button type="button" className="pf-toast-action" onClick={undoClearBuild}>
+                Deshacer
+              </button>
+              <button
+                type="button"
+                className="pf-toast-close"
+                aria-label="Cerrar aviso"
+                onClick={dismissUndo}
               >
                 ×
               </button>

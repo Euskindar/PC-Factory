@@ -272,27 +272,6 @@ html {
   flex-wrap: wrap;
 }
 
-.pf-picker-clear {
-  background: transparent;
-  border: 1px solid var(--border);
-  color: var(--text-dim);
-  font-size: 0.72rem;
-  font-family: var(--font-mono);
-  letter-spacing: 0.04em;
-  padding: 8px 14px;
-  border-radius: 10px;
-  transition:
-    border-color 0.2s,
-    color 0.2s,
-    box-shadow 0.2s;
-}
-
-.pf-picker-clear:hover {
-  border-color: var(--err);
-  color: var(--err);
-  box-shadow: 0 0 14px rgba(248, 113, 113, 0.12);
-}
-
 .pf-picker-head h2 {
   font-size: 1.05rem;
   text-transform: uppercase;
@@ -979,6 +958,18 @@ html {
   color: var(--text-faint);
 }
 
+/* «Seleccionar» repetido en cada fila es ruido: solo aparece al apuntar o
+   enfocar. Reserva su espacio (opacidad, no display) para no mover la fila. */
+.pf-option .pf-pick-hint {
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.pf-option:hover .pf-pick-hint,
+.pf-option:focus-within .pf-pick-hint {
+  opacity: 1;
+}
+
 /* ────────────────────────── Render de la build ────────────────────────── */
 
 .pf-render {
@@ -1038,14 +1029,6 @@ html {
   display: block;
   width: 100%;
   height: auto;
-}
-
-.pf-render-hint {
-  fill: var(--text-faint);
-  font-family: var(--font-mono);
-  font-size: 9px;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
 }
 
 .pf-render-legend {
@@ -1237,55 +1220,6 @@ html {
   line-height: 1;
 }
 
-.pf-service-inline {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  cursor: pointer;
-  min-width: 0;
-  font-size: inherit;
-  font-weight: inherit;
-  color: inherit;
-}
-
-.pf-service-inline input[type="checkbox"] {
-  appearance: none;
-  flex-shrink: 0;
-  width: 16px;
-  height: 16px;
-  border-radius: 5px;
-  border: 1.5px solid var(--border);
-  background: var(--panel-2);
-  cursor: pointer;
-  position: relative;
-  transition:
-    border-color 0.2s,
-    background 0.2s,
-    box-shadow 0.2s;
-}
-
-.pf-service-inline input[type="checkbox"]:hover {
-  border-color: var(--accent);
-}
-
-.pf-service-inline input[type="checkbox"]:checked {
-  border-color: var(--accent);
-  background: var(--accent);
-  box-shadow: 0 0 10px var(--accent-glow);
-}
-
-.pf-service-inline input[type="checkbox"]:checked::after {
-  content: "✓";
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.6rem;
-  font-weight: 700;
-  color: #fff;
-}
-
 .pf-sum-right {
   display: flex;
   align-items: center;
@@ -1374,11 +1308,21 @@ html {
 
 .pf-summary-pdf-off {
   opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .pf-summary-pdf-off:hover {
   box-shadow: none;
   transform: none;
+}
+
+.pf-summary-pdf-hint {
+  margin: 8px 0 0;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.04em;
+  text-align: center;
+  color: var(--text-faint);
 }
 
 .pf-sum-metrics {
@@ -1712,6 +1656,30 @@ html {
   border-color: var(--text-dim);
 }
 
+/* Acción dentro del aviso (p. ej. «Deshacer» tras vaciar la build). */
+.pf-toast-action {
+  flex-shrink: 0;
+  padding: 5px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(139, 92, 246, 0.55);
+  background: rgba(139, 92, 246, 0.12);
+  color: var(--edge);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.pf-toast-action:hover,
+.pf-toast-action:focus-visible {
+  background: rgba(139, 92, 246, 0.24);
+}
+
+/* Dos avisos a la vez (compatibilidad + deshacer): se apilan, no se pisan. */
+.pf-toast + .pf-toast {
+  bottom: 92px;
+}
+
 /* Variante info (azul violeta suave) frente al base (aviso naranja). */
 .pf-toast-info {
   border-color: rgba(139, 92, 246, 0.45);
@@ -1981,8 +1949,8 @@ html {
   margin: 0 0 14px;
   padding: 10px 12px;
   background: rgba(248, 113, 113, 0.08);
-  border-left: 2px solid var(--err);
-  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+  border: 1px solid rgba(248, 113, 113, 0.32);
+  border-radius: var(--r-sm);
   font-size: 0.8rem;
   color: var(--err);
 }
@@ -2051,8 +2019,8 @@ html {
   margin: 0 0 14px;
   padding: 8px 12px;
   background: rgba(251, 146, 60, 0.08);
-  border-left: 2px solid var(--warn);
-  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+  border: 1px solid rgba(251, 146, 60, 0.32);
+  border-radius: var(--r-sm);
   font-size: 0.78rem;
   color: var(--text-dim);
 }
