@@ -12,10 +12,10 @@ export function AnimatedHills() {
     const reducedQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     let reduced = reducedQuery.matches;
     const layers = [
-      { amp: 0.09, freq: 2.0, speed: 0.6, base: 0.8, color: "20,16,42", alpha: 0.6 },
-      { amp: 0.07, freq: 3.2, speed: 1.0, base: 0.84, color: "76,48,155", alpha: 0.3 },
-      { amp: 0.05, freq: 5.0, speed: 1.6, base: 0.88, color: "139,92,246", alpha: 0.2 },
-      { amp: 0.04, freq: 8.0, speed: 2.4, base: 0.92, color: "167,139,250", alpha: 0.12 },
+      { amp: 0.09, freq: 2.0, speed: 0.6, base: 0.8, color: "16,19,24", alpha: 0.55 },
+      { amp: 0.07, freq: 3.2, speed: 1.0, base: 0.84, color: "34,38,45", alpha: 0.32 },
+      { amp: 0.05, freq: 5.0, speed: 1.6, base: 0.88, color: "242,163,60", alpha: 0.035 },
+      { amp: 0.04, freq: 8.0, speed: 2.4, base: 0.92, color: "233,230,225", alpha: 0.02 },
     ];
 
     let width = 0;

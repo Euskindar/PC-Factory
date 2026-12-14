@@ -7,9 +7,9 @@ import type { ProductDraft } from "./types";
 /** Acento por categoría, alineado con el catálogo local. */
 const ACCENTS: Record<PartCategory, string> = {
   cpu: "#2e7df6",
-  motherboard: "#d06bff",
+  motherboard: "#c9734a",
   gpu: "#76b900",
-  ram: "#b0b7ff",
+  ram: "#9fb3c8",
   storage: "#4cc9f0",
   psu: "#c9a86a",
   case: "#ff5c35",

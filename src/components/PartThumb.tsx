@@ -94,19 +94,19 @@ export function PartThumb({
       role="img"
       aria-hidden="true"
       className="part-thumb"
-      style={{ background: "radial-gradient(120% 120% at 30% 20%, #1a1a26 0%, #0b0b12 70%)" }}
+      style={{ background: "radial-gradient(120% 120% at 30% 20%, #1a1e24 0%, #0c0e12 70%)" }}
     >
       {renderShape(category, accent)}
       {label && (
         <g>
-          <rect x={2} y={52} width={60} height={11} rx={3} fill="#0b0b12" opacity={0.82} />
+          <rect x={2} y={52} width={60} height={11} rx={3} fill="#0c0e12" opacity={0.82} />
           <text
             x={32}
             y={60.2}
             textAnchor="middle"
             fontSize={label.length <= 4 ? 9 : label.length <= 8 ? 7.4 : 6}
             fontFamily="'JetBrains Mono', monospace"
-            fill="#e8e8f2"
+            fill="#ede8e0"
             fontWeight="bold"
             letterSpacing="0.3"
           >
@@ -139,23 +139,23 @@ function renderShape(category: PartCategory, accent: string) {
   }
 }
 
-const EDGE = "#e8e8f2";
+const EDGE = "#ede8e0";
 
 function CpuShape({ accent }: { accent: string }) {
   return (
     <g>
       {/* Pines */}
       {[14, 22, 30, 38, 46, 54].map((x) => (
-        <rect key={`top-${x}`} x={x} y={8} width={2} height={5} fill="#3f3f52" />
+        <rect key={`top-${x}`} x={x} y={8} width={2} height={5} fill="#4a505a" />
       ))}
       {[14, 22, 30, 38, 46, 54].map((x) => (
-        <rect key={`bot-${x}`} x={x} y={51} width={2} height={5} fill="#3f3f52" />
+        <rect key={`bot-${x}`} x={x} y={51} width={2} height={5} fill="#4a505a" />
       ))}
       {[14, 22, 30, 38, 46, 54].map((y) => (
-        <rect key={`l-${y}`} x={8} y={y} width={5} height={2} fill="#3f3f52" />
+        <rect key={`l-${y}`} x={8} y={y} width={5} height={2} fill="#4a505a" />
       ))}
       {[14, 22, 30, 38, 46, 54].map((y) => (
-        <rect key={`r-${y}`} x={51} y={y} width={5} height={2} fill="#3f3f52" />
+        <rect key={`r-${y}`} x={51} y={y} width={5} height={2} fill="#4a505a" />
       ))}
       {/* Disipador */}
       <rect
@@ -164,11 +164,11 @@ function CpuShape({ accent }: { accent: string }) {
         width={36}
         height={38}
         rx={5}
-        fill="#15151f"
+        fill="#191c22"
         stroke={EDGE}
         strokeWidth={1.2}
       />
-      <rect x={18} y={17} width={28} height={30} rx={3} fill="#1f1f2e" />
+      <rect x={18} y={17} width={28} height={30} rx={3} fill="#242830" />
       {/* Die */}
       <rect x={23} y={22} width={18} height={18} rx={2} fill={accent} opacity={0.9} />
       <rect x={23} y={22} width={18} height={9} rx={2} fill="#ffffff" opacity={0.18} />
@@ -185,7 +185,7 @@ function MotherboardShape({ accent }: { accent: string }) {
         width={44}
         height={44}
         rx={4}
-        fill="#101621"
+        fill="#12161c"
         stroke={EDGE}
         strokeWidth={1.2}
       />
@@ -196,7 +196,7 @@ function MotherboardShape({ accent }: { accent: string }) {
         width={16}
         height={16}
         rx={2}
-        fill="#1b2434"
+        fill="#1b2029"
         stroke={accent}
         strokeWidth={1.4}
       />
@@ -208,14 +208,14 @@ function MotherboardShape({ accent }: { accent: string }) {
       <rect x={14} y={38} width={26} height={3} rx={1.5} fill={accent} opacity={0.6} />
       <rect x={14} y={44} width={26} height={3} rx={1.5} fill={accent} opacity={0.35} />
       {/* VRM + chipset */}
-      <rect x={14} y={14} width={10} height={6} rx={1} fill="#2a3448" />
+      <rect x={14} y={14} width={10} height={6} rx={1} fill="#2e343d" />
       <rect
         x={30}
         y={36}
         width={12}
         height={12}
         rx={2}
-        fill="#202a3c"
+        fill="#222833"
         stroke={EDGE}
         strokeWidth={0.8}
       />
@@ -226,7 +226,7 @@ function MotherboardShape({ accent }: { accent: string }) {
 function GpuShape({ accent }: { accent: string }) {
   const fan = (cx: number) => (
     <g>
-      <circle cx={cx} cy={31} r={9.5} fill="#0d1117" stroke={EDGE} strokeWidth={1.2} />
+      <circle cx={cx} cy={31} r={9.5} fill="#0e1116" stroke={EDGE} strokeWidth={1.2} />
       <circle cx={cx} cy={31} r={6} fill="none" stroke={accent} strokeWidth={1.4} />
       <circle cx={cx} cy={31} r={2.2} fill={accent} />
       {[45, 135, 225].map((a) => (
@@ -252,7 +252,7 @@ function GpuShape({ accent }: { accent: string }) {
         width={52}
         height={22}
         rx={4}
-        fill="#15151f"
+        fill="#191c22"
         stroke={EDGE}
         strokeWidth={1.2}
       />
@@ -261,7 +261,7 @@ function GpuShape({ accent }: { accent: string }) {
       {fan(44)}
       {/* Conector */}
       <rect x={6} y={43} width={14} height={4} rx={1} fill={accent} opacity={0.8} />
-      <rect x={6} y={16} width={46} height={4} rx={2} fill="#26263a" />
+      <rect x={6} y={16} width={46} height={4} rx={2} fill="#2a2f38" />
     </g>
   );
 }
@@ -275,12 +275,12 @@ function RamShape({ accent }: { accent: string }) {
         width={28}
         height={40}
         rx={3}
-        fill="#15151f"
+        fill="#191c22"
         stroke={EDGE}
         strokeWidth={1.2}
       />
       {/* Heatsink */}
-      <rect x={18} y={12} width={28} height={30} rx={2} fill="#1d1d2c" />
+      <rect x={18} y={12} width={28} height={30} rx={2} fill="#21262e" />
       <rect x={18} y={12} width={28} height={30} rx={2} fill="url(#ramStripes)" />
       <defs>
         <pattern
@@ -298,9 +298,9 @@ function RamShape({ accent }: { accent: string }) {
       <rect x={21} y={15} width={22} height={2.5} rx={1} fill={accent} />
       {/* Patillas */}
       {[21, 26, 31, 36, 41].map((x) => (
-        <rect key={x} x={x} y={50} width={2.5} height={4} fill="#8a8aa3" />
+        <rect key={x} x={x} y={50} width={2.5} height={4} fill="#9aa0a8" />
       ))}
-      <rect x={28} y={49.5} width={4} height={4.5} fill="#0b0b12" />
+      <rect x={28} y={49.5} width={4} height={4.5} fill="#0c0e12" />
     </g>
   );
 }
@@ -316,7 +316,7 @@ function StorageShape({ accent }: { accent: string }) {
           width={44}
           height={16}
           rx={3}
-          fill="#15151f"
+          fill="#191c22"
           stroke={EDGE}
           strokeWidth={1.2}
         />
@@ -324,7 +324,7 @@ function StorageShape({ accent }: { accent: string }) {
         <rect x={31} y={27} width={14} height={10} rx={1.5} fill={accent} opacity={0.55} />
         <rect x={10} y={24} width={44} height={5} rx={2} fill="#ffffff" opacity={0.07} />
         {/* Notch */}
-        <rect x={46} y={40} width={4} height={3} fill="#0b0b12" />
+        <rect x={46} y={40} width={4} height={3} fill="#0c0e12" />
       </g>
     </g>
   );
@@ -339,12 +339,12 @@ function PsuShape({ accent }: { accent: string }) {
         width={44}
         height={36}
         rx={5}
-        fill="#15151f"
+        fill="#191c22"
         stroke={EDGE}
         strokeWidth={1.2}
       />
       {/* Ventilador */}
-      <circle cx={32} cy={32} r={11} fill="#0d1117" stroke={accent} strokeWidth={1.4} />
+      <circle cx={32} cy={32} r={11} fill="#0e1116" stroke={accent} strokeWidth={1.4} />
       <circle cx={32} cy={32} r={3} fill={accent} />
       {[0, 60, 120, 180, 240, 300].map((a) => (
         <line
@@ -360,8 +360,8 @@ function PsuShape({ accent }: { accent: string }) {
         />
       ))}
       {/* Cables */}
-      <rect x={12} y={50} width={6} height={4} rx={1} fill="#3f3f52" />
-      <rect x={20} y={50} width={6} height={4} rx={1} fill="#3f3f52" />
+      <rect x={12} y={50} width={6} height={4} rx={1} fill="#4a505a" />
+      <rect x={20} y={50} width={6} height={4} rx={1} fill="#4a505a" />
     </g>
   );
 }
@@ -376,7 +376,7 @@ function CaseShape({ accent }: { accent: string }) {
         stroke={EDGE}
         strokeWidth={1.2}
       />
-      <path d="M16 10 L46 10 L52 16 L22 16 Z" fill="#1e1e2c" />
+      <path d="M16 10 L46 10 L52 16 L22 16 Z" fill="#222730" />
       {/* Panel de vidrio */}
       <rect
         x={24}
@@ -384,7 +384,7 @@ function CaseShape({ accent }: { accent: string }) {
         width={22}
         height={32}
         rx={2}
-        fill="#0d0d14"
+        fill="#0e1116"
         stroke={accent}
         strokeWidth={1}
         opacity={0.9}
@@ -404,13 +404,13 @@ function CoolerShape({ accent }: { accent: string }) {
     <g>
       {/* Torre de aletas */}
       {[14, 18, 22, 26, 30, 34, 38, 42].map((y) => (
-        <rect key={y} x={22} y={y} width={20} height={2.4} rx={1} fill="#2b2b3e" />
+        <rect key={y} x={22} y={y} width={20} height={2.4} rx={1} fill="#2f353e" />
       ))}
       {/* Heatpipes */}
-      <path d="M26 46 C 26 14, 38 14, 38 46" fill="none" stroke="#8a8aa3" strokeWidth={2.4} />
-      <path d="M32 46 C 32 18, 44 18, 44 46" fill="none" stroke="#8a8aa3" strokeWidth={2.4} />
+      <path d="M26 46 C 26 14, 38 14, 38 46" fill="none" stroke="#9aa0a8" strokeWidth={2.4} />
+      <path d="M32 46 C 32 18, 44 18, 44 46" fill="none" stroke="#9aa0a8" strokeWidth={2.4} />
       {/* Ventilador frontal: anillo + 5 palas curvas (estilo fan) */}
-      <circle cx={32} cy={31} r={11.5} fill="#0d1117" stroke={accent} strokeWidth={1.4} />
+      <circle cx={32} cy={31} r={11.5} fill="#0e1116" stroke={accent} strokeWidth={1.4} />
       <circle
         cx={32}
         cy={31}

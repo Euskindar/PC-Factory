@@ -375,7 +375,7 @@ export function PartUrlInput({ category }: { category: PartCategory }) {
                         <PartThumb
                           category={category}
                           image={activeDraft.brand?.toLowerCase() ?? ""}
-                          accent="#8b5cf6"
+                          accent="#f2a33c"
                           size={44}
                           imageUrl={activeDraft.imageUrl}
                           brand={activeDraft.brand}

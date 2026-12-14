@@ -292,7 +292,7 @@ export function PartBox({ category }: PartBoxProps) {
               />
             ) : (
               <div className="pf-box-thumb-empty" aria-hidden="true">
-                <PartThumb category={category} image="" accent="#3f3f52" />
+                <PartThumb category={category} image="" accent="#4a505a" />
               </div>
             )}
           </div>

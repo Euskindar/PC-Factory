@@ -30,10 +30,10 @@ export function AssemblyBox() {
 
         <span className="pf-box-thumb pf-service-thumb" aria-hidden="true">
           <svg viewBox="0 0 48 48" className="part-thumb">
-            <rect x="0" y="0" width="48" height="48" rx="10" fill="#171722" />
+            <rect x="0" y="0" width="48" height="48" rx="10" fill="#191c22" />
             {/* Llave inglesa estilizada */}
             <g
-              stroke={assemblyService ? "#a78bfa" : "#5f5f78"}
+              stroke={assemblyService ? "#ffc271" : "#7d838c"}
               strokeWidth="2.6"
               fill="none"
               strokeLinecap="round"
@@ -43,7 +43,7 @@ export function AssemblyBox() {
                 cx="17"
                 cy="17"
                 r="2.6"
-                fill={assemblyService ? "#a78bfa" : "#5f5f78"}
+                fill={assemblyService ? "#ffc271" : "#7d838c"}
                 stroke="none"
               />
               <path d="M22 22 L34 34" />

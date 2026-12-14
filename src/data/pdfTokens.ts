@@ -11,14 +11,14 @@
  */
 
 const FALLBACK = {
-  accent: "#8b5cf6",
-  accentSoft: "#efeafe",
-  ink: "#1c1c26",
-  dim: "#6b6b80",
-  faint: "#9a9ab0",
-  line: "#e2e2ec",
-  headBg: "#f5f5fa",
-  zebra: "#fafafd",
+  accent: "#b4701a",
+  accentSoft: "#fdf1e2",
+  ink: "#221f1a",
+  dim: "#6d675e",
+  faint: "#9c968c",
+  line: "#e3ddd2",
+  headBg: "#f6f1e8",
+  zebra: "#fbf8f2",
 };
 
 export interface PdfTokens {

@@ -14,8 +14,8 @@ export default defineConfig({
         start_url: ".",
         display: "standalone",
         lang: "es",
-        background_color: "#000000",
-        theme_color: "#000000",
+        background_color: "#0f1114",
+        theme_color: "#0f1114",
         icons: [
           {
             // La ruta es relativa a la base del sitio; Vite copia public/*

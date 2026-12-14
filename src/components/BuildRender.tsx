@@ -35,12 +35,12 @@ export function BuildRender({ build }: BuildRenderProps) {
         >
           <defs>
             <linearGradient id="caseGlow" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#8b5cf6" stopOpacity="0.5" />
-              <stop offset="1" stopColor="#8b5cf6" stopOpacity="0" />
+              <stop offset="0" stopColor="#f2a33c" stopOpacity="0.5" />
+              <stop offset="1" stopColor="#f2a33c" stopOpacity="0" />
             </linearGradient>
             <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0" stopColor="#ffffff" stopOpacity="0.10" />
-              <stop offset="1" stopColor="#8b5cf6" stopOpacity="0.04" />
+              <stop offset="1" stopColor="#f2a33c" stopOpacity="0.04" />
             </linearGradient>
           </defs>
 
@@ -55,8 +55,8 @@ export function BuildRender({ build }: BuildRenderProps) {
               width="280"
               height="336"
               rx="18"
-              fill="#101018"
-              stroke={cs ? "#e8e8f2" : "#3f3f52"}
+              fill="#12151b"
+              stroke={cs ? "#ede8e0" : "#4a505a"}
               strokeWidth={2}
               strokeDasharray={cs ? undefined : "6 6"}
             />
@@ -67,7 +67,7 @@ export function BuildRender({ build }: BuildRenderProps) {
               width="280"
               height="4"
               rx="2"
-              fill={cs ? "#e8e8f2" : "#3f3f52"}
+              fill={cs ? "#ede8e0" : "#4a505a"}
               opacity="0.8"
             />
             {/* Glow interior inferior */}
@@ -80,7 +80,7 @@ export function BuildRender({ build }: BuildRenderProps) {
               height="290"
               rx="10"
               fill="url(#glass)"
-              stroke="#2a2a38"
+              stroke="#2f353e"
               strokeWidth="1"
             />
           </g>
@@ -109,11 +109,11 @@ export function BuildRender({ build }: BuildRenderProps) {
             cy="52"
             r="9"
             fill="none"
-            stroke={cs ? "#8b5cf6" : "#3f3f52"}
+            stroke={cs ? "#f2a33c" : "#4a505a"}
             strokeWidth="1.4"
             strokeDasharray={cs ? undefined : "3 3"}
           />
-          <circle cx="286" cy="52" r="3" fill={cs ? "#8b5cf6" : "#3f3f52"} />
+          <circle cx="286" cy="52" r="3" fill={cs ? "#f2a33c" : "#4a505a"} />
         </svg>
       </div>
 
@@ -149,7 +149,7 @@ interface PresentProps {
 }
 
 function Motherboard({ x, y, present, accent }: PresentProps & { x: number; y: number }) {
-  const stroke = present ? (accent ?? "#8b5cf6") : "#3f3f52";
+  const stroke = present ? (accent ?? "#f2a33c") : "#4a505a";
   return (
     <g>
       <rect
@@ -158,7 +158,7 @@ function Motherboard({ x, y, present, accent }: PresentProps & { x: number; y: n
         width="212"
         height="180"
         rx="8"
-        fill={present ? "#12161f" : "transparent"}
+        fill={present ? "#13171d" : "transparent"}
         stroke={stroke}
         strokeWidth={1.6}
         strokeDasharray={present ? undefined : "5 5"}
@@ -179,8 +179,8 @@ function Motherboard({ x, y, present, accent }: PresentProps & { x: number; y: n
             width="26"
             height="26"
             rx="3"
-            fill="#1b2331"
-            stroke="#2a3448"
+            fill="#1b2029"
+            stroke="#2e343d"
             strokeWidth="1"
           />
         </>
@@ -211,8 +211,8 @@ function CoolerGroup({
         width="44"
         height="44"
         rx="5"
-        fill={cpuPresent ? "#1c1c2a" : "transparent"}
-        stroke={cpuPresent ? cpu.accent : "#3f3f52"}
+        fill={cpuPresent ? "#1d2128" : "transparent"}
+        stroke={cpuPresent ? cpu.accent : "#4a505a"}
         strokeWidth={1.6}
         strokeDasharray={cpuPresent ? undefined : "4 4"}
       />
@@ -228,8 +228,8 @@ function CoolerGroup({
           width="52"
           height="26"
           rx="5"
-          fill={coolerPresent ? "#17171f" : "transparent"}
-          stroke={coolerPresent ? cooler.accent : "#3f3f52"}
+          fill={coolerPresent ? "#1a1d23" : "transparent"}
+          stroke={coolerPresent ? cooler.accent : "#4a505a"}
           strokeWidth={1.5}
           strokeDasharray={coolerPresent ? undefined : "4 4"}
         />
@@ -252,7 +252,7 @@ function CoolerGroup({
 }
 
 function RamGroup({ x, y, present, accent }: PresentProps & { x: number; y: number }) {
-  const stroke = present ? (accent ?? "#38bdf8") : "#3f3f52";
+  const stroke = present ? (accent ?? "#38bdf8") : "#4a505a";
   return (
     <g>
       {[0, 12, 24, 36].map((dx, i) => (
@@ -263,8 +263,8 @@ function RamGroup({ x, y, present, accent }: PresentProps & { x: number; y: numb
           width="7"
           height="52"
           rx="2"
-          fill={present ? (i % 2 === 0 ? stroke : "#2a2a3e") : "transparent"}
-          stroke={present ? stroke : "#3f3f52"}
+          fill={present ? (i % 2 === 0 ? stroke : "#2f353e") : "transparent"}
+          stroke={present ? stroke : "#4a505a"}
           strokeWidth={1.2}
           strokeDasharray={present ? undefined : "3 3"}
           opacity={present ? 0.95 : 1}
@@ -275,7 +275,7 @@ function RamGroup({ x, y, present, accent }: PresentProps & { x: number; y: numb
 }
 
 function GpuBar({ x, y, present, accent }: PresentProps & { x: number; y: number }) {
-  const stroke = present ? (accent ?? "#76b900") : "#3f3f52";
+  const stroke = present ? (accent ?? "#76b900") : "#4a505a";
   return (
     <g>
       <rect
@@ -284,7 +284,7 @@ function GpuBar({ x, y, present, accent }: PresentProps & { x: number; y: number
         width="186"
         height="34"
         rx="5"
-        fill={present ? "#15151f" : "transparent"}
+        fill={present ? "#191c22" : "transparent"}
         stroke={stroke}
         strokeWidth={1.6}
         strokeDasharray={present ? undefined : "5 5"}
@@ -305,7 +305,7 @@ function GpuBar({ x, y, present, accent }: PresentProps & { x: number; y: number
 }
 
 function StorageBar({ x, y, present, accent }: PresentProps & { x: number; y: number }) {
-  const stroke = present ? (accent ?? "#5ea8ff") : "#3f3f52";
+  const stroke = present ? (accent ?? "#5ea8ff") : "#4a505a";
   return (
     <g>
       <rect
@@ -314,7 +314,7 @@ function StorageBar({ x, y, present, accent }: PresentProps & { x: number; y: nu
         width="88"
         height="16"
         rx="3"
-        fill={present ? "#15151f" : "transparent"}
+        fill={present ? "#191c22" : "transparent"}
         stroke={stroke}
         strokeWidth={1.4}
         strokeDasharray={present ? undefined : "4 4"}
@@ -330,7 +330,7 @@ function StorageBar({ x, y, present, accent }: PresentProps & { x: number; y: nu
 }
 
 function PsuBox({ x, y, present, accent }: PresentProps & { x: number; y: number }) {
-  const stroke = present ? (accent ?? "#38bdf8") : "#3f3f52";
+  const stroke = present ? (accent ?? "#38bdf8") : "#4a505a";
   return (
     <g>
       <rect
@@ -339,7 +339,7 @@ function PsuBox({ x, y, present, accent }: PresentProps & { x: number; y: number
         width="100"
         height="58"
         rx="7"
-        fill={present ? "#14141e" : "transparent"}
+        fill={present ? "#171a20" : "transparent"}
         stroke={stroke}
         strokeWidth={1.6}
         strokeDasharray={present ? undefined : "5 5"}

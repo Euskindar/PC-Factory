@@ -142,9 +142,9 @@ function brandAccent(brand: string, category: PartCategory): string {
   if (b.includes("samsung")) return "#2d7ff9";
   if (b.includes("western") || b.includes("wd")) return "#1a73e8";
   if (b.includes("crucial") || b.includes("micron")) return "#4f8cff";
-  if (category === "storage") return "#7c3aed";
-  if (category === "gpu") return "#8b5cf6";
-  return "#a78bfa";
+  if (category === "storage") return "#9aa0a8";
+  if (category === "gpu") return "#9aa0a8";
+  return "#9aa0a8";
 }
 
 /**
