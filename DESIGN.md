@@ -99,7 +99,7 @@ components:
 
 PC Factory es una herramienta de mesa para un técnico de tienda que cierra un presupuesto delante del cliente. El mundo visual es el de un banco de trabajo industrial: superficie de grafito neutro, juntas de 1 px como rebordes de panel y una única señal ámbar que solo se enciende en lo que decide o cuesta dinero. No hay neón, ni halos, ni degradados decorativos; la jerarquía sale del contraste tipográfico y de la regla, no de la luz.
 
-El encabezado, las cajas de selección y el resumen lateral comparten el mismo vocabulario: paneles planos con borde hairline, etiquetas en mono espaciado en mayúsculas, nombres de pieza en Barlow Condensed y cifras siempre en mono. Las piezas dibujadas (miniaturas SVG, render de la build, colinas del fondo) usan la misma paleta de grafito con acentos ámbar apagados, de modo que la ilustración no compite con el dato.
+El encabezado, el rail de categorías, el selector central y el resumen lateral comparten el mismo vocabulario: paneles planos con borde hairline, etiquetas en mono espaciado en mayúsculas, nombres de pieza en Barlow Condensed y cifras siempre en mono. Las piezas dibujadas (miniaturas SVG, render de la build, colinas del fondo) usan la misma paleta de grafito con acentos ámbar apagados, de modo que la ilustración no compite con el dato.
 
 **Key Characteristics:**
 - Grafito neutro (#0f1114 a #1f242c) sin tinte violeta ni glow de fondo.
@@ -149,7 +149,7 @@ Paleta de taller: grafito frío-neutro, papel cálido para texto y un único ám
 ### Hierarchy
 - **Display** (700, 1.35rem, line-height 1.1, tracking 0.08em, mayúsculas): título del logo en cabecera.
 - **Headline** (600, 1.05–1.15rem, line-height 1, tracking 0.1em, mayúsculas): títulos de columna («elige tus componentes»), cabecera de rendimiento y de resumen.
-- **Title** (600, 0.85rem, tracking 0.02em): nombre de opción y nombre de pieza en resumen y caja.
+- **Title** (600, 0.85rem, tracking 0.02em): nombre de opción, nombre de pieza en el rail y título de la pieza en la cabecera del selector.
 - **Body** (400, 0.8–0.85rem, line-height 1.4, máx. 52ch en ayudas): descripciones, subtextos y estados vacíos.
 - **Label-Mono** (400–600, 0.58–0.75rem, tracking 0.12–0.18em, mayúsculas): categorías de pieza, etiquetas de estadística, precios, metadatos y chips.
 - **Figure** (600, 1.25–1.5rem, mono): importe total del presupuesto y contadores de cabecera.
@@ -160,14 +160,31 @@ Paleta de taller: grafito frío-neutro, papel cálido para texto y un único ám
 - Rail de categorías: una tarjeta por categoría (miniatura 40 px, rótulo mono, nombre en Barlow Condensed o «Sin seleccionar», precio en mono ámbar y botón `×` para quitar la pieza, sello `✓`/`+`) más la fila de servicios (montaje) con checkbox; la cabecera del rail lleva contador y «Vaciar». Toda la selección, precios, eliminación y vaciado viven en esta columna. La categoría activa se marca con `aria-current`, borde ámbar y anillo de 1 px; pulsarla de nuevo cierra el selector. Solo hay una categoría activa a la vez.
 - Selector central: un único panel para la categoría activa (cabecera con pieza/precio/quitar, alta por URL, búsqueda, filtros y opciones); sin categoría activa muestra estado vacío y acceso rápido a las ocho categorías. Elegir una pieza no cierra el panel.
 - Resumen lateral sin lista de componentes: solo progreso, total multi-moneda, PDF con aviso de piezas faltantes, barra de carga de la fuente y tarjeta de compatibilidad con 6 checks estructurados (icono + texto en `--ok`/`--warn`/`--err`).
-- Tablet y móvil (`max-width: 1080px` y `max-width: 760px`): las columnas se apilan y el rail pasa a barra horizontal desplazable; cabecera y estadísticas pasan a fila con scroll si no caben.
+- Tablet y móvil (`max-width: 1080px` y `max-width: 760px`): las columnas se apilan; la cabecera del rail (contador + Vaciar) sigue visible y la lista de categorías pasa a scroll horizontal, con el servicio y el resumen debajo; cabecera y estadísticas se compactan.
 - Ritmo de espaciado en múltiplos de 2: 4/6/8/10/12/14/16 px dentro de componentes, 18–22 px de padding de panel y 32 px entre secciones.
+
+### Dinámica de interfaz
+
+- **Una sola categoría activa.** `openCategory` fija la categoría mostrada en el selector central; el rail alterna (pulsar la activa la cierra) y `aria-current` marca la tarjeta activa. El resumen no cambia la categoría ni duplica controles.
+- **Elegir no cierra.** Seleccionar una pieza desde el selector mantiene el panel abierto para comparar o cambiar; quitar la pieza (`×` del rail o de la cabecera del selector) deja la categoría vacía sin cerrar el panel.
+- **Responsabilidad única por columna.** Izquierda: seleccionar, ver precio, editar precio en la opción, quitar pieza, vaciar la build (con «Deshacer») y activar el servicio de montaje (checkbox único). Centro: render compacto + selector de la categoría activa (URL, búsqueda con `/`, filtros, piezas custom y opciones incompatibles bloqueadas). Derecha: solo lectura — progreso, total multi-moneda, PDF, carga de la fuente y seis checks de compatibilidad (`getCompatibilityChecks`).
+- **Estados sin depender del color.** Icono + texto (`✓`, `○`, `+`, `✕` con texto para lectores de pantalla), `aria-disabled` + descripción en el PDF incompleto, `role="progressbar"` en progreso y carga de la fuente y etiquetas accesibles específicas en cada acción de quitar.
+- **Una sola fuente de compatibilidad.** El motor `src/data/compatibility.ts` alimenta el bloqueo de opciones, el saneo de la selección y los checks del resumen; no hay reglas duplicadas en la UI.
+
+### Fases del rediseño
+
+1. **Fase 1 — Reestructuración (completada, rama `feature/layout-fase1`)**: layout rail/centro/resumen, selector único, precios/quitar/vaciar en el rail, resumen de solo lectura, tarjeta de compatibilidad y tests asociados.
+2. **Fase 2 — Responsive y ergonomía (pendiente)**: render sticky en escritorio, rail como chips horizontales en ≤1080 px, cabecera compacta + rail horizontal sticky + resumen/compatibilidad colapsables en ≤760 px, manteniendo total y PDF visibles y sin duplicar controles.
+3. **Fase 3 — Nombre del presupuesto y JSON local (pendiente)**: nombre editable y persistido, visible en PDF y exportación; export/import JSON versionado 100 % local (sin CSV, sin enlaces externos, sin backend), con validación, confirmación y «Deshacer» al reemplazar.
+4. **Fase 4 — Verificación y cierre (pendiente)**: lint, tsc, tests, build, revisión visual 1440/1080/768/390, `audit:a11y` cuando haya Chrome, documentación sincronizada y push a `develop` con gate OCR y confirmación explícita.
+
+El detalle de alcance y criterios está en [`docs/layout-phases.md`](docs/layout-phases.md) y las pruebas actuales y planificadas en [`docs/test-plan.md`](docs/test-plan.md).
 
 ## Elevation & Depth
 Sistema plano con capas tonales (900 → 850 → 800 → 750 → 700) y bordes de 1 px. Solo se permiten tres sombras, todas negras y funcionales, más el anillo de foco ámbar.
 
 **Shadow Vocabulary**
-- `0 0 0 1px rgba(242, 163, 60, 0.25), 0 8px 24px rgba(0, 0, 0, 0.5)`: caja de selección abierta (foco estructural).
+- `0 0 0 1px rgba(242, 163, 60, 0.25), 0 8px 24px rgba(0, 0, 0, 0.5)`: selector activo (foco estructural).
 - `0 6px 18px rgba(0, 0, 0, 0.45)`: panel flotante de filtros/resumen cuando se despega.
 - `0 4px 12px rgba(0, 0, 0, 0.45)`: controles flotantes menores (menú de búsqueda, avisos).
 - `inset 0 1px 0 rgba(233, 230, 225, 0.04)`: brillo de arista superior en opción seleccionada.
@@ -176,15 +193,15 @@ Sistema plano con capas tonales (900 → 850 → 800 → 750 → 700) y bordes d
 **The Flat-by-Default Rule.** Si dos superficies se distinguen con un borde o un escalón de grafito, no se añade sombra.
 
 ## Shapes
-- Radios cortos y consistentes: `--r-lg: 8px` (paneles, cajas, botón primario, filas de resumen), `--r-md: 6px` (opciones, campos, botón fantasma, checkbox), `--r-sm: 4px` (campos de precio, botones de URL).
+- Radios cortos y consistentes: `--r-lg: 8px` (tarjetas del rail, paneles, selector, resumen, botón primario), `--r-md: 6px` (opciones, campos, botón fantasma, checkbox, quitar), `--r-sm: 4px` (campos de precio, botones de URL).
 - Píldora `999px` solo para chips de metadatos, etiqueta de versión y badges de estado; `50%` para puntos y orbes.
 - Bordes siempre de 1 px en `--border` o `--border-soft`; la selección añade un riel izquierdo de 2 px en ámbar.
 - La única forma «recortada» es el marco del render y las miniaturas (`overflow: hidden` con radio de 8 px); sin esquinas asimétricas ni clip-path decorativos.
-- Línea de acento superior en cajas y paneles abiertos mediante `::before` de 2 px con degradado que se apaga en los extremos.
+- Línea de acento superior en el selector central y paneles destacados mediante `::before` de 2 px con degradado que se apaga en los extremos.
 
 ## Components
 - **Primary button** (PDF, confirmar URL): sólido ámbar, texto Amber Ink, mono 600, radio 8 px (PDF, ancho completo, 10×14 px) o 4 px (confirmar URL, 7×18 px). Hover oscurece el borde y eleva el brillo; disabled baja opacidad y quita cursor.
-- **Ghost button** («Vaciar», versión): transparente, borde 1 px, texto Steel, mono 0.78rem, radio 8 px, 8×14 px; hover cambia borde a ámbar y texto a Paper.
+- **Ghost button** («Vaciar» en la cabecera del rail, versión): transparente, borde 1 px, texto Steel, mono 0.68rem, radio 8 px, 6×12 px; hover cambia borde a Err Brick y el texto se tiñe; disabled baja opacidad.
 - **Header stat**: panel grafito 800, borde 1 px, radio 6 px, 6×16 px, alineado a la derecha; cifra en mono 600 1.25rem ámbar suave y etiqueta mono 0.6rem Steel Dim en mayúsculas.
 - **Category rail item**: tarjeta grafito 800 con borde 1 px y radio 8 px; miniatura de 40 px, categoría mono en mayúsculas, nombre en Barlow Condensed, precio en mono ámbar cuando hay pieza, sello de estado `✓`/`+` de 22 px y botón `×` de quitar a la derecha; activa con borde ámbar al 55 % y anillo ámbar al 22 %.
 - **Category picker**: panel grafito 800 con borde 1 px y radio 8 px; cabecera con miniatura de 44 px, categoría mono, nombre en Barlow Condensed (o «Selecciona …»), precio en mono ámbar y botón quitar; cuerpo grafito 850 con URL, búsqueda, filtros y opciones. Precio editable en caja grafito 750 con borde suave que se vuelve ámbar en `:focus-within`.
@@ -202,6 +219,8 @@ Sistema plano con capas tonales (900 → 850 → 800 → 750 → 700) y bordes d
 - **Do** mantener radios en `var(--r-sm)` 4 px, `var(--r-md)` 6 px y `var(--r-lg)` 8 px; píldora solo en chips y badges.
 - **Do** usar Amber Ink (#17110a) sobre cualquier relleno ámbar para mantener contraste AA.
 - **Do** mantener `text-shadow: none` y evitar sombras de color; el foco se indica con `box-shadow: 0 0 0 2px var(--accent-glow)`.
+- **Do** mantener una sola superficie de acción por tarea: seleccionar, quitar pieza, vaciar y activar montaje viven en el rail; el resumen derecho es de solo lectura (total, PDF, potencia y compatibilidad).
+- **Do** mantener una única categoría activa en el selector central y dejar el panel abierto tras elegir pieza; los estados se comunican con icono + texto, nunca solo con color.
 
 ### Don't:
 - **Don't** usar violeta, morado ni neón (#8b5cf6, #a78bfa y familia) en CSS, SVG, PDF ni miniaturas; el mundo es grafito + ámbar.

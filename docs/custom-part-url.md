@@ -9,7 +9,7 @@
 ## 1. Objetivo
 
 Permitir que el usuario pegue el enlace de un producto de **cualquier tienda** en un desplegable
-**dentro de cada caja** de categoría (`PartBox`), y que la app:
+**dentro del selector de la categoría activa** (`CategoryPicker`), y que la app:
 
 1. Extraiga los datos del componente (nombre, precio, imagen, marca).
 2. Lo añada a la sección de su categoría para la build/factura actual.
@@ -34,7 +34,7 @@ Permitir que el usuario pegue el enlace de un producto de **cualquier tienda** e
 | `src/data/repository.ts`       | Interfaz `PartRepository` (`getPartsByCategory`, `getPartById`) + `setPartRepository`. Es el punto de extensión previsto: _«cuando exista la API… bastará con implementar esta misma interfaz»_.       |
 | `src/store/useBuildStore.ts`   | Zustand + `persist`. Persiste `buildIds`, `customParts`, `priceOverrides` y `assemblyService`; rehidrata resolviendo ids contra `customParts` y el repositorio. `version: 3` con `migrate: migratePersistedState`. |
 | `src/components/PartThumb.tsx` | `image` **no es una URL**: es la clave del render SVG (`"intel"`, `"amd"`…). Si hay `imageUrl`, se pinta `<img>` con `onError` → cae al SVG.                                                                                          |
-| `src/App.tsx`                  | Layout: `.pf-picker-head` → `.pf-boxes` (`CATEGORY_ORDER.map → PartBox` + `AssemblyBox`). Ahí va la caja nueva.                                                                                        |
+| `src/App.tsx`                  | Layout de 3 columnas: rail (`CategoryRail` + `AssemblyBox`), centro (`BuildRender` + `CategoryPicker`) y resumen (`SummarySidebar`). El alta por enlace vive en el selector central.                                  |
 | `src/data/pdf.ts`              | `jspdf-autotable`, 5 columnas: CATEGORÍA / COMPONENTE / TIENDA / DETALLE / PRECIO. Importes con `formatMoney` en la moneda de cada pieza y totales agrupados por moneda.                                                             |
 | jsPDF 4.2.1                    | `textWithLink(text, x, y, opts)` y `link(x, y, w, h, opts)` **existen** (`node_modules/jspdf/types/index.d.ts:1019-1020`).                                                                             |
 | jspdf-autotable 5              | Hooks `willDrawCell` / `didDrawCell` / `didParseCell` disponibles (`dist/index.d.ts:44-46`).                                                                                                           |
@@ -281,12 +281,13 @@ Reglas definitivas del formulario:
 
 ### 5.1 UX
 
-> **Nota de implementación (2026-12-10):** el diseño final situó el alta **dentro de cada
-caja de categoría** (desplegable «¿No está en la lista? Añade el componente que quieras»),
-sin selector de categoría: la caja en la que se abre el alta ya la determina. El boceto
-siguiente conserva el diseño original de planificación.
+> **Nota de implementación (2026-12-15):** el diseño final sitúa el alta **dentro del
+selector central de la categoría activa** (`CategoryPicker`, «¿No está en la lista? Añade el
+componente que quieras»), sin selector de categoría: la categoría activa ya la determina.
+El boceto siguiente conserva el diseño original de planificación.
 
-Dentro de `.pf-picker`, **entre `.pf-picker-head` y `.pf-boxes`**:
+Dentro de `.pf-picker`, **entre la cabecera (`.pf-picker-head`) y el cuerpo (`.pf-picker-body`)**:
+el alta se renderiza al inicio del cuerpo, antes de la búsqueda y las opciones.
 
 ```
 ┌─ Tus componentes ─────────────────────────────────────────┐
@@ -450,7 +451,7 @@ interface BuildState {
   `customParts`; si es del catálogo, guarda la corrección en `priceOverrides[part.id]` y la
   borra cuando coincide otra vez con el precio original. Corregir una opción no seleccionada
   se aplica al elegirla.
-- **Reutilización**: una pieza de `customParts` se muestra en el `PartBox` de su categoría bajo
+- **Reutilización**: una pieza de `customParts` se muestra en el `CategoryPicker` de su categoría bajo
   «Añadidos por enlace», con su precio editable. El listado ya no lleva papelera por fila
   (retirada el 2026-12-10): el «Quitar» de la cabecera de la caja des-selecciona la pieza
   de la build, pero la conserva en el catálogo personal para reutilizarla.
@@ -487,7 +488,7 @@ Archivos y puntos exactos a tocar (7 sitios de formateo, verificados):
 | ----------------------------------- | ------------- | ------------------------------------------------------ |
 | `src/App.tsx`                       | 83            | Total de cabecera con `"$" + toLocaleString("en-US")`  |
 | `src/components/AssemblyBox.tsx`    | 63            | Precio del servicio de montaje                         |
-| `src/components/PartBox.tsx`        | 207, 374      | Precio de la pieza seleccionada y de cada opción       |
+| `src/components/CategoryPicker.tsx` | términos `price` / opciones | Precio de la pieza seleccionada y de cada opción       |
 | `src/components/SummarySidebar.tsx` | 106, 145, 155 | Filas, servicio y total                                |
 | `src/data/pdf.ts`                   | 49            | `const money = (n) => "$" + n.toLocaleString("en-US")` |
 
@@ -512,7 +513,7 @@ export function totalsByCurrency(build: BuildSelection): Array<{ currency: strin
 Decisión propuesta: **permisivas + transparentes**.
 
 - `getCompatibilityIssues` ya ignora campos `undefined` → una pieza custom no bloquea nada.
-- La tarjeta y el `PartBox` muestran la etiqueta **«specs sin verificar»**.
+- La tarjeta y el `CategoryPicker` muestran la etiqueta **«specs sin verificar»**.
 - El resumen añade un aviso discreto: «N componentes sin especificaciones verificadas».
 - **Descartado**: formulario de specs manuales (socket, vatios, longitud). El alta manual
   pide solo nombre, precio y categoría; las piezas quedan como «specs sin verificar».
@@ -533,9 +534,9 @@ el resumen muestra «consumo estimado con valores por defecto» en vez de un nú
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | **F0 · Spike** ✅ (hecho)         | Transporte probado contra 5 tiendas reales                                                                                           | —                                                                                                                                                                 | **Hecho**: ver §4.1. Cascada `direct → jina → manual`; MediaMarkt/PCComponentes no se cubren sin proxy propio              |
 | **F1 · Extractor** ✅ (hecho)     | `extractProduct`, parseo de precios, inferencia de categoría, tipos, extractor de Amazon                                             | `src/data/productUrl/{types,price,category,extract,index}.ts`, `src/types.ts`, `src/__tests__/productUrl.test.ts`, `src/__tests__/fixtures/*`                     | **34 tests** en verde con fixtures reales de Coolmod, MediaMarkt y Amazon; 0 red                                           |
-| **F2 · UI + store** ✅ (hecho)    | `PartUrlInput` (barra + tarjeta editable + formulario manual), `addCustomPart`/`deleteCustomPart`, persistencia v3, **multi-moneda** | `components/PartUrlInput.tsx`, `data/money.ts`, `store/useBuildStore.ts`, `App.tsx`, `components/{PartBox,AssemblyBox,SummarySidebar,PartThumb}.tsx`, `index.css` | Hecho: cascada de transporte probada (5 tests), pieza custom persistida y rehidratada (test), totales agrupados por moneda |
+| **F2 · UI + store** ✅ (hecho)    | `PartUrlInput` (barra + tarjeta editable + formulario manual), `addCustomPart`/`deleteCustomPart`, persistencia v3, **multi-moneda** | `components/PartUrlInput.tsx`, `data/money.ts`, `store/useBuildStore.ts`, `App.tsx`, `components/{CategoryPicker,AssemblyBox,SummarySidebar,PartThumb}.tsx`, `index.css` | Hecho: cascada de transporte probada (5 tests), pieza custom persistida y rehidratada (test), totales agrupados por moneda |
 | **F3 · PDF** ✅ (hecho)           | Columna TIENDA + `doc.link`, `buildBudgetRows` puro, subtotales por moneda                                                           | `data/pdf.ts`, `__tests__/pdf.test.ts`                                                                                                                            | Hecho: el PDF pinta el dominio, la celda es clicable y hay test de filas con y sin enlace                                  |
-| **F4 · Reutilización** ✅ (hecho) | Grupo «Añadidos por enlace» en `PartBox` (sin papelera por fila), caché 24 h                                                          | `PartBox.tsx`, store                                                                                                                                              | Una pieza custom aparece en builds nuevas y es reutilizable                                                                |
+| **F4 · Reutilización** ✅ (hecho) | Grupo «Añadidos por enlace» en `CategoryPicker` (sin papelera por fila), caché 24 h                                                      | `CategoryPicker.tsx`, store                                                                                                                                              | Una pieza custom aparece en builds nuevas y es reutilizable                                                                |
 | **F5 · Opcional**                 | `ownProxy`, moneda multidivisa                                                                                                       | —                                                                                                                                                                 | —                                                                                                                          |
 
 #### Notas de implementación de F1
