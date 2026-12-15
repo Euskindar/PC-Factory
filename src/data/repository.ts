@@ -5,7 +5,7 @@ import { getPartById, getPartsByCategory } from "./catalog";
  * Capa de acceso a datos de componentes.
  *
  * La aplicación solo lee componentes a través de esta interfaz:
- * - `PartBox` consulta las opciones por categoría.
+ * - `CategoryPicker` consulta las opciones por categoría.
  * - El store resuelve los ids persistidos al rehidratar.
  *
  * Hoy la implementa el catálogo estático local (`catalog.ts`). Cuando

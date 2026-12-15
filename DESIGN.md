@@ -156,10 +156,12 @@ Paleta de taller: grafito frío-neutro, papel cálido para texto y un único ám
 
 ## Layout
 - Contenedor fluido `min(92vw, 2200px)` con padding lateral `clamp(16px, 2.5vw, 48px)`; tope 2200 px deja aire en monitores amplios sin despegarse en 1920.
-- Escritorio (>1080 px): rejilla de tres columnas `clamp(300px, 24vw, 440px) minmax(0, 1fr) clamp(320px, 22vw, 420px)` — selector de piezas, lienzo de build/rendimiento y resumen sticky.
-- Tablet y móvil (`max-width: 1080px` y `max-width: 760px`): las tres columnas se apilan; cabecera y estadísticas pasan a fila con scroll si no caben.
+- Escritorio (>1080 px): rejilla de tres columnas `clamp(220px, 17vw, 280px) minmax(0, 1fr) clamp(320px, 22vw, 420px)` — rail de categorías a la izquierda, centro con render compacto (`height: clamp(220px, 30vh, 330px)`) sobre el selector de la categoría activa, y resumen sticky a la derecha. El panel de rendimiento vive debajo de la rejilla.
+- Rail de categorías: una tarjeta por categoría (miniatura 40 px, rótulo mono, nombre en Barlow Condensed o «Sin seleccionar», sello `✓`/`+`) más la fila de servicios (montaje) con checkbox. La categoría activa se marca con `aria-current`, borde ámbar y anillo de 1 px; pulsarla de nuevo cierra el selector. Solo hay una categoría activa a la vez.
+- Selector central: un único panel para la categoría activa (cabecera con pieza/precio/quitar, alta por URL, búsqueda, filtros y opciones); sin categoría activa muestra estado vacío y acceso rápido a las ocho categorías. Elegir una pieza no cierra el panel.
+- Resumen lateral como checklist: 8 filas + servicio, seleccionadas con `✓` (pieza, precio, quitar) y vacías con `○` clicable para activar la categoría; tarjeta de compatibilidad con 6 checks estructurados (icono + texto en `--ok`/`--warn`/`--err`), total multi-moneda, PDF y barra de carga de la fuente.
+- Tablet y móvil (`max-width: 1080px` y `max-width: 760px`): las columnas se apilan y el rail pasa a barra horizontal desplazable; cabecera y estadísticas pasan a fila con scroll si no caben.
 - Ritmo de espaciado en múltiplos de 2: 4/6/8/10/12/14/16 px dentro de componentes, 18–22 px de padding de panel y 32 px entre secciones.
-- Cajas de pieza apiladas con separadores de 1 px (`.pf-box + .pf-box`); la caja abierta se expande en su sitio sin mover la columna.
 
 ## Elevation & Depth
 Sistema plano con capas tonales (900 → 850 → 800 → 750 → 700) y bordes de 1 px. Solo se permiten tres sombras, todas negras y funcionales, más el anillo de foco ámbar.
@@ -184,10 +186,11 @@ Sistema plano con capas tonales (900 → 850 → 800 → 750 → 700) y bordes d
 - **Primary button** (PDF, confirmar URL): sólido ámbar, texto Amber Ink, mono 600, radio 8 px (PDF, ancho completo, 10×14 px) o 4 px (confirmar URL, 7×18 px). Hover oscurece el borde y eleva el brillo; disabled baja opacidad y quita cursor.
 - **Ghost button** («Vaciar», versión): transparente, borde 1 px, texto Steel, mono 0.78rem, radio 8 px, 8×14 px; hover cambia borde a ámbar y texto a Paper.
 - **Header stat**: panel grafito 800, borde 1 px, radio 6 px, 6×16 px, alineado a la derecha; cifra en mono 600 1.25rem ámbar suave y etiqueta mono 0.6rem Steel Dim en mayúsculas.
-- **Picker box**: panel grafito 800 con borde 1 px y radio 8 px; cabecera clicable con miniatura de 40 px, categoría mono y nombre en Barlow Condensed; precio editable en caja grafito 750 con borde suave que se vuelve ámbar en `:focus-within`.
-- **Service row / checkbox**: fila con checkbox de 22 px, borde 1.5 px, radio 6 px; marcado rellena de ámbar con check en Amber Ink; hover pinta borde ámbar.
+- **Category rail item**: panel grafito 800 con borde 1 px y radio 8 px; miniatura de 40 px, categoría mono en mayúsculas, nombre en Barlow Condensed y sello de estado `✓`/`+` de 22 px; activa con borde ámbar al 55 % y anillo ámbar al 22 %.
+- **Category picker**: panel grafito 800 con borde 1 px y radio 8 px; cabecera con miniatura de 44 px, categoría mono, nombre en Barlow Condensed (o «Selecciona …»), precio en mono ámbar y botón quitar; cuerpo grafito 850 con URL, búsqueda, filtros y opciones. Precio editable en caja grafito 750 con borde suave que se vuelve ámbar en `:focus-within`.
+- **Service row / checkbox**: fila del rail con checkbox de 22 px, borde 1.5 px, radio 6 px; marcado rellena de ámbar con check en Amber Ink; hover pinta borde ámbar.
 - **Option row**: lista de opciones en tarjetas grafito 800, borde suave, radio 6 px; hover borde ámbar al 45 % y desplazamiento de 2 px; seleccionada con fondo ámbar al 8 %, borde ámbar al 70 % y riel izquierdo de 2 px. Incompatibles atenuadas al final y bloqueadas.
-- **Summary panel**: panel sticky con filas de 3 columnas (miniatura 30 px, nombre, precio/borrar); fila activa con velo papel al 2.2 %; total en mono 600 1.5rem Edge White; métricas en rejilla 2×2.
+- **Summary panel**: panel sticky convertido en checklist; cada fila (categoría mono, nombre, precio y quitar) se abre en el selector al pulsarla, con estado `✓` en verde `--ok` o `○` punteado; fila activa con borde ámbar al 35 %. Incluye barra de progreso, tarjeta «Compatibilidad» con seis checks (socket, RAM, formato, largo GPU, altura disipador, margen de fuente) en icono + texto, total multi-moneda en mono 600 1.5rem Edge White y barra de carga de la fuente con tramos `--ok`/`--warn`/`--err`.
 - **URL card**: tarjeta de vista previa con campos grafito 750, borde suave, foco ámbar; acciones Cancelar (fantasma) y Confirmar (sólido ámbar); error en Err Brick.
 - **Performance panel**: panel grafito 800 con línea superior de 2 px; barras de progreso con degradado de ámbar oscuro (#b4701a) a ámbar suave; leyenda con puntos ámbar.
 

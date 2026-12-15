@@ -4,8 +4,8 @@ import { CATEGORY_ORDER } from "./types";
 import { formatMoney, totalsByCurrency } from "./data/money";
 import { useBuildStore } from "./store/useBuildStore";
 import { useShallow } from "zustand/react/shallow";
-import { PartBox } from "./components/PartBox";
-import { AssemblyBox } from "./components/AssemblyBox";
+import { CategoryRail } from "./components/CategoryRail";
+import { CategoryPicker } from "./components/CategoryPicker";
 import { BuildRender } from "./components/BuildRender";
 import { AnimatedHills } from "./components/AnimatedHills";
 import { PerformancePanel } from "./components/PerformancePanel";
@@ -115,27 +115,13 @@ export default function App() {
 
       <main className="pf-main">
         <div className="pf-layout">
-          {/* Render de la build (columna izquierda) */}
-          <BuildRender build={build} />
+          {/* Rail izquierdo: categorías y servicios */}
+          <CategoryRail build={build} />
 
-          {/* Columna de cajas desplegables */}
-          <section className="pf-picker" aria-label="Selector de componentes">
-            <div className="pf-picker-head">
-              <div>
-                <h2>Tus componentes</h2>
-                <p>
-                  Abre una caja para elegir. Las opciones incompatibles con tu build actual se
-                  bloquean automáticamente.
-                </p>
-              </div>
-            </div>
-
-            <div className="pf-boxes">
-              {CATEGORY_ORDER.map((cat) => (
-                <PartBox key={cat} category={cat} />
-              ))}
-              <AssemblyBox />
-            </div>
+          {/* Centro: render compacto y selector de la categoría activa debajo */}
+          <section className="pf-center" aria-label="Selector de componentes">
+            <BuildRender build={build} />
+            <CategoryPicker />
           </section>
 
           {/* Columna derecha: resumen */}

@@ -5,7 +5,7 @@ import { vi } from "vitest";
  * Mock de framer-motion para tests: `motion.*`, `m.*`, `LazyMotion`,
  * `AnimatePresence` y `domAnimation` son componentes simples (sin animaciones).
  * Al estar en setupFiles, se aplica antes de importar componentes, cubriendo
- * imports transitivos (PartBox.tsx -> App.tsx -> test).
+ * imports transitivos (CategoryPicker.tsx -> App.tsx -> test).
  */
 vi.mock("framer-motion", async () => {
   const React = await import("react");

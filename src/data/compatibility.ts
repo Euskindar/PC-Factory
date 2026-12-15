@@ -191,3 +191,206 @@ export function buildProgress(build: BuildSelection): { filled: number; total: n
   const filled = CATEGORY_ORDER.filter((c) => build[c]).length;
   return { filled, total: CATEGORY_ORDER.length };
 }
+
+/** Identificador estable de cada comprobación de compatibilidad. */
+export type CompatibilityCheckId =
+  | "socket"
+  | "ram"
+  | "formFactor"
+  | "gpuLength"
+  | "coolerHeight"
+  | "psu";
+
+export type CompatibilityCheckStatus = "ok" | "fail" | "pending";
+
+export interface CompatibilityCheck {
+  id: CompatibilityCheckId;
+  label: string;
+  status: CompatibilityCheckStatus;
+  detail: string;
+}
+
+/**
+ * Comprobaciones estructuradas para la tarjeta de compatibilidad del resumen.
+ * Reutiliza las reglas de `getCompatibilityIssues` y `requiredPsuWatts`.
+ * Devuelve siempre los seis checks en orden; `pending` = faltan datos.
+ */
+export function getCompatibilityChecks(build: BuildSelection): CompatibilityCheck[] {
+  const checks: CompatibilityCheck[] = [];
+  const cpu = build.cpu;
+  const mb = build.motherboard;
+  const ram = build.ram;
+  const gpu = build.gpu;
+  const cs = build["case"];
+  const cooler = build.cooler;
+  const psu = build.psu;
+
+  // 1. Socket CPU ↔ placa base
+  if (!cpu || !mb) {
+    checks.push({
+      id: "socket",
+      label: "Socket CPU",
+      status: "pending",
+      detail: "Elige CPU y placa base",
+    });
+  } else if (!cpu.socket || !mb.socket) {
+    checks.push({
+      id: "socket",
+      label: "Socket CPU",
+      status: "pending",
+      detail: "Sin datos de socket",
+    });
+  } else {
+    const issues = getCompatibilityIssues(cpu, { motherboard: mb });
+    checks.push({
+      id: "socket",
+      label: "Socket CPU",
+      status: issues.length > 0 ? "fail" : "ok",
+      detail: issues.length > 0 ? issues[0] : `${cpu.socket} en CPU y placa`,
+    });
+  }
+
+  // 2. Tipo de RAM placa ↔ memoria
+  if (!mb || !ram) {
+    checks.push({
+      id: "ram",
+      label: "Tipo de RAM",
+      status: "pending",
+      detail: "Elige placa base y memoria RAM",
+    });
+  } else if (!ram.ramType || !mb.ramType) {
+    checks.push({
+      id: "ram",
+      label: "Tipo de RAM",
+      status: "pending",
+      detail: "Sin datos de tipo de RAM",
+    });
+  } else {
+    const issues = getCompatibilityIssues(ram, { motherboard: mb });
+    checks.push({
+      id: "ram",
+      label: "Tipo de RAM",
+      status: issues.length > 0 ? "fail" : "ok",
+      detail: issues.length > 0 ? issues[0] : `${ram.ramType} compatible`,
+    });
+  }
+
+  // 3. Formato placa ↔ chasis
+  if (!mb || !cs) {
+    checks.push({
+      id: "formFactor",
+      label: "Formato placa/chasis",
+      status: "pending",
+      detail: "Elige placa base y chasis",
+    });
+  } else if (!mb.formFactor || !cs.caseFormFactors?.length) {
+    checks.push({
+      id: "formFactor",
+      label: "Formato placa/chasis",
+      status: "pending",
+      detail: "Sin datos de formato",
+    });
+  } else {
+    const issues = getCompatibilityIssues(mb, { case: cs });
+    checks.push({
+      id: "formFactor",
+      label: "Formato placa/chasis",
+      status: issues.length > 0 ? "fail" : "ok",
+      detail: issues.length > 0 ? issues[0] : `${mb.formFactor} admitido por el chasis`,
+    });
+  }
+
+  // 4. Largo de GPU ↔ chasis
+  if (!gpu || !cs) {
+    checks.push({
+      id: "gpuLength",
+      label: "Largo de GPU",
+      status: "pending",
+      detail: "Elige tarjeta gráfica y chasis",
+    });
+  } else if (!gpu.length || !cs.maxGpuLength) {
+    checks.push({
+      id: "gpuLength",
+      label: "Largo de GPU",
+      status: "pending",
+      detail: "Sin medidas de longitud",
+    });
+  } else {
+    // Solo el chasis: la regla de fuente se evalúa en su propio check.
+    const issues = getCompatibilityIssues(gpu, { case: cs });
+    checks.push({
+      id: "gpuLength",
+      label: "Largo de GPU",
+      status: issues.length > 0 ? "fail" : "ok",
+      detail:
+        issues.length > 0
+          ? issues[0]
+          : `${gpu.length} mm · máx. ${cs.maxGpuLength} mm`,
+    });
+  }
+
+  // 5. Altura del disipador ↔ chasis
+  if (!cooler || !cs) {
+    checks.push({
+      id: "coolerHeight",
+      label: "Altura del disipador",
+      status: "pending",
+      detail: "Elige refrigeración y chasis",
+    });
+  } else if (cooler.coolerType !== "air") {
+    checks.push({
+      id: "coolerHeight",
+      label: "Altura del disipador",
+      status: "ok",
+      detail: "Líquida · sin límite de altura",
+    });
+  } else if (!cooler.height || !cs.maxCoolerHeight) {
+    checks.push({
+      id: "coolerHeight",
+      label: "Altura del disipador",
+      status: "pending",
+      detail: "Sin medidas de altura",
+    });
+  } else {
+    const issues = getCompatibilityIssues(cooler, { case: cs });
+    checks.push({
+      id: "coolerHeight",
+      label: "Altura del disipador",
+      status: issues.length > 0 ? "fail" : "ok",
+      detail:
+        issues.length > 0
+          ? issues[0]
+          : `${cooler.height} mm · máx. ${cs.maxCoolerHeight} mm`,
+    });
+  }
+
+  // 6. Margen de la fuente
+  if (!psu) {
+    checks.push({
+      id: "psu",
+      label: "Margen de fuente",
+      status: "pending",
+      detail: "Elige una fuente",
+    });
+  } else if (!psu.wattage) {
+    checks.push({
+      id: "psu",
+      label: "Margen de fuente",
+      status: "pending",
+      detail: "Sin potencia declarada",
+    });
+  } else {
+    const issues = getCompatibilityIssues(psu, build);
+    checks.push({
+      id: "psu",
+      label: "Margen de fuente",
+      status: issues.length > 0 ? "fail" : "ok",
+      detail:
+        issues.length > 0
+          ? issues[0]
+          : `${psu.wattage} W · necesita ${requiredPsuWatts(build)} W`,
+    });
+  }
+
+  return checks;
+}
