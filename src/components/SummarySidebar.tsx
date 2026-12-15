@@ -1,5 +1,4 @@
-import type { BuildSelection, PartCategory } from "../types";
-import { ASSEMBLY_SERVICE, CATEGORY_LABELS, CATEGORY_ORDER } from "../types";
+import type { BuildSelection } from "../types";
 import {
   buildProgress,
   estimateTotalDraw,
@@ -15,17 +14,12 @@ interface SummarySidebarProps {
 }
 
 export function SummarySidebar({ build }: SummarySidebarProps) {
-  const { removePart, clearBuild, assemblyService, setToast, openCategory, setOpenCategory } =
-    useBuildStore(
-      useShallow((s) => ({
-        removePart: s.removePart,
-        clearBuild: s.clearBuild,
-        assemblyService: s.assemblyService,
-        setToast: s.setToast,
-        openCategory: s.openCategory,
-        setOpenCategory: s.setOpenCategory,
-      })),
-    );
+  const { assemblyService, setToast } = useBuildStore(
+    useShallow((s) => ({
+      assemblyService: s.assemblyService,
+      setToast: s.setToast,
+    })),
+  );
   const { filled, total } = buildProgress(build);
   const complete = filled === total;
 
@@ -84,14 +78,6 @@ export function SummarySidebar({ build }: SummarySidebarProps) {
             {filled}/{total} componentes
           </p>
         </div>
-        <button
-          type="button"
-          className="pf-summary-clear"
-          onClick={clearBuild}
-          disabled={filled === 0 && !assemblyService}
-        >
-          Vaciar
-        </button>
       </div>
 
       {/* Barra de progreso */}
@@ -105,99 +91,6 @@ export function SummarySidebar({ build }: SummarySidebarProps) {
       >
         <div className="pf-progress-fill" style={{ width: `${(filled / total) * 100}%` }} />
       </div>
-
-      {/* Checklist de la build: ✓ con pieza/precio/quitar, ○ sin seleccionar */}
-      <ul className="pf-summary-list">
-        {CATEGORY_ORDER.map((cat: PartCategory) => {
-          const part = build[cat];
-          const active = openCategory === cat;
-          return (
-            <li
-              key={cat}
-              className={`pf-sum-row ${part ? "on" : "off"} ${active ? "is-active" : ""}`}
-            >
-              <button
-                type="button"
-                className="pf-sum-main"
-                title="Abrir en el selector"
-                aria-current={active ? "true" : undefined}
-                onClick={() => setOpenCategory(cat)}
-              >
-                <span className={`pf-sum-check ${part ? "on" : "off"}`} aria-hidden="true">
-                  {part ? "✓" : "○"}
-                </span>
-                <span className="pf-sum-body">
-                  <span className="pf-sum-cat">{CATEGORY_LABELS[cat]}</span>
-                  <span className="pf-sum-name">{part ? part.name : "Sin seleccionar"}</span>
-                </span>
-              </button>
-
-              <div className="pf-sum-right">
-                <span className="pf-sum-price">
-                  {part ? formatMoney(part.price, part.currency) : "—"}
-                </span>
-                {part && (
-                  <button
-                    type="button"
-                    className="pf-sum-remove"
-                    aria-label={`Quitar ${part.name} de la build`}
-                    onClick={() => removePart(cat)}
-                  >
-                    ×
-                  </button>
-                )}
-              </div>
-            </li>
-          );
-        })}
-
-        <li className={`pf-sum-row pf-sum-service ${assemblyService ? "on" : "off"}`}>
-          <div className="pf-sum-main pf-sum-main-static">
-            <span className={`pf-sum-check ${assemblyService ? "on" : "off"}`} aria-hidden="true">
-              {assemblyService ? "✓" : "○"}
-            </span>
-            <span className="pf-sum-body">
-              <span className="pf-sum-cat">Servicios</span>
-              <span className="pf-sum-name">{ASSEMBLY_SERVICE.name}</span>
-            </span>
-          </div>
-          <div className="pf-sum-right">
-            <span className="pf-sum-price">
-              {assemblyService ? formatMoney(ASSEMBLY_SERVICE.price) : "—"}
-            </span>
-          </div>
-        </li>
-      </ul>
-
-      {/* Checks de compatibilidad derivados de las reglas del motor */}
-      <section className="pf-compat" aria-label="Compatibilidad de la build">
-        <div className="pf-compat-head">
-          <h3>Compatibilidad</h3>
-          <span className={`pf-compat-badge ${compatBadge.tone}`}>{compatBadge.text}</span>
-        </div>
-        <ul className="pf-compat-list">
-          {checks.map((check) => (
-            <li key={check.id} className={`pf-compat-check ${check.status}`}>
-              <span className="pf-compat-icon" aria-hidden="true">
-                {check.status === "ok" ? "✓" : check.status === "fail" ? "✕" : "○"}
-              </span>
-              <span className="pf-compat-body">
-                <span className="pf-compat-label">{check.label}</span>
-                <span className="pf-compat-detail">
-                  <span className="pf-sr-only">
-                    {check.status === "ok"
-                      ? "Correcto: "
-                      : check.status === "fail"
-                        ? "Aviso: "
-                        : "Pendiente: "}
-                  </span>
-                  {check.detail}
-                </span>
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
 
       <div className="pf-summary-foot">
         <div className="pf-sum-total">
@@ -258,6 +151,36 @@ export function SummarySidebar({ build }: SummarySidebarProps) {
           </p>
         </div>
       </div>
+
+      {/* Checks de compatibilidad derivados de las reglas del motor */}
+      <section className="pf-compat" aria-label="Compatibilidad de la build">
+        <div className="pf-compat-head">
+          <h3>Compatibilidad</h3>
+          <span className={`pf-compat-badge ${compatBadge.tone}`}>{compatBadge.text}</span>
+        </div>
+        <ul className="pf-compat-list">
+          {checks.map((check) => (
+            <li key={check.id} className={`pf-compat-check ${check.status}`}>
+              <span className="pf-compat-icon" aria-hidden="true">
+                {check.status === "ok" ? "✓" : check.status === "fail" ? "✕" : "○"}
+              </span>
+              <span className="pf-compat-body">
+                <span className="pf-compat-label">{check.label}</span>
+                <span className="pf-compat-detail">
+                  <span className="pf-sr-only">
+                    {check.status === "ok"
+                      ? "Correcto: "
+                      : check.status === "fail"
+                        ? "Aviso: "
+                        : "Pendiente: "}
+                  </span>
+                  {check.detail}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
     </aside>
   );
 }

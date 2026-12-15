@@ -301,10 +301,16 @@ html {
 
 .pf-rail-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 10px;
   padding: 0 2px;
+}
+
+.pf-rail-head-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
 }
 
 .pf-rail-head h2 {
@@ -328,15 +334,12 @@ html {
   gap: 6px;
 }
 
-.pf-rail-item {
-  width: 100%;
+.pf-rail-card {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
+  gap: 4px;
+  padding-right: 8px;
   min-width: 0;
-  text-align: left;
-  color: inherit;
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
@@ -346,15 +349,35 @@ html {
     box-shadow 0.2s;
 }
 
-.pf-rail-item:hover {
+.pf-rail-card:hover {
   border-color: rgba(242, 163, 60, 0.45);
   background: var(--panel-2);
 }
 
-.pf-rail-item.is-active {
+.pf-rail-card.is-active {
   border-color: rgba(242, 163, 60, 0.55);
   background: var(--panel-2);
   box-shadow: 0 0 0 1px rgba(242, 163, 60, 0.22);
+}
+
+.pf-rail-item {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 4px 8px 10px;
+  min-width: 0;
+  text-align: left;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: var(--r-lg);
+}
+
+.pf-rail-name.is-empty {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .pf-rail-thumb {
@@ -433,6 +456,36 @@ html {
   color: var(--ok);
   border-color: rgba(95, 192, 140, 0.45);
   background: rgba(95, 192, 140, 0.08);
+}
+
+.pf-rail-price {
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--accent-soft);
+  white-space: nowrap;
+}
+
+.pf-rail-remove {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--border-soft);
+  background: transparent;
+  color: var(--text-faint);
+  font-size: 0.85rem;
+  line-height: 1;
+  transition:
+    color 0.18s,
+    border-color 0.18s,
+    background-color 0.18s;
+}
+
+.pf-rail-remove:hover {
+  color: var(--err);
+  border-color: rgba(228, 99, 92, 0.5);
+  background: rgba(228, 99, 92, 0.08);
 }
 
 /* ── Fila de servicio (montaje) en el rail ── */
@@ -1227,7 +1280,7 @@ html {
   color: var(--text-faint);
 }
 
-.pf-summary-clear {
+.pf-rail-clear {
   background: transparent;
   border: 1px solid var(--border);
   color: var(--text-dim);
@@ -1240,12 +1293,12 @@ html {
     border-color 0.2s;
 }
 
-.pf-summary-clear:hover:not(:disabled) {
+.pf-rail-clear:hover:not(:disabled) {
   color: var(--err);
   border-color: rgba(228, 99, 92, 0.5);
 }
 
-.pf-summary-clear:disabled {
+.pf-rail-clear:disabled {
   opacity: 0.4;
   cursor: not-allowed;
 }
@@ -1263,142 +1316,6 @@ html {
   border-radius: 999px;
   background: linear-gradient(90deg, #b4701a, var(--accent-soft));
   transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.pf-summary-list {
-  list-style: none;
-  margin: 12px 0 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.pf-sum-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 6px;
-  padding: 1px 2px 1px 1px;
-  border: 1px solid transparent;
-  border-radius: var(--r-md);
-  transition:
-    background-color 0.18s,
-    border-color 0.18s;
-}
-
-.pf-sum-row.is-active {
-  border-color: rgba(242, 163, 60, 0.35);
-  background: rgba(242, 163, 60, 0.04);
-}
-
-.pf-sum-main {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  padding: 5px 6px;
-  background: transparent;
-  border: 0;
-  border-radius: var(--r-md);
-  color: inherit;
-  text-align: left;
-  transition: background-color 0.18s;
-}
-
-button.pf-sum-main:hover {
-  background: rgba(233, 230, 225, 0.04);
-}
-
-.pf-sum-main-static {
-  cursor: default;
-}
-
-.pf-sum-check {
-  flex-shrink: 0;
-  width: 22px;
-  height: 22px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--r-md);
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  line-height: 1;
-}
-
-.pf-sum-check.on {
-  color: var(--ok);
-  border: 1px solid rgba(95, 192, 140, 0.45);
-  background: rgba(95, 192, 140, 0.08);
-}
-
-.pf-sum-check.off {
-  color: var(--text-faint);
-  border: 1px dashed var(--border);
-  background: transparent;
-}
-
-.pf-sum-body {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.pf-sum-cat {
-  font-family: var(--font-mono);
-  font-size: 0.56rem;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
-  color: var(--text-faint);
-}
-
-.pf-sum-name {
-  font-family: var(--font-display);
-  font-size: 0.82rem;
-  font-weight: 600;
-  line-height: 1.15;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.pf-sum-row.off .pf-sum-name {
-  color: var(--text-faint);
-  font-weight: 500;
-}
-
-.pf-sum-right {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-}
-
-.pf-sum-price {
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  color: var(--text-dim);
-}
-
-.pf-sum-remove {
-  width: 20px;
-  height: 20px;
-  border-radius: var(--r-md);
-  border: 1px solid var(--border-soft);
-  background: transparent;
-  color: var(--text-faint);
-  font-size: 0.75rem;
-  line-height: 1;
-  transition:
-    color 0.18s,
-    border-color 0.18s;
-}
-
-.pf-sum-remove:hover {
-  color: var(--err);
-  border-color: rgba(228, 99, 92, 0.5);
 }
 
 /* ── Tarjeta de compatibilidad ── */
@@ -2021,10 +1938,14 @@ button.pf-sum-main:hover {
     position: static;
   }
 
-  /* El rail pasa a barra horizontal desplazable para no comer pantalla. */
+  /* El rail pasa a barra horizontal desplazable para no comer pantalla;
+     la cabecera (contador + Vaciar) se mantiene visible encima. */
   .pf-rail {
+    gap: 8px;
+  }
+
+  .pf-rail-list {
     flex-direction: row;
-    align-items: center;
     gap: 8px;
     overflow-x: auto;
     padding-bottom: 4px;
@@ -2032,31 +1953,16 @@ button.pf-sum-main:hover {
     scrollbar-color: var(--border) transparent;
   }
 
-  .pf-rail-head {
-    display: none;
-  }
-
-  .pf-rail-list {
-    flex-direction: row;
-    gap: 8px;
-  }
-
   .pf-rail-list > li {
     flex: 0 0 auto;
   }
 
   .pf-rail-item {
-    width: auto;
-    min-width: 190px;
+    min-width: 170px;
   }
 
   .pf-rail-service {
-    flex: 0 0 auto;
     margin-top: 0;
-  }
-
-  .pf-service-row {
-    min-width: 190px;
   }
 }
 
@@ -2089,9 +1995,8 @@ button.pf-sum-main:hover {
     white-space: normal;
   }
 
-  .pf-rail-item,
-  .pf-service-row {
-    min-width: 170px;
+  .pf-rail-item {
+    min-width: 150px;
   }
 
   /* Cabecera compacta: el logo y el contador caben en una fila y la

@@ -171,13 +171,26 @@ test("el rail marca la categoría activa y alterna al pulsarla de nuevo", () => 
   expect(screen.getByText("Elige un componente")).toBeInTheDocument();
 });
 
-test("el resumen es un checklist que abre la categoría al pulsar una fila vacía", () => {
+test("el rail muestra el precio de la pieza y permite quitarla", () => {
   render(<App />);
+  openCategory("Procesador");
+  fireEvent.click(screen.getByRole("button", { name: "Seleccionar AMD Ryzen 7 9800X3D" }));
+
+  const railNav = rail();
+  expect(within(railNav).getByText("AMD Ryzen 7 9800X3D")).toBeInTheDocument();
+  expect(
+    within(railNav).getByText("479 €", { selector: ".pf-rail-price" }),
+  ).toBeInTheDocument();
+
+  // El resumen ya no repite la lista de componentes con precios.
   const summary = screen.getByLabelText("Resumen de la build");
-  const ramRow = within(summary).getByText("Memoria RAM").closest("button");
-  expect(ramRow).not.toBeNull();
-  fireEvent.click(ramRow!);
-  expect(screen.getByLabelText("Memoria RAM")).toBeInTheDocument();
+  expect(within(summary).queryByText("AMD Ryzen 7 9800X3D")).not.toBeInTheDocument();
+
+  fireEvent.click(
+    within(railNav).getByRole("button", { name: "Quitar AMD Ryzen 7 9800X3D de la build" }),
+  );
+  expect(useBuildStore.getState().build.cpu).toBeUndefined();
+  expect(within(railNav).queryByText("AMD Ryzen 7 9800X3D")).not.toBeInTheDocument();
 });
 
 test("el resumen muestra los seis checks de compatibilidad", () => {
@@ -243,11 +256,11 @@ test("para cambiar de plataforma hay que quitar antes la pieza en conflicto", ()
     .closest("button");
   expect(am5).toBeDisabled();
 
-  const summary = screen.getByLabelText("Resumen de la build");
+  const railNav = rail();
   fireEvent.click(
-    within(summary).getByRole("button", { name: "Quitar ASUS ROG Strix Z790-E de la build" }),
+    within(railNav).getByRole("button", { name: "Quitar ASUS ROG Strix Z790-E de la build" }),
   );
-  expect(within(summary).queryByText("ASUS ROG Strix Z790-E")).not.toBeInTheDocument();
+  expect(within(railNav).queryByText("ASUS ROG Strix Z790-E")).not.toBeInTheDocument();
 
   const am5Again = within(screen.getByLabelText("Procesador"))
     .getByText("AMD Ryzen 9 9950X")
@@ -322,9 +335,13 @@ test("vaciar la build ofrece deshacer y restaura las piezas", () => {
   openCategory("Procesador");
   fireEvent.click(screen.getByRole("button", { name: "Seleccionar AMD Ryzen 7 9800X3D" }));
 
-  // Un único control de vaciado: el del resumen.
+  // Un único control de vaciado: el del rail izquierdo.
   expect(screen.queryByText("Limpiar todo")).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Vaciar" }));
+  expect(within(rail()).getByRole("button", { name: "Vaciar" })).toBeInTheDocument();
+  expect(
+    within(screen.getByLabelText("Resumen de la build")).queryByRole("button", { name: "Vaciar" }),
+  ).not.toBeInTheDocument();
+  fireEvent.click(within(rail()).getByRole("button", { name: "Vaciar" }));
 
   expect(useBuildStore.getState().build.cpu).toBeUndefined();
   expect(screen.getByText("Build vaciada")).toBeInTheDocument();
@@ -349,7 +366,7 @@ test("el montaje se activa desde una sola superficie", () => {
   expect(checkbox).not.toBeNull();
 
   fireEvent.click(checkbox!);
-  expect(within(summary).getByText("30 €", { selector: ".pf-sum-price" })).toBeInTheDocument();
+  expect(screen.getByText("30 €", { selector: ".pf-total-price" })).toBeInTheDocument();
 });
 
 test("la tecla / enfoca el buscador del panel abierto", () => {
