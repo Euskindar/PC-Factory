@@ -11,14 +11,15 @@ matriz de pruebas, en [`docs/test-plan.md`](./test-plan.md).
 | Fase | Contenido | Estado |
 | --- | --- | --- |
 | Fase 1 | Reestructuración: rail, selector central y resumen | Completada en `feature/layout-fase1` (pendiente de integrar en `develop`) |
-| Fase 2 | Responsive y ergonomía (escritorio, tablet y móvil) | Pendiente |
+| Fase 2 | Responsive y ergonomía (escritorio, tablet y móvil) | Completada en `feature/layout-fase1` (pendiente de integrar en `develop`) |
 | Fase 3 | Nombre del presupuesto y export/import JSON local | Pendiente |
 | Fase 4 | Verificación final, documentación, OCR y cierre | Pendiente |
 
 Flujo de ramas: `feature/*` → `develop` → `main`. Los push a `develop` y `main`
 pasan el gate OCR pre-push; nunca se usa `--no-verify` ni `OCR_PUSH_CONFIRM=1`
-sin confirmación explícita. Mientras la cuota del modelo OCR esté agotada, la
-integración en `develop` queda pendiente.
+sin confirmación explícita. Mientras el modelo OCR activo no resuelva por
+infraestructura (proveedor sin `baseURL`), la integración en `develop` queda
+pendiente.
 
 ---
 
@@ -118,30 +119,36 @@ pie
 
 ---
 
-## Fase 2 — Responsive y ergonomía (pendiente)
+## Fase 2 — Responsive y ergonomía (completada)
 
 Objetivo: que el banco de trabajo sea cómodo en escritorio ancho, tablet y
 móvil sin duplicar superficies ni esconder el total/PDF.
 
-- **Escritorio (>1080 px)**: render sticky en la columna central mientras se
-  recorre el selector (o altura de render adaptativa), sin tapar el panel de
-  rendimiento. Revisar que el resumen sticky y el rail no generen doble scroll
-  incómodo.
+- **Escritorio (>1080 px)**: el render mantiene su altura adaptativa
+  (`height: clamp(220px, 30vh, 330px)`) sobre el selector, en el flujo normal.
+  Se probó el render sticky, pero en ventanas de ~900 px tapaba el selector al
+  desplazarse; el plan admitía la altura adaptativa como alternativa y se
+  eligió esa opción. El resumen sigue siendo sticky dentro de su columna
+  (`top: calc(var(--pf-header-h) + 8px)` y `.pf-side { align-self: stretch }`),
+  sin generar doble scroll ni invadir el panel de rendimiento.
 - **Tablet (≤1080 px)**: rail como chips horizontales con scroll y snap,
   conservando siempre visible la acción Vaciar y el contador; servicio de
-  montaje integrado como un chip más o fila compacta.
-- **Móvil (≤760 px)**: cabecera compacta (logo, piezas, total en una línea),
-  rail horizontal sticky bajo la cabecera, y resumen/compatibilidad
-  colapsables (control accesible con `aria-expanded`/`aria-controls`) dejando
-  siempre visible el total y el botón de PDF. Targets táctiles ≥ 44 px y foco
-  visible.
+  montaje integrado como fila compacta. Cada chip es bloque contenedor de su
+  texto `sr-only` absoluto, de modo que el scroll horizontal del rail no
+  ensancha el documento (se elimina el scroll lateral de la página).
+- **Móvil (≤760 px)**: cabecera compacta de 71 px (logo, piezas, total y sello
+  de versión), rail horizontal sticky justo debajo, y resumen/compatibilidad
+  colapsables con un botón real (`aria-expanded`/`aria-controls`) que deja
+  siempre visibles el total y el botón de PDF. Targets táctiles ≥ 44 px y foco
+  visible en todos los controles.
 - **Regla de oro**: ninguna acción se duplica; el rail sigue siendo el único
   lugar para seleccionar/quitar/vaciar y el resumen sigue siendo de solo
   lectura.
-
-Criterios de aceptación y pruebas planificadas: `docs/test-plan.md` (bloque
-F2). Verificación visual manual en 1440, 1080, 768 y 390 px más `npm run
-audit:a11y` (obligatorio en el gate OCR: 0 violaciones; usa Chrome o Edge).
+- **Verificación**: `src/__tests__/layoutResponsive.test.tsx` cubre F2-01..F2-06
+  (22 ficheros / 304 tests en total). `npm run audit:a11y` sobre `dist/`
+  servido por HTTP local: 0 violaciones. Revisión geométrica en 1440, 1080,
+  768 y 390 px con Edge headless: sin desbordamiento horizontal, rail sticky a
+  71 px en móvil y resumen plegado por defecto con total/PDF visibles.
 
 ---
 

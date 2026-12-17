@@ -97,7 +97,7 @@ src/
 ### Documentación del rediseño
 
 - [`DESIGN.md`](DESIGN.md): sistema de diseño (tokens, tipografía, componentes y dinámica de interfaz).
-- [`docs/layout-phases.md`](docs/layout-phases.md): fases del rediseño (Fase 1 completada; Fases 2–4 pendientes).
+- [`docs/layout-phases.md`](docs/layout-phases.md): fases del rediseño (Fases 1 y 2 completadas; Fases 3–4 pendientes).
 - [`docs/test-plan.md`](docs/test-plan.md): estrategia de pruebas, matriz de cobertura y tests planificados por fase.
 - [`docs/custom-part-url.md`](docs/custom-part-url.md): flujo de piezas añadidas por enlace.
 

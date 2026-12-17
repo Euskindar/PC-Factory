@@ -35,6 +35,9 @@
      amplios sin que en 1920 se vea pegado a los bordes. */
   --container: min(92vw, 2200px);
   --container-pad: clamp(16px, 2.5vw, 48px);
+  /* Altura real de la cabecera sticky (fila del logo + sello de versión).
+     Se usa como tope de los elementos sticky y del scroll-margin. */
+  --pf-header-h: 108px;
 }
 
 * {
@@ -76,6 +79,13 @@ button:focus-visible,
   outline: 2px solid var(--accent-soft);
   outline-offset: 2px;
   border-radius: var(--r-md);
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent-soft);
+  outline-offset: 2px;
 }
 
 /* Texto solo para lectores de pantalla (estado no dependiente del color). */
@@ -288,6 +298,9 @@ html {
   flex-direction: column;
   gap: 24px;
   min-width: 0;
+  /* Ocupa la altura de la fila para que el resumen sticky tenga recorrido
+     dentro de su columna; nunca invade el panel de rendimiento. */
+  align-self: stretch;
 }
 
 /* ────────────────────────── Rail de categorías ────────────────────────── */
@@ -361,6 +374,7 @@ html {
 }
 
 .pf-rail-item {
+  position: relative;
   flex: 1;
   display: flex;
   align-items: center;
@@ -579,6 +593,7 @@ html {
 
 .pf-picker {
   position: relative;
+  scroll-margin-top: calc(var(--pf-header-h) + 16px);
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
@@ -1257,7 +1272,7 @@ html {
   border-radius: var(--r-lg);
   padding: 18px;
   position: sticky;
-  top: 86px;
+  top: calc(var(--pf-header-h) + 8px);
 }
 
 .pf-summary-head {
@@ -1925,8 +1940,66 @@ html {
   color: var(--warn);
 }
 
+/* ── Detalle plegable del resumen (solo móvil) ── */
+
+.pf-summary-toggle {
+  display: none;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 8px 12px;
+  min-height: 44px;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.2s,
+    color 0.2s;
+}
+
+.pf-summary-toggle:hover {
+  border-color: rgba(242, 163, 60, 0.45);
+  color: var(--text);
+}
+
+.pf-summary-toggle-label {
+  flex: 1;
+  min-width: 0;
+}
+
+.pf-summary-toggle-icon {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r-md);
+  background: var(--panel-2);
+  color: var(--accent-soft);
+  font-size: 0.78rem;
+  line-height: 1;
+}
+
+.pf-summary-details {
+  display: block;
+}
+
 /* ────────────────────────── Responsive ────────────────────────── */
 
+/* Escritorio: el render mantiene una altura adaptativa al viewport y queda
+   sobre el selector en el flujo normal. Se descartó hacerlo sticky porque en
+   ventanas de ~900 px el render tapaba el selector al desplazarse (el plan
+   admite la altura adaptativa como alternativa). */
 @media (max-width: 1080px) {
   .pf-layout {
     /* minmax(0, …) para que un nombre largo de pieza no ensanche la página:
@@ -1938,8 +2011,8 @@ html {
     position: static;
   }
 
-  /* El rail pasa a barra horizontal desplazable para no comer pantalla;
-     la cabecera (contador + Vaciar) se mantiene visible encima. */
+  /* El rail pasa a barra horizontal desplazable con snap para no comer
+     pantalla; la cabecera (contador + Vaciar) se mantiene visible encima. */
   .pf-rail {
     gap: 8px;
   }
@@ -1951,28 +2024,53 @@ html {
     padding-bottom: 4px;
     scrollbar-width: thin;
     scrollbar-color: var(--border) transparent;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
   }
 
   .pf-rail-list > li {
     flex: 0 0 auto;
   }
 
+  .pf-rail-card {
+    scroll-snap-align: start;
+  }
+
   .pf-rail-item {
     min-width: 170px;
   }
 
+  /* Servicio de montaje como chip compacto bajo los chips del rail. */
   .pf-rail-service {
+    display: flex;
     margin-top: 0;
+  }
+
+  .pf-service-row {
+    width: fit-content;
+    max-width: 100%;
+    min-height: 44px;
+    padding: 6px 10px;
   }
 }
 
 @media (max-width: 760px) {
+  :root {
+    /* Cabecera compacta sticky: fila logo+stats (48 px) + sello versión
+       (22 px) + borde (1 px). El rail se pega justo debajo. */
+    --pf-mobile-header-h: 71px;
+    --pf-header-h: var(--pf-mobile-header-h);
+  }
+
   .pf-header-inner {
-    padding: 12px 16px;
+    height: 48px;
+    padding: 0 12px;
+    gap: 8px;
+    flex-wrap: nowrap;
   }
 
   .pf-main {
-    padding: 20px 16px 48px;
+    padding: 14px 16px 48px;
   }
 
   .pf-perf-grid {
@@ -1996,29 +2094,178 @@ html {
   }
 
   .pf-rail-item {
-    min-width: 150px;
+    min-width: 132px;
   }
 
-  /* Cabecera compacta: el logo y el contador caben en una fila y la
-     versión se alinea a la derecha debajo, como sello del panel. */
+  /* Cabecera compacta: logo, piezas y total en una sola línea. */
   .pf-logo {
-    gap: 10px;
+    gap: 8px;
+    flex: 0 0 auto;
   }
 
   .pf-logo-mark {
-    width: 38px;
-    height: 38px;
+    width: 32px;
+    height: 32px;
+  }
+
+  .pf-logo h1 {
+    font-size: 1.02rem;
+    letter-spacing: 0.06em;
   }
 
   .pf-tagline {
     display: none;
   }
 
-  .pf-stat {
-    min-width: 72px;
-    padding: 4px 10px;
+  .pf-header-stats {
+    gap: 6px;
+    margin-left: auto;
+    min-width: 0;
   }
 
+  .pf-stat {
+    min-width: 0;
+    padding: 3px 8px;
+  }
+
+  .pf-stat-num {
+    font-size: 0.92rem;
+  }
+
+  .pf-stat-label {
+    font-size: 0.52rem;
+    letter-spacing: 0.1em;
+  }
+
+  .pf-stat-price {
+    white-space: nowrap;
+  }
+
+  .pf-header-actions {
+    height: 22px;
+    padding: 0 12px;
+    align-items: center;
+  }
+
+  .pf-version {
+    font-size: 0.58rem;
+    padding: 2px 8px;
+  }
+
+  /* Rail horizontal sticky bajo la cabecera; contador y Vaciar siguen
+     visibles en la cabecera del rail. */
+  .pf-rail {
+    position: sticky;
+    top: var(--pf-mobile-header-h);
+    z-index: 20;
+    gap: 6px;
+    margin: 0 -16px;
+    padding: 8px 16px 10px;
+    background: rgba(15, 17, 20, 0.94);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border-soft);
+  }
+
+  .pf-rail-head {
+    padding: 0;
+  }
+
+  .pf-rail-head h2 {
+    font-size: 0.82rem;
+  }
+
+  .pf-rail-item {
+    min-height: 44px;
+  }
+
+  .pf-rail-card {
+    padding-right: 4px;
+  }
+
+  .pf-rail-remove {
+    width: 44px;
+    height: 44px;
+  }
+
+  .pf-rail-clear {
+    min-height: 44px;
+    padding: 8px 14px;
+  }
+
+  /* Objetivos táctiles ≥ 44 px en rail, selector, resumen y PDF. */
+  .pf-service-row {
+    min-height: 44px;
+  }
+
+  .pf-picker-search input {
+    min-height: 44px;
+  }
+
+  .pf-picker-search-clear {
+    width: 44px;
+    height: 44px;
+  }
+
+  .pf-picker-filter select {
+    min-height: 44px;
+  }
+
+  .pf-picker-remove {
+    width: 44px;
+    height: 44px;
+  }
+
+  .pf-quick-item {
+    min-height: 44px;
+  }
+
+  .pf-option {
+    padding: 10px 12px;
+  }
+
+  .pf-option-hit {
+    min-height: 44px;
+  }
+
+  .pf-price-field {
+    min-height: 44px;
+    padding: 0 8px;
+  }
+
+  .pf-price-field input {
+    height: 42px;
+  }
+
+  .pf-summary-pdf {
+    min-height: 44px;
+  }
+
+  .pf-summary-toggle {
+    display: flex;
+  }
+
+  .pf-summary-details.is-collapsed {
+    display: none;
+  }
+
+  .pf-url-manual-head {
+    min-height: 44px;
+  }
+
+  .pf-url-read {
+    min-height: 44px;
+  }
+
+  /* Foco visible en controles que no lo heredaban. */
+  .pf-summary-toggle:focus-visible,
+  .pf-rail-remove:focus-visible,
+  .pf-rail-clear:focus-visible,
+  .pf-picker-remove:focus-visible,
+  .pf-picker-search-clear:focus-visible,
+  .pf-price-field input:focus-visible {
+    outline: 2px solid var(--accent-soft);
+    outline-offset: 2px;
+  }
 }
 
 /* ────────────────────────── Reducción de movimiento ────────────────────────── */

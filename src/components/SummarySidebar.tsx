@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { BuildSelection } from "../types";
 import {
   buildProgress,
@@ -43,6 +44,10 @@ export function SummarySidebar({ build }: SummarySidebarProps) {
       : pending > 0
         ? { tone: "pending", text: `${checks.length - pending}/${checks.length} comprobados` }
         : { tone: "ok", text: "Compatible" };
+
+  // El detalle (carga y compatibilidad) arranca plegado en móvil; en
+  // escritorio el botón no se muestra y el detalle queda siempre visible.
+  const [detailsOpen, setDetailsOpen] = useState(false);
 
   const handleDownload = async () => {
     if (!complete) {
@@ -117,7 +122,26 @@ export function SummarySidebar({ build }: SummarySidebarProps) {
             Faltan {total - filled} {total - filled === 1 ? "pieza" : "piezas"} para exportar.
           </p>
         )}
+      </div>
 
+      <button
+        type="button"
+        className="pf-summary-toggle"
+        aria-expanded={detailsOpen}
+        aria-controls="pf-summary-details"
+        onClick={() => setDetailsOpen((open) => !open)}
+      >
+        <span className="pf-summary-toggle-label">Detalle de compatibilidad y carga</span>
+        <span className={`pf-compat-badge ${compatBadge.tone}`}>{compatBadge.text}</span>
+        <span className="pf-summary-toggle-icon" aria-hidden="true">
+          {detailsOpen ? "−" : "+"}
+        </span>
+      </button>
+
+      <div
+        id="pf-summary-details"
+        className={`pf-summary-details ${detailsOpen ? "is-open" : "is-collapsed"}`}
+      >
         {/* Margen de la fuente: consumo estimado / potencia con tramos de color */}
         <div className="pf-psu">
           <div className="pf-psu-head">
@@ -150,37 +174,37 @@ export function SummarySidebar({ build }: SummarySidebarProps) {
               : `Consumo estimado ~${draw} W · elige una fuente para ver el margen`}
           </p>
         </div>
-      </div>
 
-      {/* Checks de compatibilidad derivados de las reglas del motor */}
-      <section className="pf-compat" aria-label="Compatibilidad de la build">
-        <div className="pf-compat-head">
-          <h3>Compatibilidad</h3>
-          <span className={`pf-compat-badge ${compatBadge.tone}`}>{compatBadge.text}</span>
-        </div>
-        <ul className="pf-compat-list">
-          {checks.map((check) => (
-            <li key={check.id} className={`pf-compat-check ${check.status}`}>
-              <span className="pf-compat-icon" aria-hidden="true">
-                {check.status === "ok" ? "✓" : check.status === "fail" ? "✕" : "○"}
-              </span>
-              <span className="pf-compat-body">
-                <span className="pf-compat-label">{check.label}</span>
-                <span className="pf-compat-detail">
-                  <span className="pf-sr-only">
-                    {check.status === "ok"
-                      ? "Correcto: "
-                      : check.status === "fail"
-                        ? "Aviso: "
-                        : "Pendiente: "}
-                  </span>
-                  {check.detail}
+        {/* Checks de compatibilidad derivados de las reglas del motor */}
+        <section className="pf-compat" aria-label="Compatibilidad de la build">
+          <div className="pf-compat-head">
+            <h3>Compatibilidad</h3>
+            <span className={`pf-compat-badge ${compatBadge.tone}`}>{compatBadge.text}</span>
+          </div>
+          <ul className="pf-compat-list">
+            {checks.map((check) => (
+              <li key={check.id} className={`pf-compat-check ${check.status}`}>
+                <span className="pf-compat-icon" aria-hidden="true">
+                  {check.status === "ok" ? "✓" : check.status === "fail" ? "✕" : "○"}
                 </span>
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
+                <span className="pf-compat-body">
+                  <span className="pf-compat-label">{check.label}</span>
+                  <span className="pf-compat-detail">
+                    <span className="pf-sr-only">
+                      {check.status === "ok"
+                        ? "Correcto: "
+                        : check.status === "fail"
+                          ? "Aviso: "
+                          : "Pendiente: "}
+                    </span>
+                    {check.detail}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
     </aside>
   );
 }

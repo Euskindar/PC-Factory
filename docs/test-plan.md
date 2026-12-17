@@ -36,16 +36,17 @@ del rediseño de layout (Fases 1–4). El estado de las fases está en
   mockean `src/data/repository.ts` porque el catálogo local no sirve esas
   categorías (las hidrata TPU).
 
-## Cobertura actual — Fase 1 completada
+## Cobertura actual — Fases 1 y 2 completadas
 
-Total actual: **21 ficheros de test, 298 tests** (incluye los 13 tests nuevos
-de `layoutWorkbench.test.tsx`). La suite completa debe quedar en verde antes
-de integrar cada fase.
+Total actual: **22 ficheros de test, 304 tests** (incluye los 13 tests de
+`layoutWorkbench.test.tsx` y los 6 de `layoutResponsive.test.tsx`). La suite
+completa debe quedar en verde antes de integrar cada fase.
 
 | Fichero | Área | Qué cubre |
 | --- | --- | --- |
 | `src/__tests__/App.test.tsx` | Integración UI | Cabecera, rail de 8 categorías, apertura/cierre y toggle de categoría, selección de CPU/placa/RAM/GPU, bloqueo por incompatibilidad y resolución quitando la pieza en conflicto, total, rendimiento, PDF incompleto, Vaciar + Deshacer, montaje con checkbox único, atajo `/`, búsqueda, filtros, orden por fecha, piezas custom, `pf-hills` |
-| `src/__tests__/layoutWorkbench.test.tsx` | Fase 1 (nuevo) | Detalle de la dinámica del rediseño (ver tabla siguiente) |
+| `src/__tests__/layoutWorkbench.test.tsx` | Fase 1 | Detalle de la dinámica del rediseño (ver tabla siguiente) |
+| `src/__tests__/layoutResponsive.test.tsx` | Fase 2 | Rail horizontal, render adaptativo sin solapes, cabecera compacta, resumen plegable accesible, objetivos táctiles y no duplicidad (ver tabla F2) |
 | `src/__tests__/compatibilityChecks.test.ts` | Reglas | `getCompatibilityChecks`: 6 checks en orden, labels/ids/detalle, build vacía pendiente, build compatible ok, los 6 fallos con su motivo exacto, refrigeración líquida, GPU custom sin longitud, build parcial |
 | `src/__tests__/productUrlUi.test.tsx` | Alta por enlace | `PartUrlInput` en el panel, estado del formulario, errores |
 | `src/__tests__/persistence.test.tsx`, `persistenceValidation.test.ts`, `catalogHydration.test.tsx`, `customPartCompatibility.test.ts` | Persistencia / datos | Rehidratación, validación, hidratación de catálogo, compatibilidad de piezas custom |
@@ -82,22 +83,22 @@ de integrar cada fase.
 | CC-10 | GPU custom sin `length` | `pending` «Sin medidas de longitud» |
 | CC-11 | Solo CPU | Todos los checks dependientes quedan `pending` |
 
+### Tests nuevos de Fase 2 (`layoutResponsive.test.tsx`)
+
+| ID | Test | Comportamiento verificado |
+| --- | --- | --- |
+| F2-01 | Rail horizontal ≤1080 | Cabecera (contador `0/8` + Vaciar) antes de la lista, 8 chips, `flex-direction: row`, `overflow-x: auto`, snap y fila de servicio táctil; cada chip contiene su `sr-only` (`position: relative`) para no ensanchar la página |
+| F2-02 | Escritorio sin solapes | Render dentro de `.pf-center` antes del selector, panel de rendimiento fuera del centro y después; render no sticky con altura `clamp(...)`; resumen sticky anclado a `--pf-header-h` y `.pf-side` estirado |
+| F2-03 | Cabecera compacta ≤760 | Logo, piezas, total y versión presentes; `flex-wrap: nowrap`, altura 48 px, estadísticas a la derecha; rail sticky a `var(--pf-mobile-header-h)` (71 px) |
+| F2-04 | Resumen plegable accesible | Botón real con `aria-expanded`/`aria-controls`, detalle colapsado por defecto, total y PDF fuera del bloque plegado, apertura/cierre con `+`/`−`; visible solo en móvil |
+| F2-05 | Ergonomía táctil | Objetivos ≥ 44 px en rail, búsqueda, filtros, opciones, precio, PDF, URL y botón de detalle; foco visible ámbar en botones y campos |
+| F2-06 | Sin duplicidad | Un único rail; el resumen no tiene Vaciar, quitar ni checkboxes; sus únicos botones son PDF y el pulsador de detalle |
+
 ## Pruebas planificadas — Fases restantes
 
 Las siguientes pruebas se crearán al implementar cada fase; no están todavía
 en la suite para no introducir tests de funcionalidad inexistente. Cuando se
 implementen, se añadirán a los ficheros indicados y se actualizará esta tabla.
-
-### Fase 2 — Responsive y ergonomía
-
-| ID | Test planificado | Objetivo / fichero |
-| --- | --- | --- |
-| F2-01 | Rail horizontal ≤1080 con cabecera (contador + Vaciar) visible y scroll horizontal | `layoutResponsive.test.tsx` (clases/estructura + revisión visual) |
-| F2-02 | Render sticky en escritorio sin tapar selector ni panel de rendimiento | Revisión visual / CSS; comprobar `position: sticky` y orden DOM |
-| F2-03 | Cabecera compacta ≤760 con piezas, total y versión legibles sin solaparse | `layoutResponsive.test.tsx` + revisión visual 390 px |
-| F2-04 | Resumen/compatibilidad colapsables con control accesible (`aria-expanded`, `aria-controls`, teclado) y total/PDF siempre visibles | `layoutResponsive.test.tsx` |
-| F2-05 | Objetivos táctiles ≥ 44 px y foco visible en rail, picker, resumen y PDF | Revisión visual / `audit:a11y` |
-| F2-06 | No duplicidad de controles entre rail y resumen en ningún breakpoint | `layoutWorkbench.test.tsx` + `layoutResponsive.test.tsx` |
 
 ### Fase 3 — Nombre del presupuesto y JSON local
 
@@ -125,8 +126,17 @@ implementen, se añadirán a los ficheros indicados y se actualizará esta tabla
 ## Checklist manual de verificación visual
 
 - **1440 px**: rail (8 categorías + servicios) a la izquierda, render compacto
-  sobre el selector en el centro, resumen sticky a la derecha; el selector no
-  tapa el rail; el resumen no muestra piezas ni precios por pieza.
+  de altura adaptativa sobre el selector en el centro, resumen sticky a la
+  derecha; el render no es sticky y no tapa el selector; el resumen no muestra
+  piezas ni precios por pieza.
+- **1080 y 768 px**: las tres columnas se apilan; el rail es una fila de chips
+  con scroll horizontal y snap, con contador y Vaciar visibles encima; el
+  servicio de montaje queda como fila compacta; no aparece scroll horizontal
+  en la página.
+- **390 px**: cabecera de 71 px con logo, piezas, total y versión; rail sticky
+  bajo la cabecera; resumen con total y PDF siempre visibles y botón «Detalle
+  de compatibilidad y carga» (`aria-expanded`) que pliega la carga de la fuente
+  y la compatibilidad; objetivos táctiles ≥ 44 px.
 - **Estados de pieza**: seleccionada muestra nombre, precio, `✓` y `×` en el
   rail; vacía muestra «Sin seleccionar» y `+`; incompatibles bloqueadas al
   final con motivo visible en `title`.
