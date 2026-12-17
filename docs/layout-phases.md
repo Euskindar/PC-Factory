@@ -141,7 +141,7 @@ móvil sin duplicar superficies ni esconder el total/PDF.
 
 Criterios de aceptación y pruebas planificadas: `docs/test-plan.md` (bloque
 F2). Verificación visual manual en 1440, 1080, 768 y 390 px más `npm run
-audit:a11y` cuando haya Chrome disponible.
+audit:a11y` (obligatorio en el gate OCR: 0 violaciones; usa Chrome o Edge).
 
 ---
 
@@ -177,8 +177,8 @@ F3).
 
 - Ejecutar `npm run lint`, `npx tsc -p tsconfig.app.json --noEmit`,
   `npm test` y `npm run build` sobre el estado final integrado.
-- Revisión visual en 1440, 1080, 768 y 390 px; `npm run audit:a11y` cuando el
-  entorno tenga Chrome.
+- Revisión visual en 1440, 1080, 768 y 390 px; `npm run audit:a11y`
+  (obligatorio en el gate OCR: 0 violaciones; usa Chrome o, si no hay, Edge).
 - Sincronizar `DESIGN.md`, `README.md`, `PRODUCT.md`, `docs/layout-phases.md`
   y `docs/test-plan.md` con lo implementado.
 - Integrar la rama en `develop` y push con confirmación explícita del usuario
@@ -190,10 +190,16 @@ F3).
 
 ## Decisiones abiertas / notas
 
-- **Gate OCR**: el modelo free de DeepSeek está sin cuota; el push a `develop`
-  queda bloqueado hasta que vuelva. No es un fallo del código.
-- **`npm run audit:a11y`**: bloqueado en el entorno actual por falta de binario
-  Chrome; se hará en Fase 4 o cuando esté disponible.
+- **Gate OCR**: el test de accesibilidad `npm run audit:a11y` es parte
+  obligatoria del gate (0 violaciones para hacer push a `develop`/`main`). El
+  OCR sigue condicionado por infraestructura: el modelo activo (`providerID:
+  opencode`) no tiene `baseURL` en `~/.config/opencode/opencode.json`, por lo
+  que `node scripts/ocr-review.mjs --resolve` no lo resuelve. No es un fallo
+  del código.
+- **`npm run audit:a11y`**: operativo con Edge (Chromium) mediante
+  `scripts/a11y-audit.mjs` (sirve `dist/` en `127.0.0.1` y lanza axe-core);
+  antes estaba bloqueado por falta de Chrome y por auditar `dist/index.html`
+  como ruta relativa, lo que daba fallos de resolución o falsos hallazgos.
 - **Hidratación TPU**: al primer render, antes de cargar TPU, CPU/GPU/SSD
   muestran «0 opciones compatibles»; un estado de carga explícito puede
   abordarse en una mejora posterior sin cambiar el layout.

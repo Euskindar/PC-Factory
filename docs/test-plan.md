@@ -17,7 +17,8 @@ del rediseño de layout (Fases 1–4). El estado de las fases está en
      `layoutWorkbench.test.tsx` con repositorio mockeado; `productUrlUi.test.tsx`
      para el alta por enlace; `catalogHydration.test.tsx` para hidratación.
   4. Revisión visual manual en navegador (1440, 1080, 768, 390 px) y
-     `npm run audit:a11y` cuando haya Chrome.
+     `npm run audit:a11y` (axe-core sobre `dist/` servido por HTTP local; usa
+     Chrome o, si no hay, Edge). Es obligatorio en el gate OCR: 0 violaciones.
 - **Comandos**:
 
   ```powershell
@@ -25,6 +26,7 @@ del rediseño de layout (Fases 1–4). El estado de las fases está en
   npx tsc -p tsconfig.app.json --noEmit
   npx vitest run
   npm run build
+  npm run audit:a11y
   ```
 
 - **Convenciones**: cada test describe comportamiento observable en español;
@@ -116,7 +118,7 @@ implementen, se añadirán a los ficheros indicados y se actualizará esta tabla
 | --- | --- | --- |
 | F4-01 | Suite completa (`npx vitest run`), `npx tsc -p tsconfig.app.json --noEmit`, `npm run lint`, `npm run build` | Salida con exit code 0 y recuento de tests |
 | F4-02 | Revisión visual 1440 / 1080 / 768 / 390 px | Capturas o comprobación en navegador integrado |
-| F4-03 | `npm run audit:a11y` cuando haya Chrome | Informe sin errores críticos |
+| F4-03 | `npm run audit:a11y` (Chrome o Edge; sirve `dist/` por HTTP local) | Informe `audit.json` con 0 violaciones (bloquea el push igual que OCR) |
 | F4-04 | Documentación sincronizada (`DESIGN.md`, `README.md`, `PRODUCT.md`, docs de fases y plan de pruebas) | Diff revisado |
 | F4-05 | Gate OCR y push a `develop` con confirmación explícita; árbol limpio | Salida del hook y `git status` |
 

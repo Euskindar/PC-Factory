@@ -14,7 +14,7 @@ colors:
   hairline-soft: "#21252b"
   paper: "#e9e6e1"
   steel: "#9aa0a8"
-  steel-dim: "#7d838c"
+  steel-dim: "#868c95"
   edge-white: "#ede8e0"
   ok-green: "#5fc08c"
   warn-sand: "#e9c46a"
@@ -124,7 +124,7 @@ Paleta de taller: grafito frío-neutro, papel cálido para texto y un único ám
 - **Hairline** (#2a2e35) y **Hairline Soft** (#21252b): bordes de 1 px de paneles y de filas internas.
 - **Paper** (#e9e6e1): texto principal.
 - **Steel** (#9aa0a8): texto secundario y descripciones.
-- **Steel Dim** (#7d838c): etiquetas, metadatos y texto de baja jerarquía (contraste AA sobre grafito).
+- **Steel Dim** (#868c95): etiquetas, metadatos y texto de baja jerarquía (contraste AA ≥4.5:1 sobre grafito 750 y 700).
 - **Edge White** (#ede8e0): cifras de total, títulos de máximo énfasis y líneas de render.
 
 ### Functional
