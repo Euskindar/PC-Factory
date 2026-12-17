@@ -193,12 +193,30 @@ test("el rail muestra el precio de la pieza y permite quitarla", () => {
   expect(within(railNav).queryByText("AMD Ryzen 7 9800X3D")).not.toBeInTheDocument();
 });
 
-test("el resumen muestra los seis checks de compatibilidad", () => {
+test("la cabecera muestra la barra de compatibilidad y el estado de la fuente", () => {
   render(<App />);
-  const compat = screen.getByLabelText("Compatibilidad de la build");
-  expect(within(compat).getAllByRole("listitem")).toHaveLength(6);
+  const header = document.querySelector(".pf-header") as HTMLElement;
+  const compat = within(header).getByLabelText("Compatibilidad de la build");
   expect(within(compat).getByText("Socket CPU")).toBeInTheDocument();
-  expect(within(compat).getByText("Margen de fuente")).toBeInTheDocument();
+  expect(within(compat).getByText("Elige CPU y placa base")).toBeInTheDocument();
+
+  const milestones = compat.querySelectorAll(".pf-compat-milestone");
+  expect(milestones).toHaveLength(6);
+  for (const milestone of Array.from(milestones)) {
+    expect(milestone).toHaveClass("pf-compat-milestone", "pending");
+  }
+
+  const bar = within(compat).getByRole("progressbar", { name: "Progreso de compatibilidad" });
+  expect(bar).toHaveAttribute("aria-valuemin", "0");
+  expect(bar).toHaveAttribute("aria-valuemax", "6");
+  expect(bar).toHaveAttribute("aria-valuenow", "0");
+
+  expect(
+    within(header).getByRole("progressbar", { name: "Carga estimada de la fuente" }),
+  ).toBeInTheDocument();
+  // El resumen ya no repite checklist ni barra de compatibilidad.
+  const summary = screen.getByLabelText("Resumen de la build");
+  expect(within(summary).queryByLabelText("Compatibilidad de la build")).not.toBeInTheDocument();
 });
 
 test("abre el desplegable y al seleccionar una CPU muestra su nombre y precio", () => {

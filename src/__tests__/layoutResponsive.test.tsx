@@ -5,7 +5,6 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import App from "../App";
-import { SummarySidebar } from "../components/SummarySidebar";
 import { useBuildStore } from "../store/useBuildStore";
 
 /* ── Utilidades para inspeccionar las reglas responsive de src/index.css ── */
@@ -76,6 +75,13 @@ describe("Fase 2 — responsive y ergonomía", () => {
     expect(listCss).toMatch(/scroll-snap-type:\s*x\s+(proximity|mandatory)/);
     expect(declarationsFor(block, ".pf-rail-card")).toMatch(/scroll-snap-align:\s*start/);
 
+    // En columna flex el rail debe estirarse al ancho del layout; si conserva
+    // `align-self: start` se encoge y la lista horizontal desborda la página.
+    const railCss = declarationsFor(block, ".pf-rail");
+    expect(railCss).toMatch(/position:\s*static/);
+    expect(railCss).toMatch(/align-self:\s*stretch/);
+    expect(railCss).toMatch(/overflow:\s*visible/);
+
     // Cada chip contiene su texto sr-only absoluto para que el scroll
     // horizontal no ensanche el documento (causa de scroll lateral).
     expect(declarationsFor(CSS, ".pf-rail-item")).toMatch(/position:\s*relative/);
@@ -85,44 +91,65 @@ describe("Fase 2 — responsive y ergonomía", () => {
     expect(declarationsFor(block, ".pf-service-row")).toMatch(/min-height:\s*44px/);
   });
 
-  it("F2-02: en escritorio el render es compacto y adaptativo, sin tapar selector ni panel de rendimiento", () => {
+  it("F2-02: el render compacto vive en el resumen y el centro queda para el selector", () => {
     render(<App />);
     const main = screen.getByRole("main");
-    const renderBox = main.querySelector(".pf-render");
+    const summary = screen.getByLabelText("Resumen de la build");
+    const renderBox = summary.querySelector(".pf-render");
+    const center = main.querySelector(".pf-center");
     const perf = main.querySelector(".pf-perf");
     expect(renderBox).not.toBeNull();
+    expect(center).not.toBeNull();
     expect(perf).not.toBeNull();
 
-    const center = renderBox!.closest(".pf-center");
-    expect(center).not.toBeNull();
-    expect(center!.contains(perf!)).toBe(false);
-    expect(renderBox!.compareDocumentPosition(perf!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Render dentro del resumen, sin leyenda ni checklist.
+    expect(summary.contains(renderBox!)).toBe(true);
+    expect(center!.contains(renderBox!)).toBe(false);
+    expect(center!.querySelector(".pf-picker")).not.toBeNull();
+    expect(renderBox!.querySelector(".pf-render-legend")).toBeNull();
+    expect(within(renderBox as HTMLElement).queryByRole("list")).not.toBeInTheDocument();
+    expect(
+      within(renderBox as HTMLElement).getByRole("img", { name: "Render de la build" }),
+    ).toBeInTheDocument();
 
-    // El render precede al selector dentro del centro. No es sticky: en
-    // ventanas de ~900 px el sticky tapaba el selector al desplazarse.
-    const picker = center!.querySelector(".pf-picker");
-    expect(picker).not.toBeNull();
-    expect(renderBox!.compareDocumentPosition(picker!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // El resumen conserva total y PDF; compatibilidad y fuente viven arriba.
+    expect(within(summary).getByText("Total")).toBeInTheDocument();
+    expect(within(summary).getByRole("button", { name: /Descargar PDF/ })).toBeInTheDocument();
+    expect(within(summary).queryByLabelText("Compatibilidad de la build")).not.toBeInTheDocument();
+    expect(within(summary).queryByRole("progressbar")).not.toBeInTheDocument();
+
+    // El render no es sticky; el resumen sí, anclado bajo la cabecera de 125 px.
     expect(declarationsFor(CSS, ".pf-render")).not.toMatch(/position:\s*sticky/);
-
-    // Altura adaptativa al viewport (alternativa admitida por el plan).
-    expect(declarationsFor(CSS, ".pf-render-svg")).toMatch(/height:\s*clamp\(/);
-
-    // El resumen sticky se ancla bajo la cabecera real y su columna se estira
-    // para tener recorrido sin invadir el panel de rendimiento.
-    expect(declarationsFor(CSS, ".pf-summary")).toMatch(/top:\s*calc\(var\(--pf-header-h\)/);
+    expect(declarationsFor(CSS, ".pf-summary")).toMatch(/position:\s*sticky/);
+    expect(declarationsFor(CSS, ".pf-summary")).toMatch(
+      /top:\s*calc\(var\(--pf-header-h\) \+ 8px\)/,
+    );
     expect(declarationsFor(CSS, ".pf-side")).toMatch(/align-self:\s*stretch/);
-    expect(declarationsFor(CSS, ":root")).toMatch(/--pf-header-h:\s*108px/);
+    expect(declarationsFor(CSS, ".pf-summary .pf-render")).toMatch(/background:\s*transparent/);
+    expect(declarationsFor(CSS, ".pf-summary .pf-render")).toMatch(/border:\s*0/);
+    expect(declarationsFor(CSS, ".pf-summary .pf-render")).toMatch(/padding:\s*0/);
+    expect(declarationsFor(CSS, ".pf-render-svg")).toMatch(
+      /height:\s*clamp\(150px,\s*21vh,\s*210px\)/,
+    );
+    expect(declarationsFor(CSS, ":root")).toMatch(/--pf-header-h:\s*125px/);
+
+    // Rejilla de dos filas: rail a la izquierda (span 2), rendimiento bajo
+    // centro y resumen.
+    expect(declarationsFor(CSS, ".pf-layout")).toMatch(/grid-template-rows:\s*auto auto/);
+    expect(declarationsFor(CSS, ".pf-rail")).toMatch(/grid-row:\s*1 \/ span 2/);
+    expect(declarationsFor(CSS, ".pf-perf")).toMatch(/grid-column:\s*2 \/ -1/);
+    expect(declarationsFor(CSS, ".pf-perf")).toMatch(/grid-row:\s*2/);
   });
 
   it("F2-03: ≤760 la cabecera es compacta con piezas, total y versión legibles sin ocultar la versión", () => {
     render(<App />);
-    const banner = document.querySelector(".pf-header");
+    const banner = document.querySelector(".pf-header") as HTMLElement;
     expect(banner).not.toBeNull();
-    expect(within(banner as HTMLElement).getByText("piezas")).toBeInTheDocument();
-    expect(within(banner as HTMLElement).getByText("Total")).toBeInTheDocument();
-    const version = within(banner as HTMLElement).getByText(/v0\.9/);
+    expect(within(banner).getByText("piezas")).toBeInTheDocument();
+    expect(within(banner).getByText("Total")).toBeInTheDocument();
+    const version = within(banner).getByText(/v0\.9/);
     expect(version).toBeInTheDocument();
+    expect(within(banner).getByLabelText("Compatibilidad de la build")).toBeInTheDocument();
 
     const block = mediaBlock("max-width: 760px");
     const innerCss = declarationsFor(block, ".pf-header-inner");
@@ -132,55 +159,42 @@ describe("Fase 2 — responsive y ergonomía", () => {
     expect(declarationsFor(block, ".pf-version")).not.toMatch(/display:\s*none/);
     expect(block).not.toMatch(/\.pf-version\s*\{[^}]*display:\s*none/);
 
-    // El rail queda sticky justo bajo la cabecera compacta.
+    // El rail queda sticky justo bajo la cabecera compacta real (90 px).
     const railCss = declarationsFor(block, ".pf-rail");
     expect(railCss).toMatch(/position:\s*sticky/);
     expect(railCss).toMatch(/top:\s*var\(--pf-mobile-header-h\)/);
 
     // La altura real de la cabecera compacta se publica como variable.
-    expect(declarationsFor(block, ":root")).toMatch(/--pf-mobile-header-h:\s*71px/);
+    expect(declarationsFor(block, ":root")).toMatch(/--pf-mobile-header-h:\s*90px/);
     expect(declarationsFor(block, ":root")).toMatch(
       /--pf-header-h:\s*var\(--pf-mobile-header-h\)/,
     );
   });
 
-  it("F2-04: el resumen es plegable con control accesible y mantiene total y PDF fuera del bloque plegado", () => {
-    render(<SummarySidebar build={{}} />);
-    const toggle = screen.getByRole("button", { name: /Detalle de compatibilidad y carga/ });
-    expect(toggle.tagName).toBe("BUTTON");
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(toggle).toHaveAttribute("aria-controls", "pf-summary-details");
+  it("F2-04: la cabecera aloja la barra de compatibilidad y la fuente; el resumen no tiene plegable ni checklist", () => {
+    render(<App />);
+    const header = document.querySelector(".pf-header") as HTMLElement;
+    const compat = within(header).getByLabelText("Compatibilidad de la build");
+    expect(compat.querySelectorAll(".pf-compat-milestone")).toHaveLength(6);
+    expect(
+      within(header).getByRole("progressbar", { name: "Progreso de compatibilidad" }),
+    ).toBeInTheDocument();
+    expect(
+      within(header).getByRole("progressbar", { name: "Carga estimada de la fuente" }),
+    ).toBeInTheDocument();
+    expect(within(compat).getByRole("status")).toHaveTextContent("Socket CPU");
 
-    const details = document.getElementById("pf-summary-details");
-    expect(details).not.toBeNull();
-    expect(details).toHaveClass("pf-summary-details", "is-collapsed");
+    const summary = screen.getByLabelText("Resumen de la build");
+    expect(within(summary).queryByLabelText("Compatibilidad de la build")).not.toBeInTheDocument();
+    expect(within(summary).queryByRole("progressbar")).not.toBeInTheDocument();
+    expect(within(summary).queryByRole("button", { name: /Detalle/ })).not.toBeInTheDocument();
+    expect(summary.querySelector(".pf-summary-toggle")).toBeNull();
+    expect(summary.querySelector(".pf-summary-details")).toBeNull();
 
-    // Total y PDF quedan fuera del bloque plegable: siempre visibles.
-    const total = screen.getByText(/0 €/, { selector: ".pf-total-price" });
-    const pdf = screen.getByRole("button", { name: /Descargar PDF/ });
-    expect(details!.contains(total)).toBe(false);
-    expect(details!.contains(pdf)).toBe(false);
-
-    // El detalle contiene carga de la fuente y compatibilidad.
-    expect(details).toContainElement(screen.getByRole("progressbar", { name: "Carga estimada de la fuente" }));
-    expect(details).toContainElement(screen.getByLabelText("Compatibilidad de la build"));
-
-    fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
-    expect(details).toHaveClass("is-open");
-    expect(details).not.toHaveClass("is-collapsed");
-    expect(toggle).toHaveTextContent("−");
-
-    fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(details).toHaveClass("is-collapsed");
-    expect(toggle).toHaveTextContent("+");
-
-    // El botón solo existe en móvil; en escritorio el detalle siempre se ve.
-    expect(declarationsFor(CSS, ".pf-summary-toggle")).toMatch(/display:\s*none/);
-    const mobile = mediaBlock("max-width: 760px");
-    expect(declarationsFor(mobile, ".pf-summary-toggle")).toMatch(/display:\s*flex/);
-    expect(declarationsFor(mobile, ".pf-summary-details.is-collapsed")).toMatch(/display:\s*none/);
+    // No quedan reglas de la tarjeta de compatibilidad ni del plegable.
+    expect(CSS).not.toMatch(
+      /pf-summary-toggle|pf-summary-details|pf-compat-badge|pf-compat-icon|pf-render-legend/,
+    );
   });
 
   it("F2-05: ≤760 los objetivos táctiles miden ≥44 px y el foco es visible", () => {
@@ -196,14 +210,13 @@ describe("Fase 2 — responsive y ergonomía", () => {
     expect(declarationsFor(mobile, ".pf-option-hit")).toMatch(/min-height:\s*44px/);
     expect(declarationsFor(mobile, ".pf-price-field")).toMatch(/min-height:\s*44px/);
     expect(declarationsFor(mobile, ".pf-summary-pdf")).toMatch(/min-height:\s*44px/);
-    expect(declarationsFor(CSS, ".pf-summary-toggle")).toMatch(/min-height:\s*44px/);
     expect(declarationsFor(mobile, ".pf-url-manual-head")).toMatch(/min-height:\s*44px/);
     expect(declarationsFor(mobile, ".pf-url-read")).toMatch(/min-height:\s*44px/);
 
     // Foco visible (contorno ámbar) en botones y campos.
     expect(CSS).toMatch(/button:focus-visible/);
     expect(CSS).toMatch(/input:focus-visible/);
-    expect(mobile).toMatch(/\.pf-summary-toggle:focus-visible/);
+    expect(mobile).toMatch(/\.pf-picker-remove:focus-visible/);
     expect(mobile).toMatch(/outline:\s*2px solid var\(--accent-soft\)/);
   });
 
@@ -220,14 +233,84 @@ describe("Fase 2 — responsive y ergonomía", () => {
     expect(within(rail).getByRole("button", { name: "Vaciar" })).toBeInTheDocument();
     expect(within(rail).getAllByRole("checkbox")).toHaveLength(1);
 
-    // El resumen solo tiene el PDF y el pulsador de detalle (oculto en escritorio).
+    // El resumen solo tiene el botón de PDF; nada de Vaciar, quitar ni checks.
     expect(within(summary).queryByRole("button", { name: "Vaciar" })).not.toBeInTheDocument();
     expect(within(summary).queryByRole("button", { name: /Quitar/ })).not.toBeInTheDocument();
     expect(within(summary).queryAllByRole("checkbox")).toHaveLength(0);
     const summaryButtons = within(summary).getAllByRole("button");
-    const labels = summaryButtons.map((b) => b.getAttribute("aria-label") ?? b.textContent ?? "");
-    for (const label of labels) {
-      expect(label).toMatch(/Descargar PDF|Detalle de compatibilidad y carga/);
+    expect(summaryButtons).toHaveLength(1);
+    for (const button of summaryButtons) {
+      expect(button.getAttribute("aria-label") ?? button.textContent ?? "").toMatch(
+        /Descargar PDF/,
+      );
     }
+  });
+});
+
+describe("Fase 2.5 — render en el resumen, compatibilidad en cabecera y rail sticky", () => {
+  it("F2.5-01: el centro es solo el selector y el resumen solo render, total y PDF", () => {
+    render(<App />);
+    const center = document.querySelector(".pf-center") as HTMLElement;
+    expect(center).not.toBeNull();
+    expect(center.children).toHaveLength(1);
+    expect(center.firstElementChild).toHaveClass("pf-picker");
+    expect(center.querySelector(".pf-render")).toBeNull();
+
+    // Abrir una categoría sigue dejando un único selector en el centro.
+    fireEvent.click(document.getElementById("rail-cat-cpu")!);
+    expect(center.children).toHaveLength(1);
+    expect(center.firstElementChild).toHaveClass("pf-picker");
+    expect(within(center).getByLabelText("Procesador")).toBeInTheDocument();
+    expect(center.querySelector(".pf-render")).toBeNull();
+
+    const summary = screen.getByLabelText("Resumen de la build");
+    const renderBox = summary.querySelector(".pf-render");
+    expect(renderBox).not.toBeNull();
+    expect(renderBox!.querySelector(".pf-render-svg")).not.toBeNull();
+    expect(within(summary).getByText("Tu build")).toBeInTheDocument();
+    expect(within(summary).getByText("Total")).toBeInTheDocument();
+    expect(within(summary).getByRole("button", { name: /Descargar PDF/ })).toBeInTheDocument();
+    expect(summary.querySelectorAll(":scope > *")).toHaveLength(2);
+  });
+
+  it("F2.5-02: la cabecera muestra hitos, subtítulo y fuente junto a la versión", () => {
+    render(<App />);
+    const header = document.querySelector(".pf-header") as HTMLElement;
+    const compat = within(header).getByLabelText("Compatibilidad de la build");
+    const bar = within(compat).getByRole("progressbar", {
+      name: "Progreso de compatibilidad",
+    });
+    expect(bar).toHaveAttribute("aria-valuemin", "0");
+    expect(bar).toHaveAttribute("aria-valuemax", "6");
+    expect(bar).toHaveAttribute("aria-valuenow", "0");
+    expect(compat.querySelectorAll(".pf-compat-milestone")).toHaveLength(6);
+    expect(within(compat).getByRole("status")).toHaveTextContent("Elige CPU y placa base");
+    expect(within(header).getByRole("group", { name: "Potencia de la fuente" })).toBeInTheDocument();
+    expect(within(header).getByText(/v0\.9/)).toBeInTheDocument();
+
+    const summary = screen.getByLabelText("Resumen de la build");
+    expect(within(summary).queryByLabelText("Compatibilidad de la build")).not.toBeInTheDocument();
+    expect(within(summary).queryByRole("group", { name: "Potencia de la fuente" })).not.toBeInTheDocument();
+  });
+
+  it("F2.5-03: en escritorio el rail es sticky bajo la cabecera con scroll propio", () => {
+    render(<App />);
+    const rail = screen.getByRole("navigation", { name: "Categorías de la build" });
+    expect(rail.querySelectorAll(".pf-rail-list > li")).toHaveLength(8);
+
+    const railCss = declarationsFor(CSS, ".pf-rail");
+    expect(railCss).toMatch(/position:\s*sticky/);
+    expect(railCss).toMatch(/top:\s*calc\(var\(--pf-header-h\) \+ 8px\)/);
+    expect(railCss).toMatch(/align-self:\s*start/);
+    expect(railCss).toMatch(/max-height:\s*calc\(100vh - var\(--pf-header-h\) - 16px\)/);
+    expect(railCss).toMatch(/overflow-y:\s*auto/);
+    expect(railCss).toMatch(/grid-row:\s*1 \/ span 2/);
+    expect(declarationsFor(CSS, ".pf-rail-list")).toMatch(/flex-direction:\s*column/);
+
+    // ≤1080 vuelve al flujo normal y se estira al ancho del layout.
+    const tablet = mediaBlock("max-width: 1080px");
+    expect(declarationsFor(tablet, ".pf-layout")).toMatch(/flex-direction:\s*column/);
+    expect(declarationsFor(tablet, ".pf-side")).toMatch(/min-height:\s*0/);
+    expect(declarationsFor(tablet, ".pf-summary")).toMatch(/position:\s*static/);
   });
 });

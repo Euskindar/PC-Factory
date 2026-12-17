@@ -25,7 +25,7 @@ PC Factory es una experiencia web de alta gama diseñada para entusiastas del ha
 
 - **Render SVG Interactivo**: Visualiza tu torre en tiempo real. Las piezas se iluminan al ser seleccionadas y las zonas vacías se indican con punteado.
 - **Estética Grafito Industrial + Ámbar**: Superficie de grafito neutro (#0f1114–#1f242c), una única señal ámbar (#f2a33c) para acción/selección/cifras y cero halos decorativos. Tipografías: _Barlow Condensed_, _Barlow_ y _JetBrains Mono_.
-- **Layout de Banco de Taller**: Rejilla de 3 columnas con `clamp()` — **rail de categorías** a la izquierda (pieza, precio, quitar, vaciar y servicio de montaje), **render + selector de la categoría activa** en el centro y **resumen de solo lectura** a la derecha (total, PDF, carga de la fuente y checklist de compatibilidad).
+- **Layout de Banco de Taller**: Rejilla de 3 columnas con `clamp()` — **rail de categorías sticky** a la izquierda (pieza, precio, quitar, vaciar y servicio de montaje), **selector de la categoría activa** en el centro y **resumen de solo lectura sticky** a la derecha (render compacto sin leyenda, total y PDF); la cabecera aloja la **barra de seis hitos de compatibilidad** con subtítulo dinámico, la **potencia de la fuente** y la versión, y el panel de rendimiento queda bajo centro y resumen.
 
 ### ⚡ Análisis de Rendimiento
 
@@ -37,7 +37,7 @@ PC Factory es una experiencia web de alta gama diseñada para entusiastas del ha
 - **Presupuesto Detallado**: Cálculo de total, consumo eléctrico (W) y validación de la fuente de alimentación.
 - **Servicio de Montaje**: Opción de añadir montaje profesional por **+30$** directamente en la build.
 - **Exportación Profesional**: Generación de PDF vectorial limpio con el desglose completo de la configuración.
-- **Compatibilidad Explicada**: Tarjeta con seis comprobaciones (socket, tipo de RAM, formato placa/chasis, largo de GPU, altura del disipador y margen de fuente) en icono + texto, más el margen de carga de la fuente.
+- **Compatibilidad Explicada**: Barra de seis hitos en la cabecera (socket, tipo de RAM, formato placa/chasis, largo de GPU, altura del disipador y margen de fuente) que se completan en verde o pasan a rojo con el motivo como subtítulo, más el margen de carga de la fuente en formato compacto.
 
 ---
 
@@ -88,16 +88,17 @@ src/
     ├── PartPrice.tsx        # Precio editable por fila
     ├── AssemblyBox.tsx      # Servicio de montaje en el rail
     ├── PartThumb.tsx        # Miniaturas SVG de componentes
-    ├── BuildRender.tsx      # Visualizador SVG de la torre
+    ├── BuildRender.tsx      # Visualizador SVG de la torre (render compacto del resumen)
+    ├── HeaderStatus.tsx     # Barra de compatibilidad y potencia de la fuente en la cabecera
     ├── AnimatedHills.tsx    # Fondo animado de colinas
     ├── PerformancePanel.tsx # Dashboard de rendimiento
-    └── SummarySidebar.tsx   # Resumen de solo lectura: total, PDF, fuente y compatibilidad
+    └── SummarySidebar.tsx   # Resumen de solo lectura: render, total y PDF
 ```
 
 ### Documentación del rediseño
 
 - [`DESIGN.md`](DESIGN.md): sistema de diseño (tokens, tipografía, componentes y dinámica de interfaz).
-- [`docs/layout-phases.md`](docs/layout-phases.md): fases del rediseño (Fases 1 y 2 completadas; Fases 3–4 pendientes).
+- [`docs/layout-phases.md`](docs/layout-phases.md): fases del rediseño (Fases 1, 2 y 2.5 completadas; Fases 3–4 pendientes).
 - [`docs/test-plan.md`](docs/test-plan.md): estrategia de pruebas, matriz de cobertura y tests planificados por fase.
 - [`docs/custom-part-url.md`](docs/custom-part-url.md): flujo de piezas añadidas por enlace.
 

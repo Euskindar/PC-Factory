@@ -44,7 +44,7 @@ Se usa en navegador durante una consulta de venta o montaje. La configuración v
 - `src/data/catalog.ts`, `src/data/tpu.ts`: catálogo curado y datos TPU.
 - `src/data/compatibility.ts`, `src/data/pricing.ts`, `src/data/pdf.ts`: reglas, totales y exportación.
 - `docs/custom-part-url.md`: flujo de piezas por enlace.
-- Aplicación funcional con 304 tests y build de producción. Estrategia y matriz de pruebas en `docs/test-plan.md`; fases del rediseño en `docs/layout-phases.md`.
+- Aplicación funcional con 308 tests y build de producción. Estrategia y matriz de pruebas en `docs/test-plan.md`; fases del rediseño en `docs/layout-phases.md`.
 
 ## Product Principles
 

@@ -2,7 +2,7 @@
 
 Documento vivo del rediseño de la interfaz de PC Factory hacia el mundo visual
 **grafito industrial + ámbar** y el layout de tres columnas tipo banco de
-taller (rail de categorías · render + selector · resumen). Los tokens y
+taller (rail de categorías · selector · resumen con render). Los tokens y
 componentes visuales están en [`DESIGN.md`](../DESIGN.md); la estrategia y
 matriz de pruebas, en [`docs/test-plan.md`](./test-plan.md).
 
@@ -12,6 +12,7 @@ matriz de pruebas, en [`docs/test-plan.md`](./test-plan.md).
 | --- | --- | --- |
 | Fase 1 | Reestructuración: rail, selector central y resumen | Completada en `feature/layout-fase1` (pendiente de integrar en `develop`) |
 | Fase 2 | Responsive y ergonomía (escritorio, tablet y móvil) | Completada en `feature/layout-fase1` (pendiente de integrar en `develop`) |
+| Fase 2.5 | Render al resumen, compatibilidad y fuente en la cabecera, rail sticky | Completada en `feature/layout-fase1` (pendiente de integrar en `develop`) |
 | Fase 3 | Nombre del presupuesto y export/import JSON local | Pendiente |
 | Fase 4 | Verificación final, documentación, OCR y cierre | Pendiente |
 
@@ -24,6 +25,9 @@ pendiente.
 ---
 
 ## Fase 1 — Reestructuración (completada)
+
+> Nota: el reparto vigente tras la Fase 2.5 está en su sección homónima; esta
+> sección conserva la estructura original de la Fase 1 como historial.
 
 ### Estructura
 
@@ -119,36 +123,62 @@ pie
 
 ---
 
-## Fase 2 — Responsive y ergonomía (completada)
+## Fase 2 — Responsive y ergonomía (completada, ajustada por la Fase 2.5)
 
 Objetivo: que el banco de trabajo sea cómodo en escritorio ancho, tablet y
 móvil sin duplicar superficies ni esconder el total/PDF.
 
-- **Escritorio (>1080 px)**: el render mantiene su altura adaptativa
-  (`height: clamp(220px, 30vh, 330px)`) sobre el selector, en el flujo normal.
-  Se probó el render sticky, pero en ventanas de ~900 px tapaba el selector al
-  desplazarse; el plan admitía la altura adaptativa como alternativa y se
-  eligió esa opción. El resumen sigue siendo sticky dentro de su columna
+- **Escritorio (>1080 px)**: se sistematizó la altura adaptativa del render
+  (`clamp(...)`) y el resumen sticky dentro de su columna
   (`top: calc(var(--pf-header-h) + 8px)` y `.pf-side { align-self: stretch }`),
-  sin generar doble scroll ni invadir el panel de rendimiento.
+  sin doble scroll ni invasión del panel de rendimiento. La Fase 2.5 traslada
+  el render al resumen y convierte el rail en sticky.
 - **Tablet (≤1080 px)**: rail como chips horizontales con scroll y snap,
   conservando siempre visible la acción Vaciar y el contador; servicio de
   montaje integrado como fila compacta. Cada chip es bloque contenedor de su
-  texto `sr-only` absoluto, de modo que el scroll horizontal del rail no
-  ensancha el documento (se elimina el scroll lateral de la página).
-- **Móvil (≤760 px)**: cabecera compacta de 71 px (logo, piezas, total y sello
-  de versión), rail horizontal sticky justo debajo, y resumen/compatibilidad
-  colapsables con un botón real (`aria-expanded`/`aria-controls`) que deja
-  siempre visibles el total y el botón de PDF. Targets táctiles ≥ 44 px y foco
-  visible en todos los controles.
+  texto `sr-only` absoluto y el rail se estira al ancho del layout
+  (`align-self: stretch`) para no ensanchar la página.
+- **Móvil (≤760 px)**: cabecera compacta, rail horizontal sticky justo debajo
+  y objetivos táctiles ≥ 44 px con foco visible. En la Fase 2 el resumen era
+  plegable; la Fase 2.5 elimina ese plegable, mueve compatibilidad y fuente a
+  la cabecera y fija la altura real de la cabecera en 90 px.
 - **Regla de oro**: ninguna acción se duplica; el rail sigue siendo el único
   lugar para seleccionar/quitar/vaciar y el resumen sigue siendo de solo
   lectura.
-- **Verificación**: `src/__tests__/layoutResponsive.test.tsx` cubre F2-01..F2-06
-  (22 ficheros / 304 tests en total). `npm run audit:a11y` sobre `dist/`
-  servido por HTTP local: 0 violaciones. Revisión geométrica en 1440, 1080,
-  768 y 390 px con Edge headless: sin desbordamiento horizontal, rail sticky a
-  71 px en móvil y resumen plegado por defecto con total/PDF visibles.
+- **Verificación de Fase 2**: `src/__tests__/layoutResponsive.test.tsx` cubre
+  F2-01..F2-06 (actualizados en la Fase 2.5). Revisión geométrica con Edge
+  headless en 1440, 1080, 768 y 390 px sin desbordamiento horizontal.
+
+---
+
+## Fase 2.5 — Render al resumen, compatibilidad y fuente en la cabecera, rail sticky (completada)
+
+Objetivo: liberar la columna central para el selector de componentes, llevar el
+estado de la build a la cabecera y fijar el rail izquierdo mientras se recorre
+la página, sin añadir ruido ni duplicar controles.
+
+```text
+cabecera (sticky, --pf-header-h: 125 px)
+  fila 1: logo · piezas · total
+  fila 2: barra de compatibilidad (6 hitos + subtítulo) · fuente (W / % + mini barra) · versión
+┌──────────────┬────────────────────────────┬──────────────────────┐
+│ rail sticky  │ centro                     │ resumen sticky       │
+│ Componentes  │ solo CategoryPicker        │ render compacto      │
+│ 8 categorías │ (selector de la categoría  │ (sin leyenda)        │
+│ Servicios    │  activa)                   │ total · PDF          │
+│ (span 2)     ├────────────────────────────┴──────────────────────┤
+│              │ panel de rendimiento (bajo centro y resumen)      │
+└──────────────┴───────────────────────────────────────────────────┘
+```
+
+- **Render compacto dentro del resumen (`BuildRender.tsx`, `SummarySidebar.tsx`)**: el SVG sube al resumen, sin cabecera ni leyenda de componentes; dentro del panel va sin fondo, borde ni padding propios y con altura adaptativa `clamp(150px, 21vh, 210px)`. El resumen queda reducido a render + total multi-moneda + botón de Descargar PDF (con aviso de piezas faltantes). Se eliminan del resumen el contador de componentes, la barra de progreso, la tarjeta de compatibilidad, la potencia de la fuente y el plegable móvil.
+- **Centro solo para el selector (`App.tsx`)**: `.pf-center` contiene únicamente `CategoryPicker`; con el render fuera, la categoría activa se ve completa sin tener que hacer scroll en escritorio. El panel de rendimiento pasa a la segunda fila de `.pf-layout` (bajo centro y resumen, a la derecha del rail).
+- **Barra de compatibilidad en la cabecera (`HeaderStatus.tsx`)**: fila `.pf-header-actions` con `role="group"` «Compatibilidad de la build» y contador `ok/6`, `role="progressbar"` «Progreso de compatibilidad» con seis `.pf-compat-milestone` y subtítulo `p.pf-compat-msg` (`role="status"`) que muestra `label` + `detail` del primer `fail` o, si no hay, del primer `pending`; con todo correcto muestra «Build compatible · todos los checks superados». Los hitos son verdes (`--ok`) al completarse y la barra pasa a tono rojo (`--err`) con el primer error como subtítulo; los pendientes quedan neutros.
+- **Potencia de la fuente en la cabecera**: chip `.pf-psu-chip` (`role="group"` «Potencia de la fuente») con lectura `consumo W / potencia W · %` (o `~consumo W` sin fuente), mini barra `role="progressbar"` «Carga estimada de la fuente» con tramos `ok`/`warn`/`err`/`idle` y recomendación accesible en `title` y texto `sr-only`. En ≤760 px se oculta el rótulo «Fuente» y se conserva el valor con su barra; la versión sigue visible.
+- **Rail izquierdo sticky en escritorio (`index.css`)**: `.pf-rail` ocupa las dos filas de la rejilla (`grid-row: 1 / span 2`), `position: sticky`, `top: calc(var(--pf-header-h) + 8px)`, `max-height: calc(100vh - var(--pf-header-h) - 16px)` y `overflow-y: auto`. En ≤1080 el layout pasa a columna flex y el rail vuelve a `position: static` con `align-self: stretch` para que la lista horizontal con snap no desborde la página; en ≤760 recupera `position: sticky` bajo la cabecera (`top: var(--pf-mobile-header-h)`).
+- **Alturas reales**: `--pf-header-h: 125px` en escritorio y `--pf-mobile-header-h: 90px` en móvil (48 px de fila logo+stats + fila de estado + borde), medidas con Edge headless para que el sticky del rail y del resumen encaje bajo la cabecera.
+- **Accesibilidad**: los hitos llevan texto `sr-only` (`etiqueta: correcto/aviso/pendiente`), la barra publica `aria-valuemin/max/now/text`, el subtítulo es `role="status"`, y la fuente expone `aria-label`, `role="progressbar"` con `aria-valuetext` y la recomendación en `title` + `sr-only`. Los estados no dependen solo del color.
+- **Verificación**: `src/__tests__/layoutWorkbench.test.tsx` (14 tests) y `src/__tests__/layoutResponsive.test.tsx` (9 tests, con F2.5-01..03) actualizados; suite completa 22 ficheros / 308 tests en verde. `npm run audit:a11y` sobre `dist/` por HTTP local: 0 violaciones. Medición geométrica con Edge headless: cabecera 125 px / 90 px, sin scroll horizontal (`scrollWidth == clientWidth`) en 1440, 1080, 768 y 390, rail sticky a 133 px (top `--pf-header-h + 8px`) en escritorio y a 90 px en móvil, resumen con render compacto + total + PDF.
 
 ---
 

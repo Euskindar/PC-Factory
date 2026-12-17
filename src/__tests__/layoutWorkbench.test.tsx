@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
+import { HeaderStatus } from "../components/HeaderStatus";
 import { SummarySidebar } from "../components/SummarySidebar";
 import { useBuildStore } from "../store/useBuildStore";
 import { formatMoney } from "../data/money";
@@ -192,13 +193,16 @@ describe("Fase 1 — rail, selector central y resumen", () => {
       within(railNav).getByRole("button", { name: "Quitar AMD Ryzen 7 9800X3D de la build" }),
     ).toBeInTheDocument();
 
-    // Progreso y total del resumen.
+    // Cabecera, rail y resumen reflejan la selección; el resumen ya no repite
+    // el progreso de componentes, que vive en el rail y la cabecera.
+    const header = document.querySelector(".pf-header") as HTMLElement;
+    expect(within(header).getByText("479 €", { selector: ".pf-stat-price" })).toBeInTheDocument();
+    expect(within(header).getByText("~250 W")).toBeInTheDocument();
+
     const sum = summary();
-    expect(within(sum).getByText("1/8 componentes")).toBeInTheDocument();
     expect(within(sum).getByText("479 €", { selector: ".pf-total-price" })).toBeInTheDocument();
-    expect(
-      within(sum).getByRole("progressbar", { name: "1 de 8 componentes seleccionados" }),
-    ).toHaveAttribute("aria-valuenow", "1");
+    expect(within(sum).queryByText(/componentes$/)).not.toBeInTheDocument();
+    expect(within(sum).queryByRole("progressbar", { name: /componentes/ })).not.toBeInTheDocument();
   });
 
   it("cambiar de pieza en la misma categoría reemplaza la selección", () => {
@@ -284,16 +288,37 @@ describe("Fase 1 — rail, selector central y resumen", () => {
   });
 });
 
-describe("Fase 1 — tarjeta de compatibilidad, potencia y total del resumen", () => {
-  it("muestra los 6 checks en verde y el badge Compatible con una build completa", () => {
+describe("Fase 2.5 — compatibilidad y potencia en la cabecera, total en el resumen", () => {
+  it("muestra los 6 hitos en verde y el subtítulo de build compatible", () => {
     const build = compatibleBuild();
-    render(<SummarySidebar build={build} />);
+    render(
+      <>
+        <HeaderStatus build={build} />
+        <SummarySidebar build={build} />
+      </>,
+    );
 
     const compat = screen.getByLabelText("Compatibilidad de la build");
-    expect(within(compat).getAllByRole("listitem")).toHaveLength(6);
-    expect(within(compat).getByText("Compatible")).toBeInTheDocument();
-    expect(within(compat).getAllByText("✓", { selector: ".pf-compat-icon" })).toHaveLength(6);
-    expect(within(compat).queryByText(/Aviso:/)).not.toBeInTheDocument();
+    expect(compat).toHaveClass("pf-compat", "ok");
+    expect(within(compat).getAllByRole("progressbar")).toHaveLength(1);
+    const bar = within(compat).getByRole("progressbar", {
+      name: "Progreso de compatibilidad",
+    });
+    expect(bar).toHaveAttribute("aria-valuenow", "6");
+    expect(bar).toHaveAttribute("aria-valuemax", "6");
+    expect(bar).toHaveAttribute("aria-valuetext", "6 de 6 comprobaciones correctas");
+
+    const milestones = compat.querySelectorAll(".pf-compat-milestone");
+    expect(milestones).toHaveLength(6);
+    for (const milestone of Array.from(milestones)) {
+      expect(milestone).toHaveClass("ok");
+    }
+    expect(compat.querySelectorAll(".pf-compat-milestone.fail")).toHaveLength(0);
+    expect(within(compat).getByText("6/6")).toBeInTheDocument();
+    expect(within(compat).getByText("Socket CPU: correcto")).toBeInTheDocument();
+    expect(
+      within(compat).getByText("Build compatible · todos los checks superados"),
+    ).toBeInTheDocument();
 
     const pdf = screen.getByRole("button", { name: /Descargar PDF/ });
     expect(pdf).not.toHaveClass("pf-summary-pdf-off");
@@ -301,8 +326,8 @@ describe("Fase 1 — tarjeta de compatibilidad, potencia y total del resumen", (
     expect(screen.queryByText(/Faltan \d+ piezas? para exportar/)).not.toBeInTheDocument();
   });
 
-  it("resume avisos cuando la build tiene una incompatibilidad", () => {
-    const build = compatibleBuild({
+  it("pasa la barra a rojo y resume el primer aviso cuando hay incompatibilidad", () => {
+    const build: BuildSelection = {
       cpu: part({ id: "x-cpu", name: "CPU AM5", category: "cpu", socket: "AM5" }),
       motherboard: part({
         id: "x-mb",
@@ -312,27 +337,64 @@ describe("Fase 1 — tarjeta de compatibilidad, potencia y total del resumen", (
         ramType: "DDR5",
         formFactor: "ATX",
       }),
-    });
-    render(<SummarySidebar build={build} />);
+    };
+    render(<HeaderStatus build={build} />);
 
     const compat = screen.getByLabelText("Compatibilidad de la build");
-    expect(within(compat).getByText("1 aviso")).toBeInTheDocument();
-    expect(within(compat).getByText(/Aviso:/)).toBeInTheDocument();
-    expect(within(compat).getAllByText("✕", { selector: ".pf-compat-icon" })).toHaveLength(1);
+    expect(compat).toHaveClass("pf-compat", "fail");
+    expect(within(compat).getByText("0/6")).toBeInTheDocument();
+    expect(within(compat).getByText("Socket CPU")).toBeInTheDocument();
+    expect(
+      within(compat).getByText("Socket AM5 no coincide con el LGA1700 de la placa base"),
+    ).toBeInTheDocument();
+
+    const bar = within(compat).getByRole("progressbar", {
+      name: "Progreso de compatibilidad",
+    });
+    expect(bar).toHaveAttribute("aria-valuenow", "0");
+    expect(bar).toHaveAttribute(
+      "aria-valuetext",
+      "0 de 6 comprobaciones correctas, 1 aviso",
+    );
+    expect(compat.querySelectorAll(".pf-compat-milestone.fail")).toHaveLength(1);
+    expect(compat.querySelectorAll(".pf-compat-milestone.pending")).toHaveLength(5);
+    expect(compat.querySelector(".pf-compat-msg")).toHaveClass("fail");
   });
 
-  it("calcula la barra de carga de la fuente con su porcentaje y recomendación", () => {
+  it("calcula la carga de la fuente con su porcentaje y recomendación", () => {
     const build = compatibleBuild();
-    render(<SummarySidebar build={build} />);
+    render(<HeaderStatus build={build} />);
 
     expect(screen.getByText("475 W / 750 W · 63%")).toBeInTheDocument();
     expect(screen.getByText("Recomendada ≥ 594 W para esta build")).toBeInTheDocument();
+    const chip = screen.getByRole("group", { name: "Potencia de la fuente" });
+    expect(chip).toHaveAttribute("title", "Recomendada ≥ 594 W para esta build");
+    expect(chip).toHaveClass("pf-psu-chip", "ok");
+
     const bar = screen.getByRole("progressbar", { name: "Carga estimada de la fuente" });
     expect(bar).toHaveAttribute("aria-valuenow", "63");
+    expect(bar).toHaveAttribute("aria-valuetext", "63 %");
     expect(bar.querySelector(".pf-psu-fill")).toHaveClass("ok");
   });
 
-  it("suma por moneda sin convertir y conserva el total multi-moneda", () => {
+  it("marca la fuente insuficiente en rojo cuando el consumo supera su potencia", () => {
+    const build = compatibleBuild({
+      psu: part({ id: "s-psu-low", name: "Fuente 450W", category: "psu", wattage: 450 }),
+    });
+    render(<HeaderStatus build={build} />);
+
+    expect(screen.getByText("475 W / 450 W · 106%")).toBeInTheDocument();
+    expect(
+      screen.getByText("Potencia insuficiente: se recomiendan 594 W"),
+    ).toBeInTheDocument();
+    const chip = screen.getByRole("group", { name: "Potencia de la fuente" });
+    expect(chip).toHaveClass("pf-psu-chip", "err");
+    const bar = screen.getByRole("progressbar", { name: "Carga estimada de la fuente" });
+    expect(bar).toHaveAttribute("aria-valuenow", "100");
+    expect(bar.querySelector(".pf-psu-fill")).toHaveClass("err");
+  });
+
+  it("suma por moneda sin convertir y conserva el total multi-moneda en el resumen", () => {
     const build: BuildSelection = {
       cpu: part({ id: "eur-cpu", name: "CPU €", category: "cpu", price: 479 }),
       gpu: part({
@@ -365,13 +427,25 @@ describe("Fase 1 — tarjeta de compatibilidad, potencia y total del resumen", (
     );
   });
 
-  it("muestra el badge de checks pendientes cuando la build está vacía", () => {
-    render(<SummarySidebar build={{}} />);
+  it("muestra los checks pendientes y el consumo orientativo con la build vacía", () => {
+    render(<HeaderStatus build={{}} />);
     const compat = screen.getByLabelText("Compatibilidad de la build");
-    expect(within(compat).getByText("0/6 comprobados")).toBeInTheDocument();
+    expect(compat).toHaveClass("pf-compat", "pending");
+    expect(within(compat).getByText("0/6")).toBeInTheDocument();
     expect(within(compat).getByText("Socket CPU")).toBeInTheDocument();
+    expect(within(compat).getByText("Elige CPU y placa base")).toBeInTheDocument();
+    expect(compat.querySelectorAll(".pf-compat-milestone.pending")).toHaveLength(6);
+
+    expect(screen.getByText("~195 W")).toBeInTheDocument();
     expect(
-      within(compat).getAllByText("○", { selector: ".pf-compat-icon" }),
-    ).toHaveLength(6);
+      screen.getByText("Consumo estimado ~195 W · elige una fuente para ver el margen"),
+    ).toBeInTheDocument();
+    const bar = screen.getByRole("progressbar", { name: "Carga estimada de la fuente" });
+    expect(bar).toHaveAttribute("aria-valuenow", "0");
+    expect(bar).toHaveAttribute("aria-valuetext", "Sin fuente seleccionada");
+    expect(screen.getByRole("group", { name: "Potencia de la fuente" })).toHaveClass(
+      "pf-psu-chip",
+      "idle",
+    );
   });
 });

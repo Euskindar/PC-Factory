@@ -6,7 +6,7 @@ import { useBuildStore } from "./store/useBuildStore";
 import { useShallow } from "zustand/react/shallow";
 import { CategoryRail } from "./components/CategoryRail";
 import { CategoryPicker } from "./components/CategoryPicker";
-import { BuildRender } from "./components/BuildRender";
+import { HeaderStatus } from "./components/HeaderStatus";
 import { AnimatedHills } from "./components/AnimatedHills";
 import { PerformancePanel } from "./components/PerformancePanel";
 import { SummarySidebar } from "./components/SummarySidebar";
@@ -109,6 +109,7 @@ export default function App() {
         </div>
 
         <div className="pf-header-actions">
+          <HeaderStatus build={build} />
           <span className="pf-version">v0.9 · hacia 1.0</span>
         </div>
       </header>
@@ -118,19 +119,19 @@ export default function App() {
           {/* Rail izquierdo: categorías y servicios */}
           <CategoryRail build={build} />
 
-          {/* Centro: render compacto y selector de la categoría activa debajo */}
+          {/* Centro: solo selector de la categoría activa */}
           <section className="pf-center" aria-label="Selector de componentes">
-            <BuildRender build={build} />
             <CategoryPicker />
           </section>
 
-          {/* Columna derecha: resumen */}
+          {/* Columna derecha: render compacto, total y PDF */}
           <div className="pf-side">
             <SummarySidebar build={build} />
           </div>
-        </div>
 
-        <PerformancePanel build={build} />
+          {/* Rendimiento: bajo selector y resumen, a la derecha del rail sticky */}
+          <PerformancePanel build={build} />
+        </div>
       </main>
 
       <footer className="pf-footer">
