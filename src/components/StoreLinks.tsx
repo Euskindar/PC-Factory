@@ -22,19 +22,21 @@ export function StoreLinks({ part }: StoreLinksProps) {
       {links.map((link) => {
         const priceText =
           link.price === null ? null : formatMoney(link.price, link.currency ?? part.currency);
-        const value = link.direct
-          ? (priceText ?? "Ver ficha")
-          : priceText
-            ? `Buscar · ref. ${priceText}`
-            : "Buscar";
+        let value: string;
+        if (link.direct) {
+          value = priceText ?? "Ver ficha";
+        } else {
+          value = priceText ? `Buscar · ref. ${priceText}` : "Buscar";
+        }
         const bestSuffix = link.best ? " (más barato)" : "";
-        const accessibleName = link.direct
-          ? priceText
-            ? `Ver ${part.name} en ${link.label} por ${priceText}${bestSuffix}`
-            : `Ver ${part.name} en ${link.label}${bestSuffix}`
-          : priceText
-            ? `Buscar ${part.name} en ${link.label}; precio de referencia ${priceText}${bestSuffix}`
-            : `Buscar ${part.name} en ${link.label}${bestSuffix}`;
+        // Cláusula de precio del nombre accesible: «por X» en una ficha
+        // directa, «precio de referencia X» en una búsqueda.
+        let priceClause = "";
+        if (priceText) {
+          priceClause = link.direct ? ` por ${priceText}` : `; precio de referencia ${priceText}`;
+        }
+        const verb = link.direct ? "Ver" : "Buscar";
+        const accessibleName = `${verb} ${part.name} en ${link.label}${priceClause}${bestSuffix}`;
 
         return (
           <li key={link.store} className="pf-store-item">
