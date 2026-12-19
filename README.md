@@ -101,6 +101,7 @@ src/
 - [`docs/layout-phases.md`](docs/layout-phases.md): fases del rediseño (Fases 1, 2 y 2.5 completadas; Fases 3–4 pendientes).
 - [`docs/test-plan.md`](docs/test-plan.md): estrategia de pruebas, matriz de cobertura y tests planificados por fase.
 - [`docs/custom-part-url.md`](docs/custom-part-url.md): flujo de piezas añadidas por enlace.
+- [`docs/store-offers-plan.md`](docs/store-offers-plan.md): plan de precios multi-tienda y enlaces de búsqueda por componente.
 
 ---
 
