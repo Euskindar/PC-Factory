@@ -313,4 +313,27 @@ describe("Fase 2.5 — render en el resumen, compatibilidad en cabecera y rail s
     expect(declarationsFor(tablet, ".pf-side")).toMatch(/min-height:\s*0/);
     expect(declarationsFor(tablet, ".pf-summary")).toMatch(/position:\s*static/);
   });
+
+  it("F2.5-04: los avisos se apilan centrados en la ventana sin depender de transform", () => {
+    const stackCss = declarationsFor(CSS, ".pf-toast-stack");
+    expect(stackCss).toMatch(/position:\s*fixed/);
+    expect(stackCss).toMatch(/left:\s*0/);
+    expect(stackCss).toMatch(/right:\s*0/);
+    expect(stackCss).toMatch(/bottom:\s*22px/);
+    expect(stackCss).toMatch(/flex-direction:\s*column-reverse/);
+    expect(stackCss).toMatch(/align-items:\s*center/);
+    expect(stackCss).toMatch(/gap:\s*10px/);
+    expect(stackCss).toMatch(/pointer-events:\s*none/);
+
+    const toastCss = declarationsFor(CSS, ".pf-toast");
+    expect(toastCss).toMatch(/position:\s*relative/);
+    expect(toastCss).toMatch(/width:\s*fit-content/);
+    expect(toastCss).toMatch(/max-width:\s*min\(560px,\s*100%\)/);
+    expect(toastCss).toMatch(/pointer-events:\s*auto/);
+    // Framer Motion escribe transform inline al animar la entrada; centrar
+    // con translateX(-50%) dejaba el aviso desplazado a la mitad.
+    expect(toastCss).not.toMatch(/transform:\s*translateX/);
+    // El apilado lo resuelve el gap de la pila, no reglas hermanas.
+    expect(CSS).not.toMatch(/\.pf-toast\s*\+\s*\.pf-toast/);
+  });
 });

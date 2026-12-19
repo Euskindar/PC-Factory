@@ -1792,16 +1792,32 @@ html {
 
 /* ────────────────────────── Toast ────────────────────────── */
 
-.pf-toast {
+/* Pila de avisos fija al pie y centrada en la ventana. El centrado es por
+   flexbox, no por `transform`: Framer Motion anima cada aviso con `translateY`
+   inline y sobrescribiría un `translateX(-50%)`. */
+.pf-toast-stack {
   position: fixed;
   bottom: 22px;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 0;
+  right: 0;
   z-index: 60;
+  display: flex;
+  /* El hijo más antiguo queda abajo y los nuevos empujan hacia arriba. */
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 10px;
+  padding-inline: 16px;
+  pointer-events: none;
+}
+
+.pf-toast {
+  position: relative;
+  pointer-events: auto;
+  width: fit-content;
   display: flex;
   align-items: center;
   gap: 12px;
-  max-width: min(560px, calc(100vw - 32px));
+  max-width: min(560px, 100%);
   background: var(--panel-2);
   border: 1px solid rgba(233, 196, 106, 0.45);
   border-radius: var(--r-md);
@@ -1867,10 +1883,8 @@ html {
   background: rgba(242, 163, 60, 0.24);
 }
 
-/* Dos avisos a la vez (compatibilidad + deshacer): se apilan, no se pisan. */
-.pf-toast + .pf-toast {
-  bottom: 92px;
-}
+/* La pila (.pf-toast-stack) separa los avisos con gap; no hace falta compensar
+   alturas ni desplazar el segundo a mano. */
 
 /* Variante info (azul violeta suave) frente al base (aviso naranja). */
 .pf-toast-info {

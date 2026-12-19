@@ -345,6 +345,8 @@ test("descargar PDF con build incompleta avisa en toast", () => {
   fireEvent.click(pdfButton);
 
   expect(screen.getByText(/Completa la build primero: faltan 7 piezas/)).toBeInTheDocument();
+  // Los avisos viven en una pila fija centrada por flexbox.
+  expect(screen.getByText(/Completa la build primero: faltan 7 piezas/).closest(".pf-toast-stack")).not.toBeNull();
 });
 
 test("vaciar la build ofrece deshacer y restaura las piezas", () => {

@@ -38,8 +38,8 @@ estado de las fases está en [`docs/layout-phases.md`](./layout-phases.md).
 
 ## Cobertura actual — Fases 1, 2 y 2.5 completadas
 
-Total actual: **22 ficheros de test, 308 tests** (incluye los 14 tests de
-`layoutWorkbench.test.tsx` y los 9 de `layoutResponsive.test.tsx`). La suite
+Total actual: **22 ficheros de test, 309 tests** (incluye los 14 tests de
+`layoutWorkbench.test.tsx` y los 10 de `layoutResponsive.test.tsx`). La suite
 completa debe quedar en verde antes de integrar cada fase.
 
 | Fichero | Área | Qué cubre |
@@ -97,6 +97,7 @@ completa debe quedar en verde antes de integrar cada fase.
 | F2.5-01 | Centro solo selector y resumen mínimo | Centro con un único hijo `.pf-picker` (también al abrir categoría), sin render; resumen con exactamente dos bloques (render + pie) y sin compatibilidad |
 | F2.5-02 | Estado de build en la cabecera | `progressbar` de compatibilidad `0..6`, 6 hitos, subtítulo `role="status"` con el primer pendiente, chip de fuente y versión; el resumen no repite compatibilidad ni fuente |
 | F2.5-03 | Rail sticky en escritorio | Rail con 8 chips, `position: sticky`, `top: calc(var(--pf-header-h) + 8px)`, `align-self: start`, `max-height: calc(100vh - var(--pf-header-h) - 16px)`, `overflow-y: auto` y `grid-row: 1 / span 2`; en ≤1080 layout en columna flex, resumen estático y `.pf-side` sin altura mínima |
+| F2.5-04 | Avisos centrados y apilados | Pila `.pf-toast-stack` fija al pie (`left: 0`, `right: 0`, `bottom: 22px`, `column-reverse`, `align-items: center`, `gap: 10px`, `pointer-events: none`); `.pf-toast` en flujo normal (`position: relative`, `pointer-events: auto`, `width: fit-content`, `max-width: min(560px, 100%)`) sin `transform: translateX`; sin reglas hermanas `.pf-toast + .pf-toast`. En navegador: centro a 0 px del centro del viewport y 10 px de separación en 1440 y 390 px |
 
 ## Pruebas planificadas — Fases restantes
 

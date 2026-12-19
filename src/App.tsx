@@ -147,100 +147,102 @@ export default function App() {
 
       {/* Aviso de piezas eliminadas por incompatibilidad */}
       <LazyMotion features={domAnimation}>
-        <AnimatePresence>
-          {clearedParts.length > 0 && (
-            <m.div
-              key="cleared-toast"
-              className="pf-toast"
-              role="status"
-              initial={{ opacity: 0, y: 24 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 24 }}
-              transition={{ duration: 0.3 }}
-            >
-              <span className="pf-toast-icon" aria-hidden="true">
-                ⚠
-              </span>
-              <div className="pf-toast-body">
-                <strong>Compatibilidad aplicada</strong>
-                <span>
-                  {clearedParts.length > 1
-                    ? "Se eliminaron piezas incompatibles"
-                    : "Se eliminó una pieza incompatible"}
-                  : {clearedParts.map((p) => p.name).join(", ")}
+        <div className="pf-toast-stack">
+          <AnimatePresence>
+            {clearedParts.length > 0 && (
+              <m.div
+                key="cleared-toast"
+                className="pf-toast"
+                role="status"
+                initial={{ opacity: 0, y: 24 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 24 }}
+                transition={{ duration: 0.3 }}
+              >
+                <span className="pf-toast-icon" aria-hidden="true">
+                  ⚠
                 </span>
-              </div>
-              <button
-                type="button"
-                className="pf-toast-close"
-                aria-label="Cerrar aviso"
-                onClick={dismissCleared}
-              >
-                ×
-              </button>
-            </m.div>
-          )}
+                <div className="pf-toast-body">
+                  <strong>Compatibilidad aplicada</strong>
+                  <span>
+                    {clearedParts.length > 1
+                      ? "Se eliminaron piezas incompatibles"
+                      : "Se eliminó una pieza incompatible"}
+                    : {clearedParts.map((p) => p.name).join(", ")}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="pf-toast-close"
+                  aria-label="Cerrar aviso"
+                  onClick={dismissCleared}
+                >
+                  ×
+                </button>
+              </m.div>
+            )}
 
-          {/* Vaciar ofrece deshacer: un clic no debe costar la build entera */}
-          {lastCleared && (
-            <m.div
-              key="undo-toast"
-              className="pf-toast pf-toast-info"
-              initial={{ opacity: 0, y: 24 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 24 }}
-              transition={{ duration: 0.3 }}
-            >
-              <span className="pf-toast-icon" aria-hidden="true">
-                ↺
-              </span>
-              <div className="pf-toast-body" role="status">
-                <strong>Build vaciada</strong>
-                <span>Puedes recuperar las piezas que había.</span>
-              </div>
-              <button type="button" className="pf-toast-action" onClick={undoClearBuild}>
-                Deshacer
-              </button>
-              <button
-                type="button"
-                className="pf-toast-close"
-                aria-label="Cerrar aviso"
-                onClick={dismissUndo}
+            {/* Vaciar ofrece deshacer: un clic no debe costar la build entera */}
+            {lastCleared && (
+              <m.div
+                key="undo-toast"
+                className="pf-toast pf-toast-info"
+                initial={{ opacity: 0, y: 24 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 24 }}
+                transition={{ duration: 0.3 }}
               >
-                ×
-              </button>
-            </m.div>
-          )}
+                <span className="pf-toast-icon" aria-hidden="true">
+                  ↺
+                </span>
+                <div className="pf-toast-body" role="status">
+                  <strong>Build vaciada</strong>
+                  <span>Puedes recuperar las piezas que había.</span>
+                </div>
+                <button type="button" className="pf-toast-action" onClick={undoClearBuild}>
+                  Deshacer
+                </button>
+                <button
+                  type="button"
+                  className="pf-toast-close"
+                  aria-label="Cerrar aviso"
+                  onClick={dismissUndo}
+                >
+                  ×
+                </button>
+              </m.div>
+            )}
 
-          {/* Toast genérico (info) */}
-          {toast && (
-            <m.div
-              key="toast-info"
-              className={`pf-toast pf-toast-info ${toast.kind}`}
-              role="status"
-              initial={{ opacity: 0, y: 24 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 24 }}
-              transition={{ duration: 0.3 }}
-            >
-              <span className="pf-toast-icon" aria-hidden="true">
-                {toast.kind === "error" ? "⚠" : "ℹ"}
-              </span>
-              <div className="pf-toast-body">
-                <strong>{toast.kind === "error" ? "No se puede exportar" : "Aviso"}</strong>
-                <span>{toast.message}</span>
-              </div>
-              <button
-                type="button"
-                className="pf-toast-close"
-                aria-label="Cerrar aviso"
-                onClick={() => setToast(null)}
+            {/* Toast genérico (info) */}
+            {toast && (
+              <m.div
+                key="toast-info"
+                className={`pf-toast pf-toast-info ${toast.kind}`}
+                role="status"
+                initial={{ opacity: 0, y: 24 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 24 }}
+                transition={{ duration: 0.3 }}
               >
-                ×
-              </button>
-            </m.div>
-          )}
-        </AnimatePresence>
+                <span className="pf-toast-icon" aria-hidden="true">
+                  {toast.kind === "error" ? "⚠" : "ℹ"}
+                </span>
+                <div className="pf-toast-body">
+                  <strong>{toast.kind === "error" ? "No se puede exportar" : "Aviso"}</strong>
+                  <span>{toast.message}</span>
+                </div>
+                <button
+                  type="button"
+                  className="pf-toast-close"
+                  aria-label="Cerrar aviso"
+                  onClick={() => setToast(null)}
+                >
+                  ×
+                </button>
+              </m.div>
+            )}
+          </AnimatePresence>
+        </div>
       </LazyMotion>
     </div>
   );
