@@ -1,8 +1,9 @@
 # Plan - Precios multi-tienda y enlaces de búsqueda por componente
 
-> Estado: Fase A implementada en `feature/store-offers` (tipos, utilidades
+> Estado: Fases A y B implementadas en `feature/store-offers` (tipos, utilidades
 > puras en `src/data/storeOffers.ts`, precedencia única aplicada en store y
-> selector); fases B–E pendientes. Ideas basadas en el análisis de
+> selector; catálogo con `query` curadas y lote inicial de ofertas verificadas
+> más test de integridad); fases C–E pendientes. Ideas basadas en el análisis de
 > `tukarambuilds.com/configurador` (diciembre de 2026). Rama sugerida:
 > `feature/store-offers` creada desde `develop`; el gate OCR solo aplica en
 > push a `develop`/`main`.
@@ -153,7 +154,8 @@ Un módulo único, sin React ni estado, con:
 
 - `STORES`: lista fija con `id`, etiqueta visible y generador de URL de
   búsqueda por tienda (Amazon, PcComponentes, Coolmod, PCBox; plantillas
-  verificadas en la implementación).
+  verificadas en la implementación. PcComponentes usa `/search/?query=`, su
+  ruta vigente; el `/buscar/?query=` observado en Tukaram redirige).
 - `offerPrice(part)`: mínimo de `offers` en la moneda de la pieza, o
   `undefined`.
 - `partReferencePrice(part)`: `offerPrice(part) ?? part.price`.
@@ -229,6 +231,17 @@ override manual seguirían con `-`/sin enlace. Hoy solo enlaza piezas custom.
 - Test de integridad del catálogo: importes finitos y positivos, URL
   `http(s)` (o ausente), moneda válida, `checkedAt` ISO válido, `query` no
   vacío si está presente, claves de tienda conocidas.
+- **Lote inicial cargado (Fase B, comprobado en vivo el 2026-12-19)**:
+  - `cpu-ryzen7-9800x3d` → PcComponentes 419,99 € (precio en el buscador; URL de ficha oficial verificada).
+  - `ram-vengeance-32-5600` → PcComponentes 149,94 € (DDR5-5600 32 GB 2×16 CL36, doble perfil AMD EXPO/Intel XMP, P/N CMK32GX5M2B5600Z36).
+  - `ssd-990pro-2tb` → PcComponentes 468,31 € (P/N MZ-V9P2T0BW).
+  - `case-4000d` → PcComponentes 105,90 € (4000D Airflow negra, P/N CC-9011200-WW).
+  - El resto de piezas sigue sin oferta y se muestra como «estimado»: no se
+    dan por buenas variantes dudosas (GPU genéricas, NH-D15 frente a
+    chromax.black/G2, variantes de RM1000x) ni ofertas de marketplace sin
+    precio oficial de tienda.
+  - Se añadieron 10 `query` curadas donde el término de búsqueda difiere del
+    `name`; en el resto se usa `name` como respaldo.
 - Cuando exista API/DB, `PartRepository` devolverá las piezas con `offers`
   actualizadas y la UI no cambiará (solo cambiará la fecha mostrada).
 

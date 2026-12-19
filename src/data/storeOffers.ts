@@ -22,14 +22,16 @@ export interface StoreDefinition {
 /**
  * Tiendas del MVP, en el orden usado para desempatar y listar búsquedas.
  * Las plantillas salen de las URLs de búsqueda observadas en Tukaram; si una
- * tienda las cambia, basta con tocarlas aquí.
+ * tienda las cambia, basta con tocarlas aquí. PcComponentes usa su ruta
+ * vigente `/search/?query=` (comprobada el 2026-12-19; `/buscar/?query=`
+ * redirige).
  */
 export const STORES: readonly StoreDefinition[] = [
   {
     id: "pccomponentes",
     label: "PcComponentes",
     searchUrl: (query) =>
-      `https://www.pccomponentes.com/buscar/?query=${encodeURIComponent(query)}`,
+      `https://www.pccomponentes.com/search/?query=${encodeURIComponent(query)}`,
   },
   {
     id: "amazon",

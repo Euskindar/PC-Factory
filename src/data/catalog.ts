@@ -82,6 +82,14 @@ export const CATALOG: Part[] = [
     category: "cpu",
     brand: "AMD",
     price: 479,
+    offers: {
+      pccomponentes: {
+        price: 419.99,
+        url: "https://www.pccomponentes.com/procesador-amd-ryzen-7-9800x3d-4-7-5-2ghz",
+        checkedAt: "2026-12-19",
+        source: "manual",
+      },
+    },
     image: "amd",
     accent: "#ff5c35",
     released: "2024-11-07",
@@ -115,6 +123,7 @@ export const CATALOG: Part[] = [
   {
     id: "mb-rog-b650e",
     name: "ASUS ROG STRIX B650E-F",
+    query: "ASUS ROG STRIX B650E-F Gaming WiFi",
     category: "motherboard",
     brand: "ASUS",
     price: 289,
@@ -160,6 +169,7 @@ export const CATALOG: Part[] = [
   {
     id: "mb-rog-z790e",
     name: "ASUS ROG Strix Z790-E",
+    query: "ASUS ROG Strix Z790-E Gaming WiFi",
     category: "motherboard",
     brand: "ASUS",
     price: 399,
@@ -282,6 +292,7 @@ export const CATALOG: Part[] = [
   {
     id: "gpu-arca770",
     name: "Intel Arc A770 LE",
+    query: "Intel Arc A770 16GB",
     category: "gpu",
     brand: "Intel",
     price: 329,
@@ -299,6 +310,7 @@ export const CATALOG: Part[] = [
   {
     id: "ram-trident-32-6000",
     name: "G.Skill Trident Z5 RGB 32GB",
+    query: "G.Skill Trident Z5 RGB 32GB DDR5 6000",
     category: "ram",
     brand: "G.Skill",
     price: 169,
@@ -313,9 +325,18 @@ export const CATALOG: Part[] = [
   {
     id: "ram-vengeance-32-5600",
     name: "Corsair Vengeance 32GB",
+    query: "Corsair Vengeance 32GB DDR5 5600 CL36",
     category: "ram",
     brand: "Corsair",
     price: 159,
+    offers: {
+      pccomponentes: {
+        price: 149.94,
+        url: "https://www.pccomponentes.com/corsair-vengeance-ddr5-5600mhz-32gb-2x16gb-cl36-memoria-dual-amd-expo-e-intel-xmp",
+        checkedAt: "2026-12-19",
+        source: "manual",
+      },
+    },
     image: "corsair",
     accent: "#38bdf8",
     released: "2021-11-01",
@@ -327,6 +348,7 @@ export const CATALOG: Part[] = [
   {
     id: "ram-vengeance-16-5600",
     name: "Corsair Vengeance 16GB",
+    query: "Corsair Vengeance 16GB DDR5 5600 CL36",
     category: "ram",
     brand: "Corsair",
     price: 79,
@@ -341,6 +363,7 @@ export const CATALOG: Part[] = [
   {
     id: "ram-fury-32-3600",
     name: "Kingston Fury Beast 32GB",
+    query: "Kingston Fury Beast 32GB DDR4 3600",
     category: "ram",
     brand: "Kingston",
     price: 89,
@@ -355,6 +378,7 @@ export const CATALOG: Part[] = [
   {
     id: "ram-fury-16-3200",
     name: "Kingston Fury Beast 16GB",
+    query: "Kingston Fury Beast 16GB DDR4 3200",
     category: "ram",
     brand: "Kingston",
     price: 49,
@@ -371,9 +395,18 @@ export const CATALOG: Part[] = [
   {
     id: "ssd-990pro-2tb",
     name: "Samsung 990 Pro 2TB",
+    query: "Samsung 990 Pro 2TB NVMe",
     category: "storage",
     brand: "Samsung",
     price: 229,
+    offers: {
+      pccomponentes: {
+        price: 468.31,
+        url: "https://www.pccomponentes.com/disco-duro-samsung-990-pro-2tb-disco-ssd-7450mb-s-nvme-pcie-4-0-m-2-gen4",
+        checkedAt: "2026-12-19",
+        source: "manual",
+      },
+    },
     image: "samsung",
     accent: "#5ea8ff",
     released: "2022-08-26",
@@ -384,6 +417,7 @@ export const CATALOG: Part[] = [
   {
     id: "ssd-990pro-1tb",
     name: "Samsung 990 Pro 1TB",
+    query: "Samsung 990 Pro 1TB NVMe",
     category: "storage",
     brand: "Samsung",
     price: 139,
@@ -517,6 +551,14 @@ export const CATALOG: Part[] = [
     category: "case",
     brand: "Corsair",
     price: 99,
+    offers: {
+      pccomponentes: {
+        price: 105.9,
+        url: "https://www.pccomponentes.com/corsair-4000d-airflow-cristal-templado-usb-31-negra",
+        checkedAt: "2026-12-19",
+        source: "manual",
+      },
+    },
     image: "corsair",
     accent: "#38bdf8",
     released: "2020-11-01",

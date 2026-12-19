@@ -99,10 +99,12 @@ test("refresh re-resuelve los ids contra el repositorio nuevo", async () => {
     state: { buildIds: { cpu: "cpu-ryzen7-9800x3d" } },
     version: 3,
   });
-  expect(useBuildStore.getState().build.cpu?.price).toBe(479);
+  expect(useBuildStore.getState().build.cpu?.price).toBe(419.99);
 
   const updated = (part: Part): Part =>
-    part.id === "cpu-ryzen7-9800x3d" ? { ...part, price: 519, name: "Ryzen 7 (nuevo lote)" } : part;
+    part.id === "cpu-ryzen7-9800x3d"
+      ? { ...part, price: 519, name: "Ryzen 7 (nuevo lote)", offers: undefined }
+      : part;
   const byId = new Map(CATALOG.map((p) => [p.id, p]));
   setPartRepository({
     getPartsByCategory: (category) => CATALOG.filter((p) => p.category === category).map(updated),

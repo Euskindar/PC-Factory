@@ -114,7 +114,9 @@ test("migra el formato legado (objetos completos) a ids usando el catálogo", as
   const { build } = useBuildStore.getState();
   // La pieza se resuelve del repositorio, no del objeto guardado.
   expect(build.cpu?.name).toBe("AMD Ryzen 7 9800X3D");
-  expect(build.cpu?.price).toBe(479);
+  // El catálogo actual trae una oferta verificada (419,99 €) que manda sobre
+  // el precio base; el 999 del objeto legado no sobrevive.
+  expect(build.cpu?.price).toBe(419.99);
 });
 
 test("solo persiste ids, nunca objetos completos", async () => {

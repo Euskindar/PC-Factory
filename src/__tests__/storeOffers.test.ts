@@ -49,7 +49,7 @@ describe("STORES", () => {
       expect(() => new URL(url)).not.toThrow();
     }
     expect(STORES[0].searchUrl("Ryzen 7 9800X3D")).toBe(
-      "https://www.pccomponentes.com/buscar/?query=Ryzen%207%209800X3D",
+      "https://www.pccomponentes.com/search/?query=Ryzen%207%209800X3D",
     );
     expect(STORES[1].searchUrl("RTX 5070")).toBe("https://www.amazon.es/s?k=RTX%205070");
     expect(STORES[2].searchUrl("RTX 5070")).toBe(
@@ -152,7 +152,7 @@ describe("storeLinks", () => {
     expect(links.map((l) => l.store)).toEqual(["pccomponentes", "amazon", "coolmod", "pcbox"]);
     expect(links.every((l) => l.price === null && !l.direct && !l.best)).toBe(true);
     const query = encodeURIComponent("AMD Ryzen 7 9800X3D");
-    expect(links[0].href).toBe(`https://www.pccomponentes.com/buscar/?query=${query}`);
+    expect(links[0].href).toBe(`https://www.pccomponentes.com/search/?query=${query}`);
     expect(links[1].href).toBe(`https://www.amazon.es/s?k=${query}`);
     expect(links[2].href).toBe(
       `https://www.coolmod.com/#01cc/fullscreen/m=and&q=${query}`,
