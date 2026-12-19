@@ -1,14 +1,19 @@
 # Plan - Precios multi-tienda y enlaces de búsqueda por componente
 
-> Estado: Fases A, B, C y D implementadas en `feature/store-offers` (tipos y
-> utilidades puras en `src/data/storeOffers.ts`, precedencia única aplicada en
-> store y selector; catálogo con `query` curadas y lote inicial de ofertas
-> verificadas más test de integridad; UI con `StoreLinks.tsx`, procedencia de
-> precio visible y bloque responsive táctil en la pieza seleccionada; PDF con
-> la mejor oferta directa enlazada en la columna TIENDA); fase E pendiente.
-> Ideas basadas en el análisis de `tukarambuilds.com/configurador`
-> (diciembre de 2026). Rama sugerida: `feature/store-offers` creada desde
-> `develop`; el gate OCR solo aplica en push a `develop`/`main`.
+> Estado: **plan completo** — fases A–D implementadas en `feature/store-offers`
+> (commits `5c8c583`, `2d82c93`, `eff78bd`, `4f01cb1`, además del fix de
+> accesibilidad `e7248a9` y el refactor de `StoreLinks` `804b2ab`): tipos y
+> utilidades puras en `src/data/storeOffers.ts`, precedencia única en store y
+> selector; catálogo con `query` curadas y lote inicial de ofertas verificadas
+> más test de integridad; UI con `StoreLinks.tsx`, procedencia de precio
+> visible y bloque responsive táctil en la pieza seleccionada; PDF con la
+> mejor oferta directa enlazada en la columna TIENDA. La antigua fase E
+> (API/sync de ofertas, afiliados, configurador automático) queda fuera del
+> plan y se documenta en [§10 Mejoras futuras](#10-mejoras-futuras). Este
+> documento queda como registro del diseño y de sus decisiones. Ideas basadas
+> en el análisis de `tukarambuilds.com/configurador` (diciembre de 2026).
+> Rama: `feature/store-offers` desde `develop`; el gate OCR solo aplica en
+> push a `develop`/`main`.
 
 ## 1. Objetivo
 
@@ -22,18 +27,19 @@ Mejorar cómo PC Factory enseña y gestiona el precio de cada componente:
 - Mantener el **precio editable** y el override manual como hasta ahora, sin
   romper la persistencia ni los totales multi-moneda.
 - Dejar preparado el modelo para que una futura API/sync de servidor rellene
-  ofertas sin cambiar la UI.
+  ofertas sin cambiar la UI (campo `source: "auto"` reservado y
+  `PartRepository` como punto de anclaje; ver §10).
 
 ### Fuera de alcance (explícito)
 
 - Scraping o refresco automático de precios desde el navegador (PcComponentes
   bloquea fetch directo y Jina: 403/challenge; ver `docs/custom-part-url.md`).
-- Backend, cron o base de datos para sincronizar ofertas.
+- Backend, cron o base de datos para sincronizar ofertas (§10).
 - Programa de afiliados y envoltorios de tracking (Awin, Tradedoubler, tag de
-  Amazon). Se decidirá aparte; el MVP usa enlaces públicos normales.
+  Amazon). Se decidirá aparte; el MVP usa enlaces públicos normales (§10).
 - Conversión de monedas (se mantiene la regla actual: nada se convierte).
-- Configurador automático por perfil (uso → FPS objetivo → build más barata).
-  Es una idea mayor, solo relacionada; se deja como fase futura.
+- Configurador automático por perfil (uso → FPS objetivo → build más barata):
+  idea mayor, solo relacionada; se documenta en §10.
 
 ## 2. Evidencia del análisis de Tukaram (qué se copia y qué no)
 
@@ -61,7 +67,11 @@ headless:
 - No se copia: el catálogo gigante con algoritmos de selección automática, el
   sistema de afiliados ni el modelo de actualización en servidor.
 
-## 3. Qué hay hoy en PC_Factory (verificado)
+## 3. Punto de partida en PC_Factory (verificado antes de la Fase A)
+
+> Línea base histórica: el estado previo al plan. Tras A–D, `Part` tiene
+> `offers`/`query`, la precedencia vive en `src/data/storeOffers.ts` y el PDF
+> enlaza la mejor oferta directa; ver §5 y §6.
 
 - `src/types.ts`: `Part` tiene `price`, `currency?`, `image`, `accent`,
   `highlights`, especificaciones y, solo en piezas custom, `source`
@@ -114,7 +124,7 @@ headless:
    accesibles, estados no solo por color, ≥44 px en móvil, sin solapes ni
    scroll horizontal).
 
-## 5. Diseño propuesto
+## 5. Diseño (implementado en A–D)
 
 ### 5.1 Modelo de datos
 
@@ -181,8 +191,8 @@ La precedencia de precio queda en un solo sitio y se usa en:
   de totales existente (`partsTotal`/`budgetTotal` no cambian).
 - `PartBox.tsx` para las filas y la cabecera de pieza seleccionada.
 - `setPartPrice`: si el importe escrito coincide con
-  `partReferencePrice(part)`, se elimina el override (hoy compara con
-  `part.price`; con ofertas, con el precio de referencia).
+  `partReferencePrice(part)`, se elimina el override (antes comparaba con
+  `part.price`; ahora, con el precio de referencia).
 - `buildBudgetRows` (PDF) para coherencia de importes.
 
 ### 5.3 Dónde se enseñan las tiendas
@@ -241,7 +251,8 @@ seleccionada**:
 
 La columna TIENDA/URL de `buildBudgetRows` enlaza la mejor oferta directa
 cuando el precio efectivo viene de una oferta con ficha; las piezas estimadas
-o con override manual siguen sin enlace. Hoy solo enlaza piezas custom.
+o con override manual siguen sin enlace. Antes de la Fase D solo enlazaba
+piezas custom.
 
 - **Implementado (Fase D)**:
   - `bestOfferLink(part)` en `storeOffers.ts`: la oferta más barata en la
@@ -281,22 +292,24 @@ o con override manual siguen sin enlace. Hoy solo enlaza piezas custom.
     precio oficial de tienda.
   - Se añadieron 10 `query` curadas donde el término de búsqueda difiere del
     `name`; en el resto se usa `name` como respaldo.
-- Cuando exista API/DB, `PartRepository` devolverá las piezas con `offers`
-  actualizadas y la UI no cambiará (solo cambiará la fecha mostrada).
+- El relevo de las ofertas del catálogo a una futura API/DB (`PartRepository`
+  como punto de anclaje) se documenta en §10; la UI no tendría que cambiar.
 
-## 6. Fases
+## 6. Fases (completadas)
 
-| Fase | Alcance | Entregable |
-| --- | --- | --- |
-| **A** | Tipos, `storeOffers.ts`, helpers de precio y precedencia única; `setPartPrice`/store ajustados | Suite verde, sin cambios visuales; tests unitarios de precios y enlaces |
-| **B** | Datos: `offers` y `query` en `catalog.ts` (lote inicial verificado) + test de integridad | Catálogo validado; piezas sin oferta siguen «estimado» |
-| **C** | UI: `StoreLinks.tsx`, integración en `PartBox.tsx`, estilos con tokens, textos de procedencia, responsive táctil | Bloque visible en seleccionada; tests RTL y de CSS; docs actualizadas |
-| **D** | PDF: mejor oferta directa en columna TIENDA (decisión adoptada); tests de filas | `buildBudgetRows` cubierto; PDF coherente |
-| **E** | Futuro: API/sync de ofertas, afiliados, configurador automático | Fuera de este plan |
+| Fase | Alcance | Entregable | Commit |
+| --- | --- | --- | --- |
+| **A** | Tipos, `storeOffers.ts`, helpers de precio y precedencia única; `setPartPrice`/store ajustados | Suite verde, sin cambios visuales; tests unitarios de precios y enlaces | `5c8c583` |
+| **B** | Datos: `offers` y `query` en `catalog.ts` (lote inicial verificado) + test de integridad | Catálogo validado; piezas sin oferta siguen «estimado» | `2d82c93` |
+| **C** | UI: `StoreLinks.tsx`, integración en `PartBox.tsx`, estilos con tokens, textos de procedencia, responsive táctil | Bloque visible en seleccionada; tests RTL y de CSS; docs actualizadas | `eff78bd` |
+| **D** | PDF: mejor oferta directa en columna TIENDA (decisión adoptada); tests de filas | `buildBudgetRows` cubierto; PDF coherente | `4f01cb1` |
 
-Orden de commits sugerido: uno por fase, con tests y docs en el mismo commit
+Orden de commits aplicado: uno por fase, con tests y docs en el mismo commit
 que el cambio de comportamiento. No se hace push sin permiso; si se integra en
 `develop`, pasa el gate OCR y `audit:a11y`.
+
+La fase E que figuraba en esta tabla (API/sync de ofertas, afiliados,
+configurador automático) no forma parte del plan: pasa a §10 Mejoras futuras.
 
 ## 7. Verificación (camino de evidencia)
 
@@ -331,19 +344,52 @@ atributos); no se hace clic real en cada tienda ni se verifica stock/envío.
 - **Bloqueo de PcComponentes**: no se intenta leer desde cliente; se mantiene
   la advertencia documentada en `docs/custom-part-url.md`.
 
-## 9. Decisiones abiertas
+## 9. Decisiones
 
-1. **Tiendas del MVP**: propongo PcComponentes, Amazon, Coolmod y PCBox.
-   Confirmar si se añade alguna más (MediaMarkt, Neobyte, etc.) y revisar sus
-   URLs de búsqueda antes de implementar.
-2. **Afiliación**: enlaces públicos normales por defecto. Si debe haber
-   afiliados, definir plantillas y aviso; sería otro cambio.
-3. **Etiqueta de procedencia**: decidida (Fase C) — se muestra visible junto
-   al precio («Estimado», «Revisado el {fecha} · {tienda}», «Ajustado a mano»)
-   y el `title` del campo de fila lo repite para lectores de pantalla.
-4. **PDF**: decidida (Fase D) — la columna TIENDA enlaza la mejor oferta
-   directa con ficha cuando el precio efectivo viene de ella; las piezas
-   estimadas o con override manual siguen sin enlace y las custom conservan
-   su ficha de origen.
-5. **Alcance de datos iniciales**: qué piezas/lote se rellenan con
-   PcComponentes al principio y quién verifica precios y fechas.
+Numeración original conservada para no romper referencias cruzadas.
+
+**Decididas:**
+
+3. **Etiqueta de procedencia** (Fase C) — visible junto al precio
+   («Estimado», «Revisado el {fecha} · {tienda}», «Ajustado a mano») y el
+   `title` del campo de fila lo repite para lectores de pantalla.
+4. **PDF** (Fase D) — la columna TIENDA enlaza la mejor oferta directa con
+   ficha cuando el precio efectivo viene de ella; las piezas estimadas o con
+   override manual siguen sin enlace y las custom conservan su ficha de
+   origen.
+
+**Abiertas (no bloqueantes):**
+
+1. **Tiendas del MVP** — implementadas PcComponentes, Amazon, Coolmod y
+   PCBox. Si se añaden más (MediaMarkt, Neobyte, etc.), revisar sus URLs de
+   búsqueda antes de tocar `STORES` (§10).
+2. **Afiliación** — enlaces públicos normales por defecto (implementado). Si
+   debe haber afiliados, definir plantillas y aviso; sería otro cambio (§10).
+5. **Alcance de datos iniciales** — qué piezas/lote se rellenan con
+   PcComponentes al principio y quién verifica precios y fechas. El lote
+   inicial se cargó en Fase B (comprobado en vivo el 2026-12-19, §5.5); el
+   resto del catálogo queda pendiente de carga incremental.
+
+## 10. Mejoras futuras
+
+Ideas registradas fuera del alcance de este plan (la antigua fase E). No
+comprometen fecha ni diseño; se recogen aquí para no perderlas.
+
+1. **API/sync de ofertas en servidor**: un backend (cron o servicio) que
+   compruebe precios y rellene `offers` con `source: "auto"` y `checkedAt`
+   real — el campo ya queda reservado para ello (§5.1). `PartRepository`
+   (`src/data/repository.ts`) es el punto de anclaje previsto: devolvería
+   las piezas con ofertas actualizadas y la UI no cambiaría, solo la fecha
+   mostrada (§5.5). Además resolvería el riesgo de «precios desactualizados»
+   (§8) sin depender de un despliegue por cada actualización.
+2. **Programa de afiliados** (Awin, Tradedoubler, tag de Amazon): requiere
+   decisión legal/emprendedora (§9.2). Si se adopta, se añade el envoltorio
+   de tracking y el aviso `sponsored`, conservando
+   `rel="noopener noreferrer"`.
+3. **Configurador automático por perfil**: uso → FPS objetivo → build más
+   barata; el patrón «configurador» observado en Tukaram (§2). Es una idea
+   mayor, solo relacionada con precios, y reutilizaría el mismo modelo de
+   ofertas.
+4. **Más tiendas**: `STORES` y sus plantillas de búsqueda están centralizados
+   y testeados; añadir MediaMarkt, Neobyte u otras es un cambio acotado
+   (plantilla + ofertas opcionales en el catálogo, §9.1).
