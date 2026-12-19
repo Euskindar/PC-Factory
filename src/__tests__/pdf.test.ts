@@ -57,7 +57,7 @@ test("sin servicio de montaje no aparece la fila ni el cargo", () => {
   expect(page).toContain(formatMoney(budgetTotal(build, false)).replace(" €", ""));
 });
 
-test("las filas llevan tienda y enlace solo en piezas custom", () => {
+test("las filas custom llevan su tienda y el enlace de origen", () => {
   const build = fullBuild();
   build.gpu = {
     ...build.gpu!,
@@ -82,7 +82,9 @@ test("las filas llevan tienda y enlace solo en piezas custom", () => {
   expect(gpuRow?.url).toBe("https://www.coolmod.com/msi-rtx-5070-ti");
   expect(gpuRow?.price).toBe("1.699,95 €");
 
-  // El catálogo no tiene enlace de compra: se imprime un guion.
+  // Una pieza cuyo precio impreso no es su referencia (aquí, base 479
+  // frente a la oferta de 419,99 del catalogo) tampoco enlaza: el enlace
+  // solo acompana al importe que se imprime.
   expect(cpuRow?.store).toBe("—");
   expect(cpuRow?.url).toBeUndefined();
 
@@ -96,6 +98,62 @@ test("las filas llevan tienda y enlace solo en piezas custom", () => {
   expect(page).toContain("TIENDA");
   expect(page).toContain("coolmod.com");
   expect(page).toContain("1.699,95");
+});
+
+test("la mejor oferta directa con ficha se enlaza cuando es el precio efectivo", () => {
+  const build = fullBuild();
+  // La build real pasa por `withPrice`: el precio efectivo de la pieza es
+  // la oferta más barata; aquí se reproduce sobre una pieza sintética.
+  build.gpu = {
+    ...build.gpu!,
+    price: 149.94,
+    offers: {
+      pccomponentes: {
+        price: 149.94,
+        url: "https://www.pccomponentes.com/ficha-producto",
+        checkedAt: "2026-12-19",
+        source: "manual",
+      },
+      coolmod: { price: 159 },
+    },
+  };
+
+  const rows = buildBudgetRows(build, false);
+  const gpuRow = rows.find((r) => r.category === CATEGORY_LABELS.gpu);
+
+  expect(gpuRow?.store).toBe("pccomponentes.com");
+  expect(gpuRow?.url).toBe("https://www.pccomponentes.com/ficha-producto");
+  expect(gpuRow?.price).toBe(formatMoney(149.94));
+
+  // El documento pinta el dominio de la oferta en la columna TIENDA.
+  const page = pageOps(buildBudgetDocument(build, false), 1);
+  expect(page).toContain("pccomponentes.com");
+});
+
+test("sin ficha de oferta, con override o sin oferta no hay enlace", () => {
+  const build = fullBuild();
+  const gpuRow = () =>
+    buildBudgetRows(build, false).find((r) => r.category === CATEGORY_LABELS.gpu);
+
+  // Oferta solo de búsqueda (sin URL): no hay ficha que enlazar.
+  build.gpu = { ...build.gpu!, price: 159, offers: { coolmod: { price: 159 } } };
+  expect(gpuRow()?.store).toBe("—");
+  expect(gpuRow()?.url).toBeUndefined();
+
+  // Override manual que desplaza la oferta: no se enlaza una oferta cuyo
+  // importe no es el que se imprime.
+  build.gpu = {
+    ...build.gpu!,
+    price: 200,
+    offers: { pccomponentes: { price: 149.94, url: "https://www.pccomponentes.com/ficha" } },
+  };
+  expect(gpuRow()?.store).toBe("—");
+  expect(gpuRow()?.url).toBeUndefined();
+
+  // Pieza estimada (sin ofertas): guion, como hasta ahora.
+  build.gpu = { ...build.gpu!, offers: undefined };
+  expect(gpuRow()?.store).toBe("—");
+  expect(gpuRow()?.url).toBeUndefined();
 });
 
 test("pagina multiples repiten cabecera y pie, y el total queda en la ultima", () => {

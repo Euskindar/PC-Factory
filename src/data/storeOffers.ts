@@ -198,6 +198,19 @@ export function priceInfo(part: Part, override?: number): PriceInfo {
   return { value: part.price, origin: "estimated" };
 }
 
+/**
+ * Enlace de compra directo de la oferta más barata en la moneda de la
+ * pieza: solo si la oferta trae ficha (`url` http(s)); las ofertas sin URL
+ * (solo búsqueda) no se enlazan. Lo consume el PDF (Fase D).
+ */
+export function bestOfferLink(part: Part): { host: string; url: string } | undefined {
+  const best = cheapestOffer(part);
+  if (!best) return undefined;
+  const url = safeHttpUrl(best.offer.url);
+  if (!url) return undefined;
+  return { host: hostOfUrl(url) ?? best.store, url };
+}
+
 function hostOfUrl(raw: unknown): string | undefined {
   const safe = safeHttpUrl(raw);
   if (!safe) return undefined;

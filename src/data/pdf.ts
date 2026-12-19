@@ -3,6 +3,7 @@ import autoTable from "jspdf-autotable";
 import type { BuildSelection, Part } from "../types";
 import { ASSEMBLY_SERVICE, CATEGORY_LABELS, CATEGORY_ORDER } from "../types";
 import { formatMoney, totalsByCurrency } from "./money";
+import { bestOfferLink, partReferencePrice } from "./storeOffers";
 import { getPdfTokens } from "./pdfTokens";
 
 /**
@@ -23,12 +24,15 @@ const VERSION = "v0.9";
 export interface BudgetRow {
   category: string;
   name: string;
-  /** Dominio de la tienda; "—" en piezas del catálogo. */
+  /** Dominio de la tienda; "—" si la pieza no tiene enlace de compra. */
   store: string;
   detail: string;
   /** Precio ya formateado en su moneda. */
   price: string;
-  /** Enlace de compra; solo en piezas añadidas por enlace. */
+  /**
+   * Enlace de compra: la ficha de la mejor oferta directa cuando el precio
+   * efectivo viene de ella, o la pieza custom añadida por enlace.
+   */
   url?: string;
 }
 
@@ -54,6 +58,23 @@ function partSpec(part: Part): string {
 }
 
 /**
+ * Enlace de compra de una fila del presupuesto:
+ * - la mejor oferta directa con ficha, solo si el precio efectivo impreso
+ *   (ya resuelto por `withPrice` al montar la build) coincide con la
+ *   referencia: un override manual que la desplazó manda y ya no se enlaza
+ *   una oferta cuyo importe no es el que se imprime;
+ * - si no, la pieza custom conserva la ficha de su origen.
+ */
+function purchaseLink(part: Part): { store: string; url: string } | undefined {
+  if (part.price === partReferencePrice(part)) {
+    const offer = bestOfferLink(part);
+    if (offer) return { store: offer.host, url: offer.url };
+  }
+  if (part.source) return { store: part.source.store, url: part.source.url };
+  return undefined;
+}
+
+/**
  * Filas del presupuesto, sin tocar jsPDF. Permite testear nombres,
  * tiendas, precios y enlaces sin renderizar el documento.
  */
@@ -63,13 +84,14 @@ export function buildBudgetRows(build: BuildSelection, assemblyService: boolean)
   for (const cat of CATEGORY_ORDER) {
     const part = build[cat];
     if (!part) continue; // La exportacion solo ocurre con build completa.
+    const link = purchaseLink(part);
     rows.push({
       category: CATEGORY_LABELS[cat],
       name: part.name,
-      store: part.source?.store ?? "—",
+      store: link?.store ?? "—",
       detail: partSpec(part),
       price: formatMoney(part.price, part.currency),
-      url: part.source?.url,
+      ...(link ? { url: link.url } : {}),
     });
   }
 
@@ -188,7 +210,9 @@ export function buildBudgetDocument(build: BuildSelection, assemblyService: bool
     columnStyles: {
       0: { cellWidth: 34, fontSize: 7, textColor: rgb.dim },
       1: { cellWidth: 54, fontStyle: "bold" },
-      2: { cellWidth: 30, fontSize: 7, textColor: rgb.dim },
+      // 34 mm para que un dominio largo ("pccomponentes.com") quepa en una
+      // linea a 7 pt sin partirse a mitad de palabra.
+      2: { cellWidth: 34, fontSize: 7, textColor: rgb.dim },
       3: { cellWidth: "auto" },
       4: { cellWidth: 26, halign: "right", fontStyle: "bold" },
     },

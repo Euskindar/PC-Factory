@@ -1,14 +1,14 @@
 # Plan - Precios multi-tienda y enlaces de búsqueda por componente
 
-> Estado: Fases A, B y C implementadas en `feature/store-offers` (tipos y
+> Estado: Fases A, B, C y D implementadas en `feature/store-offers` (tipos y
 > utilidades puras en `src/data/storeOffers.ts`, precedencia única aplicada en
 > store y selector; catálogo con `query` curadas y lote inicial de ofertas
 > verificadas más test de integridad; UI con `StoreLinks.tsx`, procedencia de
-> precio visible y bloque responsive táctil en la pieza seleccionada); fases
-> D–E pendientes. Ideas basadas en el análisis de
-> `tukarambuilds.com/configurador` (diciembre de 2026). Rama sugerida:
-> `feature/store-offers` creada desde `develop`; el gate OCR solo aplica en
-> push a `develop`/`main`.
+> precio visible y bloque responsive táctil en la pieza seleccionada; PDF con
+> la mejor oferta directa enlazada en la columna TIENDA); fase E pendiente.
+> Ideas basadas en el análisis de `tukarambuilds.com/configurador`
+> (diciembre de 2026). Rama sugerida: `feature/store-offers` creada desde
+> `develop`; el gate OCR solo aplica en push a `develop`/`main`.
 
 ## 1. Objetivo
 
@@ -239,10 +239,25 @@ seleccionada**:
 
 ### 5.4 PDF
 
-En una fase aparte y solo si se acepta la decisión abierta: la columna
-TIENDA/URL de `buildBudgetRows` usaría la mejor oferta directa cuando el
-precio efectivo venga de una oferta con URL; las piezas estimadas o con
-override manual seguirían con `-`/sin enlace. Hoy solo enlaza piezas custom.
+La columna TIENDA/URL de `buildBudgetRows` enlaza la mejor oferta directa
+cuando el precio efectivo viene de una oferta con ficha; las piezas estimadas
+o con override manual siguen sin enlace. Hoy solo enlaza piezas custom.
+
+- **Implementado (Fase D)**:
+  - `bestOfferLink(part)` en `storeOffers.ts`: la oferta más barata en la
+    moneda de la pieza solo si trae ficha `http(s)`; devuelve `{ host, url }`
+    (dominio legible sin `www.` para la impresión).
+  - `pdf.ts`: `purchaseLink(part)` decide por fila — si el precio impreso
+    (ya resuelto por `withPrice` al montar la build) coincide con
+    `partReferencePrice`, enlaza la oferta directa; si no, la pieza custom
+    conserva la ficha de su origen. Un override que desplaza la oferta quita
+    el enlace: no se enlaza una oferta cuyo importe no se imprime.
+  - La columna TIENDA pasa de 30 a 34 mm para que un dominio largo
+    (`pccomponentes.com`) no se parta a mitad de palabra a 7 pt (verificado
+    con el test de documento).
+  - Tests de filas y de documento en `pdf.test.ts`: oferta directa enlazada,
+    oferta sin ficha sin enlace, override sin enlace, pieza estimada con
+    guion y custom con su ficha de origen intacta.
 
 ### 5.5 Datos iniciales (PcComponentes como fuente de partida)
 
@@ -276,7 +291,7 @@ override manual seguirían con `-`/sin enlace. Hoy solo enlaza piezas custom.
 | **A** | Tipos, `storeOffers.ts`, helpers de precio y precedencia única; `setPartPrice`/store ajustados | Suite verde, sin cambios visuales; tests unitarios de precios y enlaces |
 | **B** | Datos: `offers` y `query` en `catalog.ts` (lote inicial verificado) + test de integridad | Catálogo validado; piezas sin oferta siguen «estimado» |
 | **C** | UI: `StoreLinks.tsx`, integración en `PartBox.tsx`, estilos con tokens, textos de procedencia, responsive táctil | Bloque visible en seleccionada; tests RTL y de CSS; docs actualizadas |
-| **D** | PDF: mejor oferta directa en columna TIENDA si se decide; tests de filas | `buildBudgetRows` cubierto; PDF coherente |
+| **D** | PDF: mejor oferta directa en columna TIENDA (decisión adoptada); tests de filas | `buildBudgetRows` cubierto; PDF coherente |
 | **E** | Futuro: API/sync de ofertas, afiliados, configurador automático | Fuera de este plan |
 
 Orden de commits sugerido: uno por fase, con tests y docs en el mismo commit
@@ -292,6 +307,7 @@ que el cambio de comportamiento. No se hace push sin permiso; si se integra en
 | Datos del catálogo íntegros y sin precios inventados | Test de validación del catálogo; revisión de cada `checkedAt`/URL al cargar el lote | Comprobación manual en el momento de sembrar; no hay refresco automático |
 | Persistencia y multi-moneda intactas | Suite existente (`persistence*`, `money*`, `customPartCompatibility*`) + casos nuevos con ofertas y pieza en USD | — |
 | UI accesible y sin regresión de layout | Tests de CSS en `storeLinks.test.tsx` (≥44 px, wrap, sin `overflow`); RTL de nombres accesibles; medición con Edge headless a 1440 y 390 (sin scroll horizontal, foco visible); `npm run audit:a11y` sobre `dist/` = 0 violaciones | El audit automático no cubre todo (prueba manual de teclado y lector) |
+| El PDF enlaza la mejor oferta directa solo cuando el precio impreso es la referencia (Fase D) | Tests de filas y de documento en `pdf.test.ts`: oferta directa enlazada, oferta sin ficha sin enlace, override sin enlace, estimada con guion, custom con su ficha | No comprueba que la URL de la oferta siga vigente al exportar |
 | Gates del proyecto | `npm run lint`, `npx tsc -p tsconfig.app.json --noEmit`, `npx vitest run`, `npm run build`, `npm run audit:a11y` | — |
 
 La comprobación de enlaces externos es estructural (URLs generadas y
@@ -325,7 +341,9 @@ atributos); no se hace clic real en cada tienda ni se verifica stock/envío.
 3. **Etiqueta de procedencia**: decidida (Fase C) — se muestra visible junto
    al precio («Estimado», «Revisado el {fecha} · {tienda}», «Ajustado a mano»)
    y el `title` del campo de fila lo repite para lectores de pantalla.
-4. **PDF**: incluir la mejor oferta directa en la columna TIENDA (Fase D) o
-   dejar el PDF como está.
+4. **PDF**: decidida (Fase D) — la columna TIENDA enlaza la mejor oferta
+   directa con ficha cuando el precio efectivo viene de ella; las piezas
+   estimadas o con override manual siguen sin enlace y las custom conservan
+   su ficha de origen.
 5. **Alcance de datos iniciales**: qué piezas/lote se rellenan con
    PcComponentes al principio y quién verifica precios y fechas.
