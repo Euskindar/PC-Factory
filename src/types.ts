@@ -58,6 +58,22 @@ export interface PartSource {
   priceText?: string;
 }
 
+/** Tiendas con oferta directa en el comparador de precios. */
+export type StoreId = "pccomponentes" | "amazon" | "coolmod" | "pcbox";
+
+/** Oferta verificada de una pieza en una tienda. */
+export interface StoreOffer {
+  price: number;
+  /** Ficha concreta del producto; si falta, el enlace va a la búsqueda. */
+  url?: string;
+  /** Moneda de la oferta; por defecto la de la pieza. */
+  currency?: string;
+  /** ISO 8601 de la comprobación que respalda el precio. */
+  checkedAt?: string;
+  /** Reservado para un futuro sync servidor→catálogo. */
+  source?: "manual" | "auto";
+}
+
 export interface Part {
   id: string;
   name: string;
@@ -128,6 +144,12 @@ export interface Part {
   imageUrl?: string;
   /** Origen de la pieza (solo en `isCustom`). */
   source?: PartSource;
+
+  // ── Precios multi-tienda ───────────────
+  /** Ofertas verificadas por tienda; opcional. */
+  offers?: Partial<Record<StoreId, StoreOffer>>;
+  /** Frase curada para buscar en tiendas; si falta, se usa `name`. */
+  query?: string;
 }
 
 /** Servicio opcional que se añade al presupuesto (no es una pieza). */

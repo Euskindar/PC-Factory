@@ -1,6 +1,8 @@
 # Plan - Precios multi-tienda y enlaces de búsqueda por componente
 
-> Estado: propuesto (sin implementar). Ideas basadas en el análisis de
+> Estado: Fase A implementada en `feature/store-offers` (tipos, utilidades
+> puras en `src/data/storeOffers.ts`, precedencia única aplicada en store y
+> selector); fases B–E pendientes. Ideas basadas en el análisis de
 > `tukarambuilds.com/configurador` (diciembre de 2026). Rama sugerida:
 > `feature/store-offers` creada desde `develop`; el gate OCR solo aplica en
 > push a `develop`/`main`.
@@ -70,11 +72,12 @@ headless:
 - Precio efectivo hoy:
   - `withPrice(part, priceOverrides)` en `src/store/useBuildStore.ts` aplica
     el override al meter la pieza en la build.
-  - `CategoryPicker.tsx` pinta `priceOverrides[part.id] ?? part.price`.
+  - `PartBox.tsx` (el selector actual en `develop`; en el borrador inicial
+    se llamó `CategoryPicker.tsx`) pinta `priceOverrides[part.id] ?? part.price`.
   - `setPartPrice` guarda el override y lo elimina si coincide con
     `part.price`.
   - Hay, por tanto, dos implementaciones equivalentes de la precedencia; la
-    nueva lógica debe centralizarse en una función pura.
+    nueva lógica debe centralizarse en una función pura (hecho en Fase A).
 - Piezas por enlace: `src/data/productUrl/` lee la ficha (fetch directo o
   `r.jina.ai`, según tienda), guarda `source` y muestra tienda + fecha en la
   fila custom; el PDF enlaza la celda TIENDA cuando hay `source.url`.
@@ -172,7 +175,7 @@ La precedencia de precio queda en un solo sitio y se usa en:
 
 - `withPrice`/`buildFromIds`/`selectPart` (`useBuildStore.ts`) y en el cálculo
   de totales existente (`partsTotal`/`budgetTotal` no cambian).
-- `CategoryPicker.tsx` para las filas y la cabecera de pieza seleccionada.
+- `PartBox.tsx` para las filas y la cabecera de pieza seleccionada.
 - `setPartPrice`: si el importe escrito coincide con
   `partReferencePrice(part)`, se elimina el override (hoy compara con
   `part.price`; con ofertas, con el precio de referencia).
@@ -188,7 +191,7 @@ seleccionada**:
   `label` + precio (o «Buscar»), clase de mejor precio cuando aplique, y
   `target="_blank" rel="noopener noreferrer"` (más adelante se podrá añadir
   `sponsored` si se decide afiliación).
-- Se inserta en `CategoryPicker.tsx` bajo la zona de la pieza seleccionada
+- Se inserta en `PartBox.tsx` bajo la zona de la pieza seleccionada
   (`.pf-picker-head`/`.pf-picker-meta`), tanto si es del catálogo como custom.
   Si no hay pieza seleccionada no se muestra.
 - Nombre accesible explícito: «Ver {nombre} en {tienda} por {precio}» cuando
@@ -235,7 +238,7 @@ override manual seguirían con `-`/sin enlace. Hoy solo enlaza piezas custom.
 | --- | --- | --- |
 | **A** | Tipos, `storeOffers.ts`, helpers de precio y precedencia única; `setPartPrice`/store ajustados | Suite verde, sin cambios visuales; tests unitarios de precios y enlaces |
 | **B** | Datos: `offers` y `query` en `catalog.ts` (lote inicial verificado) + test de integridad | Catálogo validado; piezas sin oferta siguen «estimado» |
-| **C** | UI: `StoreLinks.tsx`, integración en `CategoryPicker.tsx`, estilos con tokens, textos de procedencia, responsive táctil | Bloque visible en seleccionada; tests RTL y de CSS; docs actualizadas |
+| **C** | UI: `StoreLinks.tsx`, integración en `PartBox.tsx`, estilos con tokens, textos de procedencia, responsive táctil | Bloque visible en seleccionada; tests RTL y de CSS; docs actualizadas |
 | **D** | PDF: mejor oferta directa en columna TIENDA si se decide; tests de filas | `buildBudgetRows` cubierto; PDF coherente |
 | **E** | Futuro: API/sync de ofertas, afiliados, configurador automático | Fuera de este plan |
 

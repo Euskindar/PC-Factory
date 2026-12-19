@@ -266,3 +266,136 @@ test("corregir el precio de una opción no seleccionada se aplica al elegirla", 
   useBuildStore.getState().selectPart(cpu);
   expect(useBuildStore.getState().build.cpu?.price).toBe(350);
 });
+
+/** Repositorio de prueba con ofertas multi-tienda en el Ryzen 7 9800X3D. */
+function offersRepository(): (repoMod: RepoModule) => void {
+  return customRepository((p) =>
+    p.id === "cpu-ryzen7-9800x3d"
+      ? {
+          offers: {
+            pccomponentes: {
+              price: 399,
+              url: "https://www.pccomponentes.com/procesador-amd-ryzen-7-9800x3d",
+              checkedAt: "2026-12-19T10:00:00.000Z",
+              source: "manual",
+            },
+            amazon: { price: 389 },
+          },
+        }
+      : {},
+  );
+}
+
+test("una pieza con ofertas se hidrata con la más barata y el override manda sobre ella", async () => {
+  const base = {
+    version: 3,
+    state: { buildIds: { cpu: "cpu-ryzen7-9800x3d" } },
+  };
+  const first = await freshStore(base, offersRepository());
+  expect(first.useBuildStore.getState().build.cpu?.price).toBe(389);
+
+  const part = first.getPartRepository().getPartById("cpu-ryzen7-9800x3d")!;
+  expect(part.offers?.amazon?.price).toBe(389);
+  // El precio base del catálogo no se reescribe con la oferta.
+  expect(part.price).toBe(479);
+
+  // Editar al precio de la mejor oferta no crea override.
+  first.useBuildStore.getState().setPartPrice(part, 389);
+  expect(first.useBuildStore.getState().priceOverrides[part.id]).toBeUndefined();
+  expect(first.useBuildStore.getState().build.cpu?.price).toBe(389);
+
+  // Cualquier otro importe (aunque sea el de otra tienda) es override manual.
+  first.useBuildStore.getState().setPartPrice(part, 399);
+  expect(first.useBuildStore.getState().priceOverrides[part.id]).toBe(399);
+  expect(first.useBuildStore.getState().build.cpu?.price).toBe(399);
+
+  const stored = JSON.parse(localStorage.getItem(STORAGE_KEY)!) as {
+    version: number;
+    state: { buildIds: Record<string, string>; priceOverrides: Record<string, number> };
+  };
+  expect(stored.version).toBe(3);
+  expect(stored.state.priceOverrides[part.id]).toBe(399);
+
+  // Al recargar, el override sigue por encima de la oferta.
+  const reloaded = await freshStore(stored, offersRepository());
+  expect(reloaded.useBuildStore.getState().build.cpu?.price).toBe(399);
+
+  // Volver al precio de referencia elimina el override.
+  reloaded.useBuildStore.getState().setPartPrice(
+    reloaded.getPartRepository().getPartById("cpu-ryzen7-9800x3d")!,
+    389,
+  );
+  expect(reloaded.useBuildStore.getState().priceOverrides[part.id]).toBeUndefined();
+  expect(reloaded.useBuildStore.getState().build.cpu?.price).toBe(389);
+});
+
+test("el override de una pieza con ofertas no seleccionada se aplica al elegirla", async () => {
+  const { useBuildStore, getPartRepository } = await freshStore(undefined, offersRepository());
+  const part = getPartRepository().getPartById("cpu-ryzen7-9800x3d")!;
+
+  useBuildStore.getState().setPartPrice(part, 350);
+  expect(useBuildStore.getState().build.cpu).toBeUndefined();
+
+  useBuildStore.getState().selectPart(part);
+  expect(useBuildStore.getState().build.cpu?.price).toBe(350);
+});
+
+test("una pieza custom con ofertas editada a mano usa override sin tocar su precio base", async () => {
+  const payload = {
+    version: 3,
+    state: {
+      buildIds: { cpu: "custom-oferta" },
+      customParts: {
+        "custom-oferta": {
+          id: "custom-oferta",
+          name: "Ryzen 5 5600 de tienda",
+          category: "cpu",
+          brand: "AMD",
+          price: 500,
+          image: "",
+          accent: "#000000",
+          highlights: ["AM4"],
+          isCustom: true,
+          offers: { amazon: { price: 450 } },
+        },
+      },
+    },
+  };
+  const first = await freshStore(payload);
+  const { useBuildStore } = first;
+  const custom = useBuildStore.getState().customParts["custom-oferta"];
+
+  expect(useBuildStore.getState().build.cpu?.price).toBe(450);
+
+  // Un importe distinto de la oferta es override manual; el precio base de
+  // la pieza custom no se reescribe.
+  useBuildStore.getState().setPartPrice(custom, 470);
+  expect(useBuildStore.getState().priceOverrides["custom-oferta"]).toBe(470);
+  expect(useBuildStore.getState().build.cpu?.price).toBe(470);
+  expect(useBuildStore.getState().customParts["custom-oferta"].price).toBe(500);
+
+  const stored = JSON.parse(localStorage.getItem(STORAGE_KEY)!) as {
+    version: number;
+    state: { priceOverrides: Record<string, number> };
+  };
+  expect(stored.version).toBe(3);
+  expect(stored.state.priceOverrides["custom-oferta"]).toBe(470);
+
+  // Al recargar, el override sigue ganando; volver a la oferta lo elimina.
+  const reloaded = await freshStore(stored);
+  expect(reloaded.useBuildStore.getState().build.cpu?.price).toBe(470);
+  reloaded.useBuildStore.getState().setPartPrice(
+    reloaded.useBuildStore.getState().customParts["custom-oferta"],
+    450,
+  );
+  expect(reloaded.useBuildStore.getState().priceOverrides["custom-oferta"]).toBeUndefined();
+  expect(reloaded.useBuildStore.getState().build.cpu?.price).toBe(450);
+
+  // Borrar la pieza se lleva también su override.
+  reloaded.useBuildStore.getState().setPartPrice(
+    reloaded.useBuildStore.getState().customParts["custom-oferta"],
+    470,
+  );
+  reloaded.useBuildStore.getState().deleteCustomPart("custom-oferta");
+  expect(reloaded.useBuildStore.getState().priceOverrides["custom-oferta"]).toBeUndefined();
+});

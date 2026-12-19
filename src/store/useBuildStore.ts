@@ -5,6 +5,14 @@ import { CATEGORY_ORDER } from "../types";
 import { cleanseSelection } from "../data/compatibility";
 import { getPartRepository } from "../data/repository";
 import { inferSocket } from "../data/productUrl/specs";
+import {
+  effectivePartPrice,
+  isStoreId,
+  isValidStoreOffer,
+  offerPrice,
+  partReferencePrice,
+  priceOverrideFor,
+} from "../data/storeOffers";
 
 /** Aviso temporal para el usuario (info/error). */
 export interface ToastState {
@@ -86,15 +94,14 @@ export interface BuildState {
   getCachedUrl: (url: string) => UrlCacheEntry | null;
 }
 
-/** Aplica el precio corregido a una pieza del catálogo, si lo tiene. */
+/** Aplica el precio efectivo (override > oferta más barata > base) a una pieza. */
 function withPrice(part: Part, priceOverrides: PriceOverrides): Part {
-  // `Object.hasOwn` evita que un id que colisione con un miembro de
-  // `Object.prototype` (`toString`, `valueOf`…) resuelva a la función
-  // heredada: el guard de abajo fallaría y se asignaría una función
-  // como precio (mismo patrón que `buildFromIds` al resolver piezas).
-  if (!Object.hasOwn(priceOverrides, part.id)) return part;
-  const override = priceOverrides[part.id];
-  return override === undefined || override === part.price ? part : { ...part, price: override };
+  // `priceOverrideFor` usa `Object.hasOwn` para que un id que colisione con
+  // un miembro de `Object.prototype` (`toString`, `valueOf`…) no resuelva a
+  // la función heredada: el guard fallaría y se asignaría una función como
+  // precio (mismo patrón que `buildFromIds` al resolver piezas).
+  const price = effectivePartPrice(part, priceOverrideFor(priceOverrides, part.id));
+  return price === part.price ? part : { ...part, price };
 }
 
 /**
@@ -312,6 +319,19 @@ function isValidCustomPart(part: Partial<Part>): part is Part {
     return false;
   }
   if (part.imageUrl !== undefined && typeof part.imageUrl !== "string") return false;
+  // Campos opcionales del comparador de precios: cualquier valor con forma
+  // inválida descarta la pieza entera, coherente con el resto de opcionales.
+  if (part.query !== undefined && (typeof part.query !== "string" || part.query.trim() === "")) {
+    return false;
+  }
+  if (part.offers !== undefined) {
+    if (!part.offers || typeof part.offers !== "object" || Array.isArray(part.offers)) {
+      return false;
+    }
+    for (const [store, offer] of Object.entries(part.offers as Record<string, unknown>)) {
+      if (!isStoreId(store) || !isValidStoreOffer(offer)) return false;
+    }
+  }
   return true;
 }
 
@@ -446,7 +466,7 @@ export const useBuildStore = create<BuildState>()(
 
       addCustomPart: (part) =>
         set((state) => ({
-          ...selectWithCompatibility(state.build, part),
+          ...selectWithCompatibility(state.build, withPrice(part, state.priceOverrides)),
           customParts: { ...state.customParts, [part.id]: part },
         })),
 
@@ -467,7 +487,9 @@ export const useBuildStore = create<BuildState>()(
               }
             }
           }
-          return { customParts, build };
+          const priceOverrides = { ...state.priceOverrides };
+          if (Object.hasOwn(priceOverrides, partId)) delete priceOverrides[partId];
+          return { customParts, build, priceOverrides };
         });
       },
 
@@ -480,7 +502,7 @@ export const useBuildStore = create<BuildState>()(
           if (current?.id === part.id) build[part.category] = { ...current, price: rounded };
 
           const custom = state.customParts[part.id];
-          if (custom) {
+          if (custom && offerPrice(part) === undefined) {
             return {
               build,
               customParts: { ...state.customParts, [part.id]: { ...custom, price: rounded } },
@@ -488,7 +510,11 @@ export const useBuildStore = create<BuildState>()(
           }
 
           const priceOverrides = { ...state.priceOverrides };
-          if (rounded === part.price) delete priceOverrides[part.id];
+          // El precio de referencia incluye la mejor oferta: escribir ese
+          // importe no necesita override; cualquier otro manda sobre ofertas.
+          // En una custom con oferta competitiva, el precio base queda como
+          // dato de ficha y la corrección manual vive en `priceOverrides`.
+          if (rounded === partReferencePrice(part)) delete priceOverrides[part.id];
           else priceOverrides[part.id] = rounded;
           return { build, priceOverrides };
         });

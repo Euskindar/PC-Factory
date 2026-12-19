@@ -290,6 +290,86 @@ test("un buildIds corrupto no tapa al build legado válido", async () => {
   }
 });
 
+test("conserva una pieza custom con query y ofertas válidas", async () => {
+  const offers = {
+    pccomponentes: {
+      price: 158,
+      url: "https://www.pccomponentes.com/ficha",
+      currency: "EUR",
+      checkedAt: "2026-12-19T10:00:00.000Z",
+      source: "manual",
+    },
+    amazon: { price: 159 },
+  };
+  const useBuildStore = await freshStore({
+    version: 3,
+    state: {
+      customParts: {
+        valida: customFixture({
+          id: "custom-valida",
+          query: "AMD Ryzen 5 5600",
+          offers,
+        }),
+      },
+    },
+  });
+
+  const part = useBuildStore.getState().customParts["custom-valida"];
+  expect(part?.query).toBe("AMD Ryzen 5 5600");
+  expect(part?.offers).toEqual(offers);
+});
+
+test("una pieza custom con query u offers inválidos se descarta entera", async () => {
+  const validOffer = { price: 100 };
+  const useBuildStore = await freshStore({
+    version: 3,
+    state: {
+      customParts: {
+        valida: customFixture({
+          id: "custom-valida",
+          query: "RTX 5070",
+          offers: { amazon: validOffer },
+        }),
+        "offers-array": customFixture({ id: "offers-array", offers: [] }),
+        "offers-texto": customFixture({ id: "offers-texto", offers: "amazon" }),
+        "offers-null": customFixture({ id: "offers-null", offers: null }),
+        "store-desconocida": customFixture({
+          id: "store-desconocida",
+          offers: { mediamarkt: validOffer },
+        }),
+        "offer-precio-cero": customFixture({
+          id: "offer-precio-cero",
+          offers: { amazon: { price: 0 } },
+        }),
+        "offer-precio-texto": customFixture({
+          id: "offer-precio-texto",
+          offers: { amazon: { price: "100" } },
+        }),
+        "offer-url-peligrosa": customFixture({
+          id: "offer-url-peligrosa",
+          offers: { amazon: { price: 100, url: "javascript:alert(1)" } },
+        }),
+        "offer-moneda-mala": customFixture({
+          id: "offer-moneda-mala",
+          offers: { amazon: { price: 100, currency: "euros" } },
+        }),
+        "offer-fecha-mala": customFixture({
+          id: "offer-fecha-mala",
+          offers: { amazon: { price: 100, checkedAt: "ayer" } },
+        }),
+        "offer-origen-malo": customFixture({
+          id: "offer-origen-malo",
+          offers: { amazon: { price: 100, source: "cron" } },
+        }),
+        "query-vacia": customFixture({ id: "query-vacia", query: "  " }),
+        "query-num": customFixture({ id: "query-num", query: 5 }),
+      },
+    },
+  });
+
+  expect(Object.keys(useBuildStore.getState().customParts)).toEqual(["custom-valida"]);
+});
+
 test("un override no se aplica a un id que colisiona con Object.prototype", async () => {
   // `priceOverrides["toString"]` sin propiedad propia resuelve a
   // `Object.prototype.toString` (una función): sin `Object.hasOwn` en

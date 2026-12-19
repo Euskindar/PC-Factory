@@ -5,6 +5,7 @@ import { CATEGORY_LABELS } from "../types";
 import { getPartRepository } from "../data/repository";
 import { getCompatibilityIssues } from "../data/compatibility";
 import { formatMoney } from "../data/money";
+import { effectivePartPrice, priceOverrideFor } from "../data/storeOffers";
 import { useBuildStore } from "../store/useBuildStore";
 import { useShallow } from "zustand/react/shallow";
 import { PartPrice } from "./PartPrice";
@@ -316,7 +317,12 @@ export function PartBox({ category }: PartBoxProps) {
 
           <div className="pf-box-meta">
             {selected ? (
-              <span className="pf-box-price">{formatMoney(selected.price, selected.currency)}</span>
+              <span className="pf-box-price">
+                {formatMoney(
+                  effectivePartPrice(selected, priceOverrideFor(priceOverrides, selected.id)),
+                  selected.currency,
+                )}
+              </span>
             ) : (
               <span className="pf-box-price pf-box-price-empty">—</span>
             )}
@@ -425,7 +431,7 @@ export function PartBox({ category }: PartBoxProps) {
                           key={part.id}
                           part={part}
                           issues={issues}
-                          price={priceOverrides[part.id] ?? part.price}
+                          price={effectivePartPrice(part, priceOverrideFor(priceOverrides, part.id))}
                           selectedId={selected?.id}
                           onPick={selectPart}
                           onPriceChange={(value) => setPartPrice(part, value)}
@@ -445,7 +451,7 @@ export function PartBox({ category }: PartBoxProps) {
                       )}
                       <OptionRow
                         part={part}
-                        price={priceOverrides[part.id] ?? part.price}
+                        price={effectivePartPrice(part, priceOverrideFor(priceOverrides, part.id))}
                         selectedId={selected?.id}
                         issues={issues}
                         onPick={selectPart}

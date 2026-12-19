@@ -1,0 +1,319 @@
+import type { Part, PartSource, StoreId, StoreOffer } from "../types";
+import { DEFAULT_CURRENCY } from "./money";
+import { resolveStoreHost } from "./productUrl/stores";
+
+/**
+ * Precios multi-tienda y enlaces de búsqueda por componente.
+ *
+ * Todo es puro (sin React ni estado): la precedencia de precio y los enlaces
+ * viven aquí para que store, UI y PDF no dupliquen reglas. El modelo no
+ * scrapea nada en cliente: las ofertas vienen del catálogo (o de una futura
+ * API) y el resto de tiendas son búsquedas con `query || name`.
+ */
+
+/** Tienda fija del comparador y su plantilla de búsqueda. */
+export interface StoreDefinition {
+  readonly id: StoreId;
+  readonly label: string;
+  /** URL de búsqueda en la tienda a partir del término sin codificar. */
+  readonly searchUrl: (query: string) => string;
+}
+
+/**
+ * Tiendas del MVP, en el orden usado para desempatar y listar búsquedas.
+ * Las plantillas salen de las URLs de búsqueda observadas en Tukaram; si una
+ * tienda las cambia, basta con tocarlas aquí.
+ */
+export const STORES: readonly StoreDefinition[] = [
+  {
+    id: "pccomponentes",
+    label: "PcComponentes",
+    searchUrl: (query) =>
+      `https://www.pccomponentes.com/buscar/?query=${encodeURIComponent(query)}`,
+  },
+  {
+    id: "amazon",
+    label: "Amazon",
+    searchUrl: (query) => `https://www.amazon.es/s?k=${encodeURIComponent(query)}`,
+  },
+  {
+    id: "coolmod",
+    label: "Coolmod",
+    searchUrl: (query) =>
+      `https://www.coolmod.com/#01cc/fullscreen/m=and&q=${encodeURIComponent(query)}`,
+  },
+  {
+    id: "pcbox",
+    label: "PCBox",
+    searchUrl: (query) => `https://www.pcbox.com/search?q=${encodeURIComponent(query)}`,
+  },
+];
+
+/** ¿La clave es una tienda conocida? */
+export function isStoreId(value: unknown): value is StoreId {
+  return typeof value === "string" && STORES.some((store) => store.id === value);
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})?)?$/;
+const ISO_CURRENCY = /^[A-Z]{3}$/;
+
+/** URL http(s) segura; devuelve el texto original (recortado) o `undefined`. */
+function safeHttpUrl(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const value = raw.trim();
+  if (!value) return undefined;
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") return value;
+  } catch {
+    // URL inválida: no se usa como enlace.
+  }
+  return undefined;
+}
+
+/** ¿Es una URL http(s) utilizable como enlace? */
+export function isValidHttpUrl(value: unknown): value is string {
+  return safeHttpUrl(value) !== undefined;
+}
+
+/** ¿Es una fecha ISO 8601 válida (día o instante)? */
+export function isValidIsoDate(value: unknown): value is string {
+  return typeof value === "string" && ISO_DATE.test(value) && Number.isFinite(Date.parse(value));
+}
+
+/**
+ * Valida la forma de una oferta. Sirve para el alta incremental del catálogo
+ * y para el saneado de piezas custom persistidas.
+ */
+export function isValidStoreOffer(value: unknown): value is StoreOffer {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const offer = value as Partial<StoreOffer>;
+  if (typeof offer.price !== "number" || !Number.isFinite(offer.price) || offer.price <= 0) {
+    return false;
+  }
+  if (offer.url !== undefined && !isValidHttpUrl(offer.url)) return false;
+  if (
+    offer.currency !== undefined &&
+    (typeof offer.currency !== "string" || !ISO_CURRENCY.test(offer.currency))
+  ) {
+    return false;
+  }
+  if (offer.checkedAt !== undefined && !isValidIsoDate(offer.checkedAt)) return false;
+  if (offer.source !== undefined && offer.source !== "manual" && offer.source !== "auto") {
+    return false;
+  }
+  return true;
+}
+
+function partCurrency(part: Part): string {
+  return part.currency ?? DEFAULT_CURRENCY;
+}
+
+function offerCurrency(part: Part, offer: StoreOffer): string {
+  return offer.currency ?? partCurrency(part);
+}
+
+function isPricedOffer(offer: StoreOffer | undefined): offer is StoreOffer {
+  return (
+    offer !== undefined &&
+    offer !== null &&
+    typeof offer === "object" &&
+    typeof offer.price === "number" &&
+    Number.isFinite(offer.price) &&
+    offer.price > 0
+  );
+}
+
+/**
+ * Oferta más barata en la moneda de la pieza. Las ofertas en otra moneda no
+ * compiten (no se convierte nada) y los empates se resuelven por el orden de
+ * `STORES`.
+ */
+function cheapestOffer(part: Part): { store: StoreId; offer: StoreOffer } | undefined {
+  const currency = partCurrency(part);
+  let best: { store: StoreId; offer: StoreOffer } | undefined;
+  for (const store of STORES) {
+    const offer = part.offers?.[store.id];
+    if (!isPricedOffer(offer)) continue;
+    if (offerCurrency(part, offer) !== currency) continue;
+    if (!best || offer.price < best.offer.price) best = { store: store.id, offer };
+  }
+  return best;
+}
+
+/** Precio de la oferta más barata en la moneda de la pieza, o `undefined`. */
+export function offerPrice(part: Part): number | undefined {
+  return cheapestOffer(part)?.offer.price;
+}
+
+/** Precio de referencia: oferta más barata si existe; si no, precio base. */
+export function partReferencePrice(part: Part): number {
+  return offerPrice(part) ?? part.price;
+}
+
+/**
+ * Override manual guardado para una pieza. Solo lee propiedades propias:
+ * un id que colisione con `Object.prototype` no resuelve a la función heredada.
+ */
+export function priceOverrideFor(
+  overrides: Readonly<Record<string, number>> | undefined,
+  partId: string,
+): number | undefined {
+  if (!overrides || !Object.hasOwn(overrides, partId)) return undefined;
+  const value = overrides[partId];
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : undefined;
+}
+
+/** Precio efectivo: override manual > oferta más barata > precio base. */
+export function effectivePartPrice(part: Part, override?: number): number {
+  return override ?? partReferencePrice(part);
+}
+
+/** De dónde viene el precio efectivo de una pieza. */
+export type PriceOrigin = "override" | "offer" | "estimated";
+
+export interface PriceInfo {
+  value: number;
+  origin: PriceOrigin;
+  /** Tienda de la oferta más barata (solo si `origin === "offer"`). */
+  store?: StoreId;
+  /** Fecha de la comprobación de la oferta elegida, si consta. */
+  checkedAt?: string;
+}
+
+/** Precio efectivo junto a su procedencia, para informar en la UI. */
+export function priceInfo(part: Part, override?: number): PriceInfo {
+  if (override !== undefined) return { value: override, origin: "override" };
+  const best = cheapestOffer(part);
+  if (best) {
+    return {
+      value: best.offer.price,
+      origin: "offer",
+      store: best.store,
+      ...(best.offer.checkedAt ? { checkedAt: best.offer.checkedAt } : {}),
+    };
+  }
+  return { value: part.price, origin: "estimated" };
+}
+
+function hostOfUrl(raw: unknown): string | undefined {
+  const safe = safeHttpUrl(raw);
+  if (!safe) return undefined;
+  try {
+    return new URL(safe).hostname.toLowerCase().replace(/^www\./, "");
+  } catch {
+    return undefined;
+  }
+}
+
+function storeIdForHost(host: string | undefined): StoreId | undefined {
+  if (!host) return undefined;
+  if (host === "pccomponentes.com" || host.endsWith(".pccomponentes.com")) return "pccomponentes";
+  if (host === "coolmod.com" || host.endsWith(".coolmod.com")) return "coolmod";
+  if (host === "pcbox.com" || host.endsWith(".pcbox.com")) return "pcbox";
+  if (/(?:^|\.)amazon\.(?:es|com|de|fr|it|co\.uk|nl|se|pl)$/.test(host)) return "amazon";
+  return undefined;
+}
+
+function sourceStoreId(source: PartSource | undefined): StoreId | undefined {
+  if (!source) return undefined;
+  const fromUrl = hostOfUrl(source.url);
+  return storeIdForHost(fromUrl) ?? storeIdForHost(resolveStoreHost(source.store));
+}
+
+/** Tienda de un enlace: las fijas o `"source"` si es custom de otra tienda. */
+export type StoreLinkId = StoreId | "source";
+
+export interface StoreLink {
+  store: StoreLinkId;
+  label: string;
+  /** Precio de la oferta o `null` si esa tienda no tiene oferta con precio. */
+  price: number | null;
+  /** Moneda del precio de la oferta; presente solo si hay precio. */
+  currency?: string;
+  /** Ficha directa si hay URL de producto; si no, búsqueda en la tienda. */
+  href: string;
+  /** `true` si `href` es una ficha de producto; `false` si es búsqueda. */
+  direct: boolean;
+  /**
+   * Oferta más barata: solo se marca si hay al menos dos ofertas con precio
+   * en la moneda de la pieza (como Tukaram).
+   */
+  best: boolean;
+}
+
+/**
+ * Enlaces por tienda para una pieza:
+ * - oferta con URL → ficha directa; oferta sin URL → búsqueda con el precio
+ *   de referencia de esa tienda;
+ * - sin oferta → búsqueda en la tienda con `query || name`;
+ * - pieza custom → la tienda de `source.url` es directa (si es una tienda
+ *   fija ocupa su entrada; si no, se añade una entrada `"source"`).
+ *
+ * Orden: ofertas con precio de menor a mayor; después enlaces directos sin
+ * precio; por último las búsquedas (en el orden de `STORES`).
+ */
+export function storeLinks(part: Part): StoreLink[] {
+  const pieceCurrency = partCurrency(part);
+  const query = part.query?.trim() || part.name;
+  const sourceUrl = part.source ? safeHttpUrl(part.source.url) : undefined;
+  const sourceId = sourceUrl ? sourceStoreId(part.source) : undefined;
+
+  const pricedInPieceCurrency: Array<{ store: StoreId; price: number }> = [];
+  for (const store of STORES) {
+    const offer = part.offers?.[store.id];
+    if (!isPricedOffer(offer)) continue;
+    if (offerCurrency(part, offer) === pieceCurrency) {
+      pricedInPieceCurrency.push({ store: store.id, price: offer.price });
+    }
+  }
+  let bestStore: StoreId | undefined;
+  if (pricedInPieceCurrency.length >= 2) {
+    bestStore = pricedInPieceCurrency.reduce((lowest, item) =>
+      item.price < lowest.price ? item : lowest,
+    ).store;
+  }
+
+  const links: StoreLink[] = STORES.map((store) => {
+    const offer = part.offers?.[store.id];
+    const priced = isPricedOffer(offer) ? offer : undefined;
+    const offerUrl = priced ? safeHttpUrl(priced.url) : undefined;
+    const directUrl = offerUrl ?? (sourceId === store.id ? sourceUrl : undefined);
+    const price = priced ? priced.price : null;
+    const currency = priced ? offerCurrency(part, priced) : undefined;
+    return {
+      store: store.id,
+      label: store.label,
+      price,
+      ...(price !== null && currency ? { currency } : {}),
+      href: directUrl ?? store.searchUrl(query),
+      direct: directUrl !== undefined,
+      best: bestStore === store.id,
+    };
+  });
+
+  // Pieza custom de una tienda fuera de las fijas: se conserva su ficha
+  // directa como entrada propia para no perder el enlace de compra.
+  if (sourceUrl && sourceId === undefined && part.source) {
+    links.push({
+      store: "source",
+      label: part.source.store?.trim() || hostOfUrl(sourceUrl) || "Tienda",
+      price: null,
+      href: sourceUrl,
+      direct: true,
+      best: false,
+    });
+  }
+
+  const rank = (id: StoreLinkId) =>
+    id === "source" ? -1 : STORES.findIndex((store) => store.id === id);
+
+  return links.sort((a, b) => {
+    const aPrice = a.price;
+    const bPrice = b.price;
+    if ((aPrice === null) !== (bPrice === null)) return aPrice === null ? 1 : -1;
+    if (aPrice !== null && bPrice !== null && aPrice !== bPrice) return aPrice - bPrice;
+    if (a.direct !== b.direct) return a.direct ? -1 : 1;
+    return rank(a.store) - rank(b.store);
+  });
+}
