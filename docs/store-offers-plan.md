@@ -1,9 +1,11 @@
 # Plan - Precios multi-tienda y enlaces de búsqueda por componente
 
-> Estado: Fases A y B implementadas en `feature/store-offers` (tipos, utilidades
-> puras en `src/data/storeOffers.ts`, precedencia única aplicada en store y
-> selector; catálogo con `query` curadas y lote inicial de ofertas verificadas
-> más test de integridad); fases C–E pendientes. Ideas basadas en el análisis de
+> Estado: Fases A, B y C implementadas en `feature/store-offers` (tipos y
+> utilidades puras en `src/data/storeOffers.ts`, precedencia única aplicada en
+> store y selector; catálogo con `query` curadas y lote inicial de ofertas
+> verificadas más test de integridad; UI con `StoreLinks.tsx`, procedencia de
+> precio visible y bloque responsive táctil en la pieza seleccionada); fases
+> D–E pendientes. Ideas basadas en el análisis de
 > `tukarambuilds.com/configurador` (diciembre de 2026). Rama sugerida:
 > `feature/store-offers` creada desde `develop`; el gate OCR solo aplica en
 > push a `develop`/`main`.
@@ -210,8 +212,30 @@ seleccionada**:
   pintado no es el de la oferta, el `title` del campo lo aclara. No se añaden
   botones por fila en el MVP.
 - En móvil el bloque envuelve en varias líneas (`flex-wrap`) y cada enlace
-  cumple ≥44 px de alto; se actualiza `layoutResponsive.test.tsx`.
+  cumple ≥44 px de alto; los tests de CSS/UI nuevos se centralizan en
+  `src/__tests__/storeLinks.test.tsx` (no existe `layoutResponsive.test.tsx`
+  en el repo, no se inventa un fichero para el plan).
 - El resumen lateral no se toca (sigue siendo render + total + PDF).
+- **Implementado (Fase C)**:
+  - `src/components/StoreLinks.tsx`: `ul.pf-store-links` con un
+    `li.pf-store-item > a.pf-store-link` por entrada de `storeLinks(part)`;
+    valor visible precio o «Buscar»/«Ver ficha», clase `pf-store-link-best` y
+    etiqueta visible «Más barato»; `aria-label`/`title` descriptivos y
+    `target="_blank" rel="noopener noreferrer"`.
+  - `PartBox.tsx`: cabecera con `.pf-box-cost` (`.pf-box-price` +
+    `.pf-box-origin pf-box-origin-{origin}`: «Estimado», «Revisado el
+    {fecha} · {tienda}» o «Ajustado a mano») y `StoreLinks` solo cuando hay
+    pieza seleccionada; `priceFieldTitle` aclara en el `title` del campo si el
+    precio pintado viene de oferta/override/estimación.
+  - `PartPrice.tsx`: prop opcional `title` que sustituye al título por
+    defecto del input.
+  - `src/index.css`: estilos `.pf-box-cost`, `.pf-box-origin*`, `.pf-store-*`
+    con tokens existentes; en `max-width: 760px` los enlaces suben a 44 px de
+    alto y el bloque envuelve sin scroll horizontal.
+  - Tests en `src/__tests__/storeLinks.test.tsx`: componente directo
+    (enlace directo, búsqueda, «Más barato»), pieza custom de tienda
+    desconocida, procedencia/estimado en filas, override «Ajustado a mano» y
+    dos comprobaciones estáticas del CSS (wrap y ≥44 px en móvil).
 
 ### 5.4 PDF
 
@@ -267,7 +291,7 @@ que el cambio de comportamiento. No se hace push sin permiso; si se integra en
 | Enlaces: una entrada por tienda; directa si hay `url`; búsqueda codificada con `query \|\| name`; custom usa su `source.url`; `best` solo con ≥2 ofertas con precio | Tests unitarios de `storeLinks` (incluye query con espacios/acentos y oferta sin URL); test RTL de `href`, `target`, `rel`, texto accesible | Depende de que las plantillas de búsqueda de cada tienda sigan vigentes |
 | Datos del catálogo íntegros y sin precios inventados | Test de validación del catálogo; revisión de cada `checkedAt`/URL al cargar el lote | Comprobación manual en el momento de sembrar; no hay refresco automático |
 | Persistencia y multi-moneda intactas | Suite existente (`persistence*`, `money*`, `customPartCompatibility*`) + casos nuevos con ofertas y pieza en USD | — |
-| UI accesible y sin regresión de layout | Tests de CSS/`layoutResponsive` (≥44 px, wrap, sin `overflow`); RTL de nombres accesibles; medición con Edge headless a 1440 y 390 (sin scroll horizontal, foco visible); `npm run audit:a11y` sobre `dist/` = 0 violaciones | El audit automático no cubre todo (prueba manual de teclado y lector) |
+| UI accesible y sin regresión de layout | Tests de CSS en `storeLinks.test.tsx` (≥44 px, wrap, sin `overflow`); RTL de nombres accesibles; medición con Edge headless a 1440 y 390 (sin scroll horizontal, foco visible); `npm run audit:a11y` sobre `dist/` = 0 violaciones | El audit automático no cubre todo (prueba manual de teclado y lector) |
 | Gates del proyecto | `npm run lint`, `npx tsc -p tsconfig.app.json --noEmit`, `npx vitest run`, `npm run build`, `npm run audit:a11y` | — |
 
 La comprobación de enlaces externos es estructural (URLs generadas y
@@ -298,8 +322,9 @@ atributos); no se hace clic real en cada tienda ni se verifica stock/envío.
    URLs de búsqueda antes de implementar.
 2. **Afiliación**: enlaces públicos normales por defecto. Si debe haber
    afiliados, definir plantillas y aviso; sería otro cambio.
-3. **Etiqueta de procedencia**: mostrar «Estimado» visible junto al precio
-   base (recomendado) o solo en el `title`.
+3. **Etiqueta de procedencia**: decidida (Fase C) — se muestra visible junto
+   al precio («Estimado», «Revisado el {fecha} · {tienda}», «Ajustado a mano»)
+   y el `title` del campo de fila lo repite para lectores de pantalla.
 4. **PDF**: incluir la mejor oferta directa en la columna TIENDA (Fase D) o
    dejar el PDF como está.
 5. **Alcance de datos iniciales**: qué piezas/lote se rellenan con

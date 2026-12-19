@@ -1,16 +1,24 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, LazyMotion, domAnimation, m } from "framer-motion";
-import type { BuildSelection, Part, PartCategory } from "../types";
+import type { BuildSelection, Part, PartCategory, StoreId } from "../types";
 import { CATEGORY_LABELS } from "../types";
 import { getPartRepository } from "../data/repository";
 import { getCompatibilityIssues } from "../data/compatibility";
 import { formatMoney } from "../data/money";
-import { effectivePartPrice, priceOverrideFor } from "../data/storeOffers";
+import {
+  effectivePartPrice,
+  partReferencePrice,
+  priceInfo,
+  priceOverrideFor,
+  STORES,
+} from "../data/storeOffers";
+import type { PriceInfo } from "../data/storeOffers";
 import { useBuildStore } from "../store/useBuildStore";
 import { useShallow } from "zustand/react/shallow";
 import { PartPrice } from "./PartPrice";
 import { PartThumb } from "./PartThumb";
 import { PartUrlInput } from "./PartUrlInput";
+import { StoreLinks } from "./StoreLinks";
 
 interface PartBoxProps {
   category: PartCategory;
@@ -69,6 +77,41 @@ function uniqueValues(list: readonly Part[], get: (p: Part) => string | undefine
   return [...seen].sort();
 }
 
+function storeLabelFor(store: StoreId | undefined): string | undefined {
+  return store ? STORES.find((candidate) => candidate.id === store)?.label : undefined;
+}
+
+/** Texto visible de procedencia del precio efectivo de la pieza seleccionada. */
+function priceOriginLabel(info: PriceInfo): string {
+  if (info.origin === "estimated") return "Estimado";
+  if (info.origin === "override") return "Ajustado a mano";
+  const date = info.checkedAt?.slice(0, 10);
+  const datePart = date ? `Revisado el ${date}` : "Oferta verificada";
+  const store = storeLabelFor(info.store);
+  return store ? `${datePart} · ${store}` : datePart;
+}
+
+/**
+ * Título del campo de precio de una fila: aclara la procedencia para que un
+ * importe ajustado a mano no se confunda con el de la oferta del catálogo.
+ */
+function priceFieldTitle(part: Part, override: number | undefined): string {
+  const info = priceInfo(part, override);
+  const base = `Precio de ${part.name}`;
+  if (info.origin === "override") {
+    return `${base}: ajustado a mano (${formatMoney(
+      info.value,
+      part.currency,
+    )}); referencia ${formatMoney(partReferencePrice(part), part.currency)}`;
+  }
+  if (info.origin === "estimated") {
+    return `${base}: estimado, sin oferta verificada`;
+  }
+  const store = storeLabelFor(info.store) ?? "tienda";
+  const date = info.checkedAt?.slice(0, 10);
+  return `${base}: oferta de ${store}${date ? ` revisada el ${date}` : ""}`;
+}
+
 export function PartBox({ category }: PartBoxProps) {
   const {
     build,
@@ -119,6 +162,8 @@ export function PartBox({ category }: PartBoxProps) {
 
   const selected = build[category];
   const open = openCategory === category;
+  const selectedOverride = selected ? priceOverrideFor(priceOverrides, selected.id) : undefined;
+  const selectedInfo = selected ? priceInfo(selected, selectedOverride) : undefined;
 
   // Atajo de mostrador: con un panel abierto, `/` lleva al buscador sin
   // apartar las manos del teclado. Solo hay un panel, así que el listener
@@ -316,12 +361,14 @@ export function PartBox({ category }: PartBoxProps) {
           </div>
 
           <div className="pf-box-meta">
-            {selected ? (
-              <span className="pf-box-price">
-                {formatMoney(
-                  effectivePartPrice(selected, priceOverrideFor(priceOverrides, selected.id)),
-                  selected.currency,
-                )}
+            {selected && selectedInfo ? (
+              <span className="pf-box-cost">
+                <span className="pf-box-price">
+                  {formatMoney(selectedInfo.value, selected.currency)}
+                </span>
+                <span className={`pf-box-origin pf-box-origin-${selectedInfo.origin}`}>
+                  {priceOriginLabel(selectedInfo)}
+                </span>
               </span>
             ) : (
               <span className="pf-box-price pf-box-price-empty">—</span>
@@ -349,6 +396,9 @@ export function PartBox({ category }: PartBoxProps) {
           </button>
         )}
       </div>
+
+      {/* Enlaces de compra y búsqueda de la pieza seleccionada */}
+      {selected && <StoreLinks part={selected} />}
 
       {/* Desplegable */}
       <LazyMotion features={domAnimation}>
@@ -426,39 +476,53 @@ export function PartBox({ category }: PartBoxProps) {
                   <div className="pf-custom-group">
                     <span className="pf-custom-group-label">Añadidos por enlace</span>
                     <ul className="pf-custom-list">
-                      {customRows.map(({ part, issues }) => (
-                        <CustomPartRow
-                          key={part.id}
-                          part={part}
-                          issues={issues}
-                          price={effectivePartPrice(part, priceOverrideFor(priceOverrides, part.id))}
-                          selectedId={selected?.id}
-                          onPick={selectPart}
-                          onPriceChange={(value) => setPartPrice(part, value)}
-                        />
-                      ))}
+                      {customRows.map(({ part, issues }) => {
+                        const override = priceOverrideFor(priceOverrides, part.id);
+                        return (
+                          <CustomPartRow
+                            key={part.id}
+                            part={part}
+                            issues={issues}
+                            price={effectivePartPrice(part, override)}
+                            priceTitle={priceFieldTitle(part, override)}
+                            selectedId={selected?.id}
+                            onPick={selectPart}
+                            onPriceChange={(value) => setPartPrice(part, value)}
+                          />
+                        );
+                      })}
                     </ul>
                   </div>
                 )}
 
                 <ul className="pf-option-list">
-                  {visibleOptions.map(({ part, issues }, i) => (
-                    <Fragment key={part.id}>
-                      {i > 0 && issues.length > 0 && visibleOptions[i - 1].issues.length === 0 && (
-                        <li className="pf-option-divider" role="separator" aria-hidden="true">
-                          Incompatibles con tu build
-                        </li>
-                      )}
-                      <OptionRow
-                        part={part}
-                        price={effectivePartPrice(part, priceOverrideFor(priceOverrides, part.id))}
-                        selectedId={selected?.id}
-                        issues={issues}
-                        onPick={selectPart}
-                        onPriceChange={(value) => setPartPrice(part, value)}
-                      />
-                    </Fragment>
-                  ))}
+                  {visibleOptions.map(({ part, issues }, i) => {
+                    const override = priceOverrideFor(priceOverrides, part.id);
+                    return (
+                      <Fragment key={part.id}>
+                        {i > 0 &&
+                          issues.length > 0 &&
+                          visibleOptions[i - 1].issues.length === 0 && (
+                            <li
+                              className="pf-option-divider"
+                              role="separator"
+                              aria-hidden="true"
+                            >
+                              Incompatibles con tu build
+                            </li>
+                          )}
+                        <OptionRow
+                          part={part}
+                          price={effectivePartPrice(part, override)}
+                          priceTitle={priceFieldTitle(part, override)}
+                          selectedId={selected?.id}
+                          issues={issues}
+                          onPick={selectPart}
+                          onPriceChange={(value) => setPartPrice(part, value)}
+                        />
+                      </Fragment>
+                    );
+                  })}
                   {visibleOptions.length === 0 && (
                     <li className="pf-option-empty">
                       <span role="alert">Sin resultados para esta búsqueda/filtros.</span>
@@ -485,6 +549,8 @@ interface OptionRowProps {
   part: Part;
   /** Precio efectivo: el corregido a mano si existe. */
   price: number;
+  /** Aclara la procedencia del importe en el campo editable. */
+  priceTitle?: string;
   selectedId?: string;
   /** Motivos de incompatibilidad ya calculados por la lista ordenada. */
   issues: string[];
@@ -492,7 +558,15 @@ interface OptionRowProps {
   onPriceChange: (price: number) => void;
 }
 
-function OptionRow({ part, price, selectedId, issues, onPick, onPriceChange }: OptionRowProps) {
+function OptionRow({
+  part,
+  price,
+  priceTitle,
+  selectedId,
+  issues,
+  onPick,
+  onPriceChange,
+}: OptionRowProps) {
   const incompatible = issues.length > 0;
   const isSelected = selectedId === part.id;
 
@@ -545,6 +619,7 @@ function OptionRow({ part, price, selectedId, issues, onPick, onPriceChange }: O
         <PartPrice
           value={price}
           label={`Precio de ${part.name}`}
+          title={priceTitle}
           disabled={incompatible}
           onCommit={onPriceChange}
         />
@@ -560,6 +635,7 @@ function OptionRow({ part, price, selectedId, issues, onPick, onPriceChange }: O
 function CustomPartRow({
   part,
   price,
+  priceTitle,
   selectedId,
   issues,
   onPick,
@@ -567,6 +643,8 @@ function CustomPartRow({
 }: {
   part: Part;
   price: number;
+  /** Aclara la procedencia del importe en el campo editable. */
+  priceTitle?: string;
   selectedId?: string;
   /** Motivos de incompatibilidad con el resto de la build. */
   issues: string[];
@@ -622,6 +700,7 @@ function CustomPartRow({
         <PartPrice
           value={price}
           label={`Precio de ${part.name}`}
+          title={priceTitle}
           disabled={incompatible}
           onCommit={onPriceChange}
         />

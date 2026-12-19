@@ -6,6 +6,8 @@ interface PartPriceProps {
   value: number;
   /** Nombre accesible: «Precio de AMD Ryzen 7 9800X3D». */
   label: string;
+  /** Ayuda sobre la procedencia del importe; sustituye al título por defecto. */
+  title?: string;
   disabled?: boolean;
   /** Se llama solo con un importe válido (> 0), al salir del campo o con Enter. */
   onCommit: (price: number) => void;
@@ -19,7 +21,7 @@ interface PartPriceProps {
  * valor real (así sigue a la rehidratación o a un cambio hecho en otra
  * fila). Se confirma al perder el foco o con Enter; Escape descarta.
  */
-export function PartPrice({ value, label, disabled = false, onCommit }: PartPriceProps) {
+export function PartPrice({ value, label, title, disabled = false, onCommit }: PartPriceProps) {
   /** Texto en edición; `null` cuando el campo no se está tocando. */
   const [draft, setDraft] = useState<string | null>(null);
   const cancelled = useRef(false);
@@ -57,7 +59,7 @@ export function PartPrice({ value, label, disabled = false, onCommit }: PartPric
         autoComplete="off"
         spellCheck={false}
         maxLength={12}
-        title={`Precio de ${label.replace(/^Precio de /, "")}`}
+        title={title ?? `Precio de ${label.replace(/^Precio de /, "")}`}
       />
       <span className="pf-price-currency" aria-hidden="true">
         €

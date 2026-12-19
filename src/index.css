@@ -484,6 +484,104 @@ html {
   text-shadow: none;
 }
 
+/* Precio efectivo + procedencia en la cabecera de la pieza seleccionada. */
+.pf-box-cost {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pf-box-origin {
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  line-height: 1.25;
+  letter-spacing: 0.04em;
+  color: var(--text-faint);
+  text-align: right;
+}
+
+.pf-box-origin-offer {
+  color: var(--text-dim);
+}
+
+.pf-box-origin-override {
+  color: var(--accent-soft);
+}
+
+/* Enlaces por tienda de la pieza seleccionada. */
+.pf-store-links {
+  list-style: none;
+  margin: 0;
+  padding: 0 14px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pf-store-item {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.pf-store-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  max-width: 100%;
+  padding: 5px 10px;
+  background: var(--panel-2);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r-md);
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    color 0.2s,
+    border-color 0.2s,
+    background 0.2s;
+}
+
+.pf-store-link:hover,
+.pf-store-link:focus-visible {
+  color: var(--text);
+  border-color: var(--border);
+  background: var(--panel-3);
+}
+
+.pf-store-link:focus-visible {
+  outline: 1px solid var(--accent-soft);
+  outline-offset: 1px;
+}
+
+.pf-store-link-name {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.pf-store-link-value {
+  color: var(--accent-soft);
+}
+
+.pf-store-link-best {
+  border-color: rgba(242, 163, 60, 0.55);
+}
+
+.pf-store-link-best-tag {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(242, 163, 60, 0.16);
+  color: var(--accent-soft);
+  font-size: 0.58rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
 .pf-box-chevron {
   display: inline-block;
   color: var(--text-dim);
@@ -1738,6 +1836,16 @@ html {
 
   .pf-box-meta .pf-box-chevron {
     display: none;
+  }
+
+  /* Enlaces de tienda con objetivo táctil de 44 px. */
+  .pf-store-links {
+    padding: 0 12px 12px;
+  }
+
+  .pf-store-link {
+    min-height: 44px;
+    padding: 8px 12px;
   }
 
   /* Cabecera compacta: el logo y el contador caben en una fila y la
