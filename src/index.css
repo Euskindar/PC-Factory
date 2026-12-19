@@ -14,7 +14,8 @@
   --border-soft: #21252b;
   --text: #e9e6e1;
   --text-dim: #9aa0a8;
-  --text-faint: #7d838c;
+  /* AA sobre --panel-2 (#191c22): 4.59:1; #7d838c se quedaba en 4.46:1. */
+  --text-faint: #7f858e;
   /* Ambar de senal: accion primaria, seleccion y medida. */
   --accent: #f2a33c;
   --accent-soft: #ffc271;
