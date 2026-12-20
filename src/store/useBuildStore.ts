@@ -10,7 +10,6 @@ import {
   isStoreId,
   isValidStoreOffer,
   offerPrice,
-  partReferencePrice,
   priceOverrideFor,
 } from "../data/storeOffers";
 
@@ -501,8 +500,9 @@ export const useBuildStore = create<BuildState>()(
           const current = build[part.category];
           if (current?.id === part.id) build[part.category] = { ...current, price: rounded };
 
+          const offer = offerPrice(part);
           const custom = state.customParts[part.id];
-          if (custom && offerPrice(part) === undefined) {
+          if (custom && offer === undefined) {
             return {
               build,
               customParts: { ...state.customParts, [part.id]: { ...custom, price: rounded } },
@@ -514,7 +514,7 @@ export const useBuildStore = create<BuildState>()(
           // importe no necesita override; cualquier otro manda sobre ofertas.
           // En una custom con oferta competitiva, el precio base queda como
           // dato de ficha y la corrección manual vive en `priceOverrides`.
-          if (rounded === partReferencePrice(part)) delete priceOverrides[part.id];
+          if (rounded === (offer ?? part.price)) delete priceOverrides[part.id];
           else priceOverrides[part.id] = rounded;
           return { build, priceOverrides };
         });

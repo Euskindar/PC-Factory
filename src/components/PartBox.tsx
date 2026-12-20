@@ -6,7 +6,6 @@ import { getPartRepository } from "../data/repository";
 import { getCompatibilityIssues } from "../data/compatibility";
 import { formatMoney } from "../data/money";
 import {
-  effectivePartPrice,
   partReferencePrice,
   priceInfo,
   priceOverrideFor,
@@ -95,8 +94,7 @@ function priceOriginLabel(info: PriceInfo): string {
  * Título del campo de precio de una fila: aclara la procedencia para que un
  * importe ajustado a mano no se confunda con el de la oferta del catálogo.
  */
-function priceFieldTitle(part: Part, override: number | undefined): string {
-  const info = priceInfo(part, override);
+function priceFieldTitle(part: Part, info: PriceInfo): string {
   const base = `Precio de ${part.name}`;
   if (info.origin === "override") {
     return `${base}: ajustado a mano (${formatMoney(
@@ -477,14 +475,14 @@ export function PartBox({ category }: PartBoxProps) {
                     <span className="pf-custom-group-label">Añadidos por enlace</span>
                     <ul className="pf-custom-list">
                       {customRows.map(({ part, issues }) => {
-                        const override = priceOverrideFor(priceOverrides, part.id);
+                        const info = priceInfo(part, priceOverrideFor(priceOverrides, part.id));
                         return (
                           <CustomPartRow
                             key={part.id}
                             part={part}
                             issues={issues}
-                            price={effectivePartPrice(part, override)}
-                            priceTitle={priceFieldTitle(part, override)}
+                            price={info.value}
+                            priceTitle={priceFieldTitle(part, info)}
                             selectedId={selected?.id}
                             onPick={selectPart}
                             onPriceChange={(value) => setPartPrice(part, value)}
@@ -497,7 +495,7 @@ export function PartBox({ category }: PartBoxProps) {
 
                 <ul className="pf-option-list">
                   {visibleOptions.map(({ part, issues }, i) => {
-                    const override = priceOverrideFor(priceOverrides, part.id);
+                    const info = priceInfo(part, priceOverrideFor(priceOverrides, part.id));
                     return (
                       <Fragment key={part.id}>
                         {i > 0 &&
@@ -513,8 +511,8 @@ export function PartBox({ category }: PartBoxProps) {
                           )}
                         <OptionRow
                           part={part}
-                          price={effectivePartPrice(part, override)}
-                          priceTitle={priceFieldTitle(part, override)}
+                          price={info.value}
+                          priceTitle={priceFieldTitle(part, info)}
                           selectedId={selected?.id}
                           issues={issues}
                           onPick={selectPart}

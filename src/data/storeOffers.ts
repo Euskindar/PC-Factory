@@ -59,18 +59,24 @@ export function isStoreId(value: unknown): value is StoreId {
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})?)?$/;
 const ISO_CURRENCY = /^[A-Z]{3}$/;
 
-/** URL http(s) segura; devuelve el texto original (recortado) o `undefined`. */
-function safeHttpUrl(raw: unknown): string | undefined {
+/** URL http(s) con su host legible (sin `www.`); `undefined` si no sirve. */
+function httpLink(raw: unknown): { url: string; host: string } | undefined {
   if (typeof raw !== "string") return undefined;
   const value = raw.trim();
   if (!value) return undefined;
   try {
     const parsed = new URL(value);
-    if (parsed.protocol === "http:" || parsed.protocol === "https:") return value;
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return undefined;
+    return { url: value, host: parsed.hostname.toLowerCase().replace(/^www\./, "") };
   } catch {
     // URL inválida: no se usa como enlace.
   }
   return undefined;
+}
+
+/** URL http(s) segura; devuelve el texto original (recortado) o `undefined`. */
+function safeHttpUrl(raw: unknown): string | undefined {
+  return httpLink(raw)?.url;
 }
 
 /** ¿Es una URL http(s) utilizable como enlace? */
@@ -205,20 +211,7 @@ export function priceInfo(part: Part, override?: number): PriceInfo {
  */
 export function bestOfferLink(part: Part): { host: string; url: string } | undefined {
   const best = cheapestOffer(part);
-  if (!best) return undefined;
-  const url = safeHttpUrl(best.offer.url);
-  if (!url) return undefined;
-  return { host: hostOfUrl(url) ?? best.store, url };
-}
-
-function hostOfUrl(raw: unknown): string | undefined {
-  const safe = safeHttpUrl(raw);
-  if (!safe) return undefined;
-  try {
-    return new URL(safe).hostname.toLowerCase().replace(/^www\./, "");
-  } catch {
-    return undefined;
-  }
+  return best ? httpLink(best.offer.url) : undefined;
 }
 
 function storeIdForHost(host: string | undefined): StoreId | undefined {
@@ -230,10 +223,8 @@ function storeIdForHost(host: string | undefined): StoreId | undefined {
   return undefined;
 }
 
-function sourceStoreId(source: PartSource | undefined): StoreId | undefined {
-  if (!source) return undefined;
-  const fromUrl = hostOfUrl(source.url);
-  return storeIdForHost(fromUrl) ?? storeIdForHost(resolveStoreHost(source.store));
+function sourceStoreId(source: PartSource, host: string | undefined): StoreId | undefined {
+  return storeIdForHost(host) ?? storeIdForHost(resolveStoreHost(source.store));
 }
 
 /** Tienda de un enlace: las fijas o `"source"` si es custom de otra tienda. */
@@ -271,8 +262,10 @@ export interface StoreLink {
 export function storeLinks(part: Part): StoreLink[] {
   const pieceCurrency = partCurrency(part);
   const query = part.query?.trim() || part.name;
-  const sourceUrl = part.source ? safeHttpUrl(part.source.url) : undefined;
-  const sourceId = sourceUrl ? sourceStoreId(part.source) : undefined;
+  const sourceLink = part.source ? httpLink(part.source.url) : undefined;
+  const sourceUrl = sourceLink?.url;
+  const sourceId =
+    sourceLink && part.source ? sourceStoreId(part.source, sourceLink.host) : undefined;
 
   const pricedInPieceCurrency: Array<{ store: StoreId; price: number }> = [];
   for (const store of STORES) {
@@ -309,12 +302,12 @@ export function storeLinks(part: Part): StoreLink[] {
 
   // Pieza custom de una tienda fuera de las fijas: se conserva su ficha
   // directa como entrada propia para no perder el enlace de compra.
-  if (sourceUrl && sourceId === undefined && part.source) {
+  if (sourceLink && sourceId === undefined && part.source) {
     links.push({
       store: "source",
-      label: part.source.store?.trim() || hostOfUrl(sourceUrl) || "Tienda",
+      label: part.source.store?.trim() || sourceLink.host || "Tienda",
       price: null,
-      href: sourceUrl,
+      href: sourceLink.url,
       direct: true,
       best: false,
     });
