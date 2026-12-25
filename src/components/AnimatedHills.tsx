@@ -1,5 +1,11 @@
 import { useEffect, useRef } from "react";
 
+// Tope del bucle de fondo (~30 fps): las colinas derivan despacio, así que
+// 30 dibujados por segundo son indistinguibles de 60 y reducen a la mitad
+// el trabajo de canvas en pantallas de alta tasa. El margen de 2 ms evita
+// que una pantalla de 30 Hz (frames a ~33,3 ms) salte uno sí sí.
+const MIN_FRAME_MS = 1000 / 30 - 2;
+
 export function AnimatedHills() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -23,6 +29,7 @@ export function AnimatedHills() {
     let rafId = 0;
     let t = 0;
     let lastTime = 0;
+    let lastDraw = 0;
     // Sin rAF programado todavía: `start()` lo pone a true al arrancar,
     // así el flag refleja siempre si hay un bucle activo.
     let running = false;
@@ -53,7 +60,13 @@ export function AnimatedHills() {
       const dt = Math.min((now - lastTime) / 1000, 0.05);
       lastTime = now;
       t += dt * 0.48;
-      draw();
+      // La fase avanza en cada frame (la velocidad de la animación no
+      // depende de la tasa de refresco); el dibujado solo ocurre cuando
+      // han pasado MIN_FRAME_MS desde el último.
+      if (now - lastDraw >= MIN_FRAME_MS) {
+        lastDraw = now;
+        draw();
+      }
       rafId = requestAnimationFrame(loop);
     };
 
