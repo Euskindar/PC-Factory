@@ -117,19 +117,25 @@ vi.mock("../data/repository", () => ({
   setPartRepository: vi.fn(),
 }));
 
-function ensureCategoryOpen(label: string) {
-  const section = screen.getByLabelText(label);
-  const button = within(section).getByRole("button", {
-    name: new RegExp(label, "i"),
-  });
-  if (button.getAttribute("aria-expanded") !== "true") {
-    fireEvent.click(button);
-  }
-  return button;
-}
+const CATEGORY_BY_LABEL: Record<string, PartCategory> = {
+  Procesador: "cpu",
+  "Placa base": "motherboard",
+  "Tarjeta gráfica": "gpu",
+  "Memoria RAM": "ram",
+  Almacenamiento: "storage",
+  "Fuente de poder": "psu",
+  Chasis: "case",
+  Refrigeración: "cooler",
+};
 
+const rail = () => screen.getByRole("navigation", { name: "Categorías de la build" });
+
+/** Abre la categoría en el selector central pulsando su tarjeta del rail. */
 function openCategory(label: string) {
-  return ensureCategoryOpen(label);
+  const button = document.getElementById(`rail-cat-${CATEGORY_BY_LABEL[label]}`);
+  if (!button) throw new Error(`No existe la categoría ${label} en el rail`);
+  if (button.getAttribute("aria-current") !== "true") fireEvent.click(button);
+  return button;
 }
 
 beforeEach(() => {
@@ -147,49 +153,104 @@ test("muestra la cabecera de PC Factory", () => {
   expect(screen.getByText("Factory")).toBeInTheDocument();
 });
 
-test("muestra las 8 cajas de componentes", () => {
+test("muestra el rail con las 8 categorías de componentes", () => {
   render(<App />);
+  for (const label of Object.keys(CATEGORY_BY_LABEL)) {
+    expect(within(rail()).getByText(label)).toBeInTheDocument();
+  }
+});
+
+test("el rail marca la categoría activa y alterna al pulsarla de nuevo", () => {
+  render(<App />);
+  const cpu = openCategory("Procesador");
+  expect(cpu).toHaveAttribute("aria-current", "true");
   expect(screen.getByLabelText("Procesador")).toBeInTheDocument();
-  expect(screen.getByLabelText("Placa base")).toBeInTheDocument();
-  expect(screen.getByLabelText("Tarjeta gráfica")).toBeInTheDocument();
-  expect(screen.getByLabelText("Memoria RAM")).toBeInTheDocument();
-  expect(screen.getByLabelText("Almacenamiento")).toBeInTheDocument();
-  expect(screen.getByLabelText("Fuente de poder")).toBeInTheDocument();
-  expect(screen.getByLabelText("Chasis")).toBeInTheDocument();
-  expect(screen.getByLabelText("Refrigeración")).toBeInTheDocument();
+
+  fireEvent.click(cpu);
+  expect(cpu).not.toHaveAttribute("aria-current");
+  expect(screen.getByText("Elige un componente")).toBeInTheDocument();
+});
+
+test("el rail muestra el precio de la pieza y permite quitarla", () => {
+  render(<App />);
+  openCategory("Procesador");
+  fireEvent.click(screen.getByRole("button", { name: "Seleccionar AMD Ryzen 7 9800X3D" }));
+
+  const railNav = rail();
+  expect(within(railNav).getByText("AMD Ryzen 7 9800X3D")).toBeInTheDocument();
+  expect(
+    within(railNav).getByText("479 €", { selector: ".pf-rail-price" }),
+  ).toBeInTheDocument();
+
+  // El resumen ya no repite la lista de componentes con precios.
+  const summary = screen.getByLabelText("Resumen de la build");
+  expect(within(summary).queryByText("AMD Ryzen 7 9800X3D")).not.toBeInTheDocument();
+
+  fireEvent.click(
+    within(railNav).getByRole("button", { name: "Quitar AMD Ryzen 7 9800X3D de la build" }),
+  );
+  expect(useBuildStore.getState().build.cpu).toBeUndefined();
+  expect(within(railNav).queryByText("AMD Ryzen 7 9800X3D")).not.toBeInTheDocument();
+});
+
+test("la cabecera muestra la barra de compatibilidad y el estado de la fuente", () => {
+  render(<App />);
+  const header = document.querySelector(".pf-header") as HTMLElement;
+  const compat = within(header).getByLabelText("Compatibilidad de la build");
+  expect(within(compat).getByText("Socket CPU")).toBeInTheDocument();
+  expect(within(compat).getByText("Elige CPU y placa base")).toBeInTheDocument();
+
+  const milestones = compat.querySelectorAll(".pf-compat-milestone");
+  expect(milestones).toHaveLength(6);
+  for (const milestone of Array.from(milestones)) {
+    expect(milestone).toHaveClass("pf-compat-milestone", "pending");
+  }
+
+  const bar = within(compat).getByRole("progressbar", { name: "Progreso de compatibilidad" });
+  expect(bar).toHaveAttribute("aria-valuemin", "0");
+  expect(bar).toHaveAttribute("aria-valuemax", "6");
+  expect(bar).toHaveAttribute("aria-valuenow", "0");
+
+  expect(
+    within(header).getByRole("progressbar", { name: "Carga estimada de la fuente" }),
+  ).toBeInTheDocument();
+  // El resumen ya no repite checklist ni barra de compatibilidad.
+  const summary = screen.getByLabelText("Resumen de la build");
+  expect(within(summary).queryByLabelText("Compatibilidad de la build")).not.toBeInTheDocument();
 });
 
 test("abre el desplegable y al seleccionar una CPU muestra su nombre y precio", () => {
   render(<App />);
 
-  const cpuBox = screen.getByLabelText("Procesador");
   openCategory("Procesador");
+  const picker = screen.getByLabelText("Procesador");
+  fireEvent.click(
+    within(picker).getByRole("button", { name: "Seleccionar AMD Ryzen 7 9800X3D" }),
+  );
 
-  const option = screen.getByText("AMD Ryzen 7 9800X3D");
-  expect(option).toBeInTheDocument();
-
-  fireEvent.click(option);
-
-  expect(within(cpuBox).getByText("AMD Ryzen 7 9800X3D")).toBeInTheDocument();
-  expect(within(cpuBox).getByText("479 €")).toBeInTheDocument();
-  expect(within(cpuBox).queryByText("Selecciona procesador")).not.toBeInTheDocument();
+  expect(document.getElementById("rail-cat-cpu")).toHaveTextContent("AMD Ryzen 7 9800X3D");
+  expect(within(screen.getByLabelText("Procesador")).getByText("479 €", { selector: ".pf-picker-price" })).toBeInTheDocument();
+  expect(within(screen.getByLabelText("Procesador")).queryByText(/Selecciona procesador/i)).not.toBeInTheDocument();
 });
 
 test("bloquea las opciones incompatibles con la build actual", () => {
   render(<App />);
 
   openCategory("Procesador");
-  fireEvent.click(screen.getByText("AMD Ryzen 7 9800X3D"));
+  fireEvent.click(screen.getByRole("button", { name: "Seleccionar AMD Ryzen 7 9800X3D" }));
 
   openCategory("Placa base");
+  const picker = screen.getByLabelText("Placa base");
 
   // El motivo de bloqueo vive en la fila y el botón de seleccionar es el que
   // queda deshabilitado; el precio editable sigue aparte.
-  const lgaOption = screen.getByText("ASUS ROG Strix Z790-E").closest("li");
+  const lgaOption = within(picker).getByText("ASUS ROG Strix Z790-E").closest("li");
   expect(lgaOption).toHaveAttribute("title", expect.stringContaining("Socket LGA1700"));
   expect(lgaOption?.querySelector("button")).toBeDisabled();
 
-  const compatibleOption = screen.getByText("ASUS ROG STRIX B650E-F").closest("button");
+  const compatibleOption = within(picker)
+    .getByText("ASUS ROG STRIX B650E-F")
+    .closest("button");
   expect(compatibleOption).not.toBeDisabled();
 });
 
@@ -197,39 +258,45 @@ test("para cambiar de plataforma hay que quitar antes la pieza en conflicto", ()
   render(<App />);
 
   openCategory("Procesador");
-  fireEvent.click(screen.getByText("Intel Core i9-14900K"));
+  fireEvent.click(screen.getByRole("button", { name: "Seleccionar Intel Core i9-14900K" }));
 
   openCategory("Placa base");
-  fireEvent.click(screen.getByText("ASUS ROG Strix Z790-E"));
+  fireEvent.click(screen.getByRole("button", { name: "Seleccionar ASUS ROG Strix Z790-E" }));
   expect(
-    within(screen.getByLabelText("Placa base")).getByText("ASUS ROG Strix Z790-E"),
+    within(screen.getByLabelText("Placa base")).getByText("ASUS ROG Strix Z790-E", {
+      selector: ".pf-picker-title",
+    }),
   ).toBeInTheDocument();
 
   openCategory("Procesador");
-  const am5 = screen.getByText("AMD Ryzen 9 9950X").closest("button");
+  const am5 = within(screen.getByLabelText("Procesador"))
+    .getByText("AMD Ryzen 9 9950X")
+    .closest("button");
   expect(am5).toBeDisabled();
 
-  const mbBox = screen.getByLabelText("Placa base");
-  fireEvent.click(within(mbBox).getByRole("button", { name: /Quitar/i }));
-  expect(within(mbBox).queryByText("ASUS ROG Strix Z790-E")).not.toBeInTheDocument();
+  const railNav = rail();
+  fireEvent.click(
+    within(railNav).getByRole("button", { name: "Quitar ASUS ROG Strix Z790-E de la build" }),
+  );
+  expect(within(railNav).queryByText("ASUS ROG Strix Z790-E")).not.toBeInTheDocument();
 
-  const am5Again = screen.getByText("AMD Ryzen 9 9950X").closest("button");
+  const am5Again = within(screen.getByLabelText("Procesador"))
+    .getByText("AMD Ryzen 9 9950X")
+    .closest("button");
   expect(am5Again).not.toBeNull();
   expect(am5Again).not.toBeDisabled();
   fireEvent.click(am5Again!);
-  expect(
-    within(screen.getByLabelText("Procesador")).getByText("AMD Ryzen 9 9950X"),
-  ).toBeInTheDocument();
+  expect(document.getElementById("rail-cat-cpu")).toHaveTextContent("AMD Ryzen 9 9950X");
 });
 
 test("calcula el total de la build", () => {
   render(<App />);
 
   openCategory("Procesador");
-  fireEvent.click(screen.getByText("AMD Ryzen 7 9800X3D"));
+  fireEvent.click(screen.getByRole("button", { name: "Seleccionar AMD Ryzen 7 9800X3D" }));
 
   openCategory("Memoria RAM");
-  fireEvent.click(screen.getByText("Corsair Vengeance 16GB"));
+  fireEvent.click(screen.getByRole("button", { name: "Seleccionar Corsair Vengeance 16GB" }));
 
   const summary = screen.getByLabelText("Resumen de la build");
   expect(within(summary).getByText("558 €")).toBeInTheDocument();
@@ -239,10 +306,10 @@ test("muestra las estimaciones de rendimiento con CPU y GPU seleccionadas", () =
   render(<App />);
 
   openCategory("Procesador");
-  fireEvent.click(screen.getByText("AMD Ryzen 7 9800X3D"));
+  fireEvent.click(screen.getByRole("button", { name: "Seleccionar AMD Ryzen 7 9800X3D" }));
 
   openCategory("Tarjeta gráfica");
-  fireEvent.click(screen.getByText("NVIDIA GeForce RTX 4090"));
+  fireEvent.click(screen.getByRole("button", { name: "Seleccionar NVIDIA GeForce RTX 4090" }));
 
   expect(screen.getByText("Cyberpunk 2077")).toBeInTheDocument();
   expect(screen.getByText("Blender")).toBeInTheDocument();
@@ -268,7 +335,7 @@ test("descargar PDF con build incompleta avisa en toast", () => {
   render(<App />);
 
   openCategory("Procesador");
-  fireEvent.click(screen.getByText("AMD Ryzen 7 9800X3D"));
+  fireEvent.click(screen.getByRole("button", { name: "Seleccionar AMD Ryzen 7 9800X3D" }));
 
   const pdfButton = screen.getByRole("button", { name: /Descargar PDF/ });
   expect(pdfButton).toHaveClass("pf-summary-pdf-off");
@@ -278,17 +345,23 @@ test("descargar PDF con build incompleta avisa en toast", () => {
   fireEvent.click(pdfButton);
 
   expect(screen.getByText(/Completa la build primero: faltan 7 piezas/)).toBeInTheDocument();
+  // Los avisos viven en una pila fija centrada por flexbox.
+  expect(screen.getByText(/Completa la build primero: faltan 7 piezas/).closest(".pf-toast-stack")).not.toBeNull();
 });
 
 test("vaciar la build ofrece deshacer y restaura las piezas", () => {
   render(<App />);
 
   openCategory("Procesador");
-  fireEvent.click(screen.getByText("AMD Ryzen 7 9800X3D"));
+  fireEvent.click(screen.getByRole("button", { name: "Seleccionar AMD Ryzen 7 9800X3D" }));
 
-  // Un único control de vaciado: el del resumen.
+  // Un único control de vaciado: el del rail izquierdo.
   expect(screen.queryByText("Limpiar todo")).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Vaciar" }));
+  expect(within(rail()).getByRole("button", { name: "Vaciar" })).toBeInTheDocument();
+  expect(
+    within(screen.getByLabelText("Resumen de la build")).queryByRole("button", { name: "Vaciar" }),
+  ).not.toBeInTheDocument();
+  fireEvent.click(within(rail()).getByRole("button", { name: "Vaciar" }));
 
   expect(useBuildStore.getState().build.cpu).toBeUndefined();
   expect(screen.getByText("Build vaciada")).toBeInTheDocument();
@@ -313,7 +386,7 @@ test("el montaje se activa desde una sola superficie", () => {
   expect(checkbox).not.toBeNull();
 
   fireEvent.click(checkbox!);
-  expect(within(summary).getByText("30 €", { selector: ".pf-sum-price" })).toBeInTheDocument();
+  expect(screen.getByText("30 €", { selector: ".pf-total-price" })).toBeInTheDocument();
 });
 
 test("la tecla / enfoca el buscador del panel abierto", () => {
@@ -386,10 +459,10 @@ test("panel de rendimiento: con CPU+GPU de prueba muestra 'FPS' para Gaming", ()
   render(<App />);
 
   openCategory("Procesador");
-  fireEvent.click(screen.getByText("AMD Ryzen 7 9800X3D"));
+  fireEvent.click(screen.getByRole("button", { name: "Seleccionar AMD Ryzen 7 9800X3D" }));
 
   openCategory("Tarjeta gráfica");
-  fireEvent.click(screen.getByText("NVIDIA GeForce RTX 4090"));
+  fireEvent.click(screen.getByRole("button", { name: "Seleccionar NVIDIA GeForce RTX 4090" }));
 
   const perf = screen.getByLabelText("Rendimiento esperado");
   expect(perf).toBeInTheDocument();

@@ -55,7 +55,7 @@ export function PartUrlInput({ category }: { category: PartCategory }) {
   const [manualOpen, setManualOpen] = useState(false);
   // Altura real del formulario: el panel anima height, así al leer un
   // enlace o cambiar los campos el contenido no queda recortado (igual
-  // que el panel del PartBox).
+  // que el panel del CategoryPicker).
   const [cardHeight, setCardHeight] = useState(0);
   const cardObserver = useRef<ResizeObserver | null>(null);
   const measureCard = useCallback((node: HTMLFormElement | null) => {

@@ -97,7 +97,7 @@ describe("StoreLinks", () => {
   });
 });
 
-describe("integración en PartBox", () => {
+describe("integración en el selector", () => {
   beforeEach(() => {
     localStorage.clear();
     useBuildStore.setState({
@@ -111,24 +111,28 @@ describe("integración en PartBox", () => {
     });
   });
 
-  function openCategory(label: string) {
-    const section = screen.getByLabelText(label);
-    const button = within(section).getByRole("button", { name: new RegExp(label, "i") });
-    if (button.getAttribute("aria-expanded") !== "true") fireEvent.click(button);
-    return section;
+  // El rail decide la categoría activa; el selector central muestra solo
+  // esa categoría con su lista de opciones siempre visible.
+  function openFromRail(label: string) {
+    const nav = screen.getByRole("navigation", { name: "Categorías de la build" });
+    const button = within(nav).getByRole("button", { name: new RegExp(label, "i") });
+    if (button.getAttribute("aria-current") !== "true") fireEvent.click(button);
   }
 
   it("muestra los enlaces y la procedencia de la pieza seleccionada", () => {
     render(<App />);
     expect(document.querySelector(".pf-store-links")).toBeNull();
 
-    const ramSection = openCategory("Memoria RAM");
-    fireEvent.click(within(ramSection).getByText("Corsair Vengeance 32GB"));
+    openFromRail("Memoria RAM");
+    const picker = screen.getByLabelText("Memoria RAM");
+    fireEvent.click(
+      within(picker).getByRole("button", { name: "Seleccionar Corsair Vengeance 32GB" }),
+    );
 
-    const origin = within(ramSection).getByText("Revisado el 2026-12-19 · PcComponentes");
-    expect(origin).toHaveClass("pf-box-origin-offer");
+    const origin = within(picker).getByText("Revisado el 2026-12-19 · PcComponentes");
+    expect(origin).toHaveClass("pf-picker-origin-offer");
 
-    const pccomponentes = within(ramSection).getByRole("link", {
+    const pccomponentes = within(picker).getByRole("link", {
       name: "Ver Corsair Vengeance 32GB en PcComponentes por 149,94 €",
     });
     expect(pccomponentes).toHaveAttribute(
@@ -136,33 +140,30 @@ describe("integración en PartBox", () => {
       "https://www.pccomponentes.com/corsair-vengeance-ddr5-5600mhz-32gb-2x16gb-cl36-memoria-dual-amd-expo-e-intel-xmp",
     );
 
-    // Al elegir se cierra el panel; se reabre para inspeccionar filas y precios.
-    openCategory("Memoria RAM");
-
-    const field = within(ramSection).getByLabelText("Precio de Corsair Vengeance 32GB");
+    const field = within(picker).getByLabelText("Precio de Corsair Vengeance 32GB");
     expect(field).toHaveAttribute(
       "title",
       expect.stringContaining("oferta de PcComponentes revisada el 2026-12-19"),
     );
 
     // Una pieza sin oferta verificada se presenta como estimada.
-    const estimated = within(ramSection).getByLabelText("Precio de G.Skill Trident Z5 RGB 32GB");
+    const estimated = within(picker).getByLabelText("Precio de G.Skill Trident Z5 RGB 32GB");
     expect(estimated).toHaveAttribute("title", expect.stringContaining("estimado"));
   });
 
   it("anuncia la procedencia de un precio ajustado a mano", () => {
     render(<App />);
-    const ramSection = openCategory("Memoria RAM");
-    fireEvent.click(within(ramSection).getByText("Corsair Vengeance 32GB"));
-    openCategory("Memoria RAM");
+    openFromRail("Memoria RAM");
+    const picker = screen.getByLabelText("Memoria RAM");
+    fireEvent.click(
+      within(picker).getByRole("button", { name: "Seleccionar Corsair Vengeance 32GB" }),
+    );
 
-    const field = within(ramSection).getByLabelText("Precio de Corsair Vengeance 32GB");
+    const field = within(picker).getByLabelText("Precio de Corsair Vengeance 32GB");
     fireEvent.change(field, { target: { value: "140" } });
     fireEvent.blur(field);
 
-    expect(within(ramSection).getByText("Ajustado a mano")).toHaveClass(
-      "pf-box-origin-override",
-    );
+    expect(within(picker).getByText("Ajustado a mano")).toHaveClass("pf-picker-origin-override");
     expect(field).toHaveAttribute("title", expect.stringContaining("ajustado a mano"));
   });
 });

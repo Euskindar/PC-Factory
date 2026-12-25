@@ -36,7 +36,7 @@ Se usa en navegador durante una consulta de venta o montaje. La configuración v
 
 - Nombre: PC Factory.
 - Idioma de producto: español.
-- Sin identidad visual vinculante declarada: hay libertad para proponer otra dirección estética si mejora el resultado. La estética retro-moderna actual es evidencia del estado incumbente, no una restricción.
+- Identidad visual vigente: mundo grafito industrial + ámbar (tokens, tipografía y reglas en `DESIGN.md`), sin glow y con el ámbar reservado a señal.
 
 ## Evidence on Hand
 
@@ -44,7 +44,7 @@ Se usa en navegador durante una consulta de venta o montaje. La configuración v
 - `src/data/catalog.ts`, `src/data/tpu.ts`: catálogo curado y datos TPU.
 - `src/data/compatibility.ts`, `src/data/pricing.ts`, `src/data/pdf.ts`: reglas, totales y exportación.
 - `docs/custom-part-url.md`: flujo de piezas por enlace.
-- Aplicación funcional con 268 tests y build de producción.
+- Aplicación funcional con 309 tests y build de producción. Estrategia y matriz de pruebas en `docs/test-plan.md`; fases del rediseño en `docs/layout-phases.md`.
 
 ## Product Principles
 

@@ -52,7 +52,7 @@ export interface BuildState {
   priceOverrides: PriceOverrides;
   /** Servicio de montaje añadido al presupuesto. */
   assemblyService: boolean;
-  /** Categoría cuya caja está desplegada. */
+  /** Categoría activa en el selector central (solo una a la vez). */
   openCategory: PartCategory | null;
   /** Piezas eliminadas por incompatibilidad (para avisar al usuario). */
   clearedParts: Part[];
@@ -150,10 +150,10 @@ function idsFromBuild(build: BuildSelection): BuildIds {
 function selectWithCompatibility(
   build: BuildSelection,
   part: Part,
-): Pick<BuildState, "build" | "clearedParts" | "openCategory"> {
+): Pick<BuildState, "build" | "clearedParts"> {
   const withPart: BuildSelection = { ...build, [part.category]: part };
   const { cleaned, cleared } = cleanseSelection(withPart);
-  return { build: cleaned, clearedParts: cleared, openCategory: null };
+  return { build: cleaned, clearedParts: cleared };
 }
 
 /**
@@ -452,10 +452,9 @@ export const useBuildStore = create<BuildState>()(
           priceOverrides: {},
         }),
 
-      setOpenCategory: (category) =>
-        set((state) => ({
-          openCategory: state.openCategory === category ? null : category,
-        })),
+      // La categoría activa se fija directamente: el rail decide cuándo
+      // alternar (pulsar la activa la cierra) y el resumen abre sin cerrar.
+      setOpenCategory: (category) => set({ openCategory: category }),
 
       setAssemblyService: (enabled) => set({ assemblyService: enabled }),
 

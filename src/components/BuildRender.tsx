@@ -116,28 +116,7 @@ export function BuildRender({ build }: BuildRenderProps) {
           <circle cx="286" cy="52" r="3" fill={cs ? "#f2a33c" : "#4a505a"} />
         </svg>
       </div>
-
-      {/* Leyenda de estado */}
-      <ul className="pf-render-legend">
-        <LegendItem present={!!cpu} label="CPU" />
-        <LegendItem present={!!cooler} label="Cooler" />
-        <LegendItem present={!!mb} label="Placa" />
-        <LegendItem present={!!ram} label="RAM" />
-        <LegendItem present={!!gpu} label="GPU" />
-        <LegendItem present={!!storage} label="SSD" />
-        <LegendItem present={!!psu} label="Fuente" />
-        <LegendItem present={!!cs} label="Chasis" />
-      </ul>
     </div>
-  );
-}
-
-function LegendItem({ present, label }: { present: boolean; label: string }) {
-  return (
-    <li className={`pf-legend-item ${present ? "on" : "off"}`}>
-      <span className="pf-legend-dot" aria-hidden="true" />
-      {label}
-    </li>
   );
 }
 

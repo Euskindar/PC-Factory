@@ -1,0 +1,154 @@
+#!/usr/bin/env node
+/**
+ * Auditoría de accesibilidad (axe-core) sobre `dist/` servido por HTTP local.
+ *
+ * Por qué no se llama a axe directamente sobre dist/index.html:
+ *  - `file://` bloquea los módulos ES del build y axe audita una página vacía.
+ *  - `dist/index.html` sin esquema se interpreta como `http://dist/index.html`.
+ *  - En equipos sin Chrome, Edge (Chromium) sirve vía `-b MicrosoftEdge`;
+ *    Selenium Manager aporta el driver.
+ *
+ * Uso: `npm run audit:a11y` (requiere `npm run build` previo).
+ * Sale con 0 solo si hay 0 violaciones; deja `audit.json` (gitignored) como
+ * informe para revisar y limpiar después.
+ */
+import { createServer } from "node:http";
+import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { extname, join, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
+const DIST = join(ROOT, "dist");
+const REPORT = join(ROOT, "audit.json");
+const AXE_BIN = join(ROOT, "node_modules", "@axe-core", "cli", "dist", "src", "bin", "cli.js");
+const LOAD_DELAY_MS = 2500;
+
+const MIME = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".ico": "image/x-icon",
+  ".webmanifest": "application/manifest+json",
+  ".woff2": "font/woff2",
+  ".map": "application/json",
+  ".txt": "text/plain; charset=utf-8",
+};
+
+function fail(message, code = 1) {
+  console.error(`audit:a11y: ${message}`);
+  process.exit(code);
+}
+
+if (!existsSync(join(DIST, "index.html"))) {
+  fail("no existe dist/index.html; ejecuta `npm run build` antes");
+}
+if (!existsSync(AXE_BIN)) {
+  fail("no está instalado @axe-core/cli (node_modules/@axe-core/cli)");
+}
+
+function startStaticServer() {
+  const server = createServer((req, res) => {
+    try {
+      const url = new URL(req.url || "/", "http://127.0.0.1");
+      let rel = decodeURIComponent(url.pathname).replace(/^\/+/, "");
+      if (rel === "" || rel.endsWith("/")) rel += "index.html";
+      const file = resolve(DIST, rel);
+      if (file !== DIST && !file.startsWith(DIST + sep)) {
+        res.writeHead(403).end("forbidden");
+        return;
+      }
+      if (!existsSync(file) || !statSync(file).isFile()) {
+        res.writeHead(404).end("not found");
+        return;
+      }
+      res.writeHead(200, {
+        "content-type": MIME[extname(file).toLowerCase()] || "application/octet-stream",
+      });
+      createReadStream(file).pipe(res);
+    } catch {
+      res.writeHead(500).end("error");
+    }
+  });
+  return new Promise((resolvePromise, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      if (!address || typeof address === "string") {
+        reject(new Error("no pude obtener el puerto del servidor local"));
+        return;
+      }
+      resolvePromise({ server, url: `http://127.0.0.1:${address.port}/` });
+    });
+  });
+}
+
+/** Motivo de accesibilidad del entorno: Chrome si existe; si no, Edge. */
+function browserArgs() {
+  if (process.platform !== "win32") return [];
+  const chromePaths = [
+    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+    "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
+    join(process.env.LOCALAPPDATA || "", "Google", "Chrome", "Application", "chrome.exe"),
+  ];
+  if (chromePaths.some((p) => p && existsSync(p))) return [];
+  const edgePaths = [
+    "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+    "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
+  ];
+  if (edgePaths.some((p) => existsSync(p))) return ["-b", "MicrosoftEdge"];
+  fail("no hay Chrome ni Edge instalados para ejecutar axe-core");
+}
+
+function runAxe(url) {
+  const args = [AXE_BIN, url, "--save", "audit.json", "--load-delay", String(LOAD_DELAY_MS), ...browserArgs()];
+  return new Promise((resolvePromise) => {
+    const child = spawn(process.execPath, args, { cwd: ROOT, stdio: "inherit" });
+    child.once("error", () => resolvePromise({ code: 1, error: true }));
+    child.once("exit", (code) => resolvePromise({ code: code ?? 1, error: false }));
+  });
+}
+
+function summarizeReport() {
+  let report;
+  try {
+    report = JSON.parse(readFileSync(REPORT, "utf8"));
+  } catch (error) {
+    fail(`no pude leer audit.json: ${error.message}`);
+  }
+  const pages = Array.isArray(report) ? report : [report];
+  const violations = pages.flatMap((page) => page?.violations || []);
+  if (violations.length === 0) return 0;
+  console.error(`audit:a11y: ${violations.length} regla(s) con violaciones`);
+  for (const v of violations) {
+    const nodes = v.nodes || [];
+    console.error(`  [${v.impact || "?"}] ${v.id} (${nodes.length} nodo(s)): ${v.help}`);
+    for (const node of nodes.slice(0, 8)) {
+      console.error(`    - ${(node.target || []).join(" ")}`);
+    }
+  }
+  return violations.length;
+}
+
+const { server, url } = await startStaticServer();
+let exitCode = 0;
+try {
+  const result = await runAxe(url);
+  if (result.code !== 0) {
+    exitCode = result.code;
+    if (!result.error) {
+      console.error(`audit:a11y: axe falló (código ${result.code}); revisa la salida anterior`);
+    }
+  } else {
+    exitCode = summarizeReport() > 0 ? 1 : 0;
+    if (exitCode === 0) {
+      console.log("audit:a11y: 0 violaciones de accesibilidad (informe en audit.json)");
+    }
+  }
+} finally {
+  server.close();
+}
+process.exit(exitCode);

@@ -4,8 +4,8 @@ import { useBuildStore } from "../store/useBuildStore";
 import { useShallow } from "zustand/react/shallow";
 
 /**
- * Caja de servicio opcional: montaje de componentes por 30 €.
- * Misma estética que las cajas de pieza, pero con checkbox.
+ * Fila de servicio opcional en el rail: montaje de componentes por 30 €.
+ * Único control del servicio (checkbox); el resumen solo refleja su estado.
  */
 export function AssemblyBox() {
   const { assemblyService, setAssemblyService } = useBuildStore(
@@ -16,11 +16,11 @@ export function AssemblyBox() {
   );
 
   return (
-    <section
-      className={`pf-box pf-box-service ${assemblyService ? "pf-box-filled" : ""}`}
-      aria-label="Servicios adicionales"
-    >
-      <label className={`pf-service-row ${assemblyService ? "on" : ""}`}>
+    <section className="pf-rail-service" aria-label="Servicios adicionales">
+      <label
+        className={`pf-service-row ${assemblyService ? "on" : ""}`}
+        title={ASSEMBLY_SERVICE.description}
+      >
         <input
           type="checkbox"
           className="pf-service-checkbox"
@@ -28,43 +28,14 @@ export function AssemblyBox() {
           onChange={(e) => setAssemblyService(e.target.checked)}
         />
 
-        <span className="pf-box-thumb pf-service-thumb" aria-hidden="true">
-          <svg viewBox="0 0 48 48" className="part-thumb">
-            <rect x="0" y="0" width="48" height="48" rx="10" fill="#191c22" />
-            {/* Llave inglesa estilizada */}
-            <g
-              stroke={assemblyService ? "#ffc271" : "#7d838c"}
-              strokeWidth="2.6"
-              fill="none"
-              strokeLinecap="round"
-            >
-              <circle cx="17" cy="17" r="7" />
-              <circle
-                cx="17"
-                cy="17"
-                r="2.6"
-                fill={assemblyService ? "#ffc271" : "#7d838c"}
-                stroke="none"
-              />
-              <path d="M22 22 L34 34" />
-              <path d="M30 28 l5 -5 5 5 -5 5 z" />
-            </g>
-          </svg>
+        <span className="pf-service-info">
+          <span className="pf-rail-cat">Servicios</span>
+          <span className="pf-rail-name">{ASSEMBLY_SERVICE.name}</span>
+          <span className="pf-service-price">{formatMoney(ASSEMBLY_SERVICE.price)}</span>
         </span>
 
-        <span className="pf-box-info">
-          <span className="pf-box-cat">Servicios</span>
-          <span className="pf-box-name">
-            <span className="pf-box-main">{ASSEMBLY_SERVICE.name}</span>
-            <span className="pf-box-sub">{ASSEMBLY_SERVICE.description}</span>
-          </span>
-        </span>
-
-        <span className="pf-box-meta">
-          <span className="pf-box-price">{formatMoney(ASSEMBLY_SERVICE.price)}</span>
-          <span className={`pf-service-state ${assemblyService ? "on" : ""}`} aria-hidden="true">
-            {assemblyService ? "Incluido ✓" : "Opcional"}
-          </span>
+        <span className={`pf-rail-mark ${assemblyService ? "is-filled" : ""}`} aria-hidden="true">
+          {assemblyService ? "✓" : "+"}
         </span>
       </label>
     </section>

@@ -1,7 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, LazyMotion, domAnimation, m } from "framer-motion";
 import type { BuildSelection, Part, PartCategory, StoreId } from "../types";
-import { CATEGORY_LABELS } from "../types";
+import { CATEGORY_LABELS, CATEGORY_ORDER } from "../types";
 import { getPartRepository } from "../data/repository";
 import { getCompatibilityIssues } from "../data/compatibility";
 import { formatMoney } from "../data/money";
@@ -19,11 +18,7 @@ import { PartThumb } from "./PartThumb";
 import { PartUrlInput } from "./PartUrlInput";
 import { StoreLinks } from "./StoreLinks";
 
-interface PartBoxProps {
-  category: PartCategory;
-}
-
-/** 2-3 filtros por categoría para acotar las opciones del desplegable. */
+/** 2-3 filtros por categoría para acotar las opciones del selector. */
 const FILTERS: Partial<
   Record<PartCategory, Array<{ key: string; label: string; get: (p: Part) => string | undefined }>>
 > = {
@@ -110,13 +105,58 @@ function priceFieldTitle(part: Part, info: PriceInfo): string {
   return `${base}: oferta de ${store}${date ? ` revisada el ${date}` : ""}`;
 }
 
-export function PartBox({ category }: PartBoxProps) {
+/**
+ * Selector central: muestra la categoría activa (una sola) con la pieza
+ * elegida, búsqueda, filtros y lista de opciones. Si no hay categoría
+ * activa, ofrece acceso rápido a las ocho categorías.
+ */
+export function CategoryPicker() {
+  const openCategory = useBuildStore((s) => s.openCategory);
+  if (!openCategory) return <CategoryPickerEmpty />;
+  return <CategoryPickerPanel key={openCategory} category={openCategory} />;
+}
+
+function CategoryPickerEmpty() {
+  const { build, setOpenCategory } = useBuildStore(
+    useShallow((s) => ({
+      build: s.build,
+      setOpenCategory: s.setOpenCategory,
+    })),
+  );
+
+  return (
+    <div className="pf-picker pf-picker-empty">
+      <h2>Elige un componente</h2>
+      <p>
+        Selecciona una categoría en la columna izquierda o empieza por una de estas. Las
+        opciones incompatibles con tu build actual se bloquean automáticamente.
+      </p>
+      <div className="pf-quick" role="group" aria-label="Acceso rápido a categorías">
+        {CATEGORY_ORDER.map((category) => {
+          const selected = build[category];
+          return (
+            <button
+              key={category}
+              type="button"
+              className={`pf-quick-item ${selected ? "is-filled" : ""}`}
+              onClick={() => setOpenCategory(category)}
+            >
+              <span>{CATEGORY_LABELS[category]}</span>
+              <span aria-hidden="true">{selected ? "✓" : "+"}</span>
+              <span className="pf-sr-only">{selected ? "Seleccionado" : "Pendiente"}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function CategoryPickerPanel({ category }: { category: PartCategory }) {
   const {
     build,
-    openCategory,
     selectPart,
     removePart,
-    setOpenCategory,
     priceOverrides,
     setPartPrice,
     customParts,
@@ -124,10 +164,8 @@ export function PartBox({ category }: PartBoxProps) {
   } = useBuildStore(
     useShallow((s) => ({
       build: s.build,
-      openCategory: s.openCategory,
       selectPart: s.selectPart,
       removePart: s.removePart,
-      setOpenCategory: s.setOpenCategory,
       priceOverrides: s.priceOverrides,
       setPartPrice: s.setPartPrice,
       customParts: s.customParts,
@@ -137,37 +175,12 @@ export function PartBox({ category }: PartBoxProps) {
 
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<Record<string, string>>({});
-  // Referencia al botón de la caja: Escape devuelve el foco aquí.
-  const toggleRef = useRef<HTMLButtonElement | null>(null);
   // Referencia al buscador del panel: la tecla `/` lo enfoca.
   const searchRef = useRef<HTMLInputElement | null>(null);
 
-  // Altura real del contenido: el panel anima height, así al filtrar no
-  // quedan opciones recortadas ni hueco vacío bajo la lista.
-  const [panelHeight, setPanelHeight] = useState(0);
-  const panelObserver = useRef<ResizeObserver | null>(null);
-  const measurePanel = useCallback((node: HTMLDivElement | null) => {
-    panelObserver.current?.disconnect();
-    panelObserver.current = null;
-    if (!node) return;
-    const measure = () => setPanelHeight(node.offsetHeight);
-    measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(node);
-    panelObserver.current = observer;
-  }, []);
-
-  const selected = build[category];
-  const open = openCategory === category;
-  const selectedOverride = selected ? priceOverrideFor(priceOverrides, selected.id) : undefined;
-  const selectedInfo = selected ? priceInfo(selected, selectedOverride) : undefined;
-
-  // Atajo de mostrador: con un panel abierto, `/` lleva al buscador sin
-  // apartar las manos del teclado. Solo hay un panel, así que el listener
-  // activo es único; se ignora si ya se está escribiendo en un campo.
+  // Atajo de mostrador: con el selector abierto, `/` lleva al buscador sin
+  // apartar las manos del teclado. Se ignora si ya se está escribiendo.
   useEffect(() => {
-    if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return;
       const target = event.target;
@@ -183,7 +196,14 @@ export function PartBox({ category }: PartBoxProps) {
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [open]);
+  }, []);
+
+  const selected = build[category];
+
+  // Precio efectivo de la pieza elegida: oferta más barata en su moneda,
+  // ajuste manual o precio base, con su procedencia (Fase B de ofertas).
+  const selectedOverride = selected ? priceOverrideFor(priceOverrides, selected.id) : undefined;
+  const selectedInfo = selected ? priceInfo(selected, selectedOverride) : undefined;
 
   // catalogVersion invalida el memo cuando el repositorio se sustituye
   // (hidratación TPU tras el primer render); el void lo "usa" para exhaustive-deps.
@@ -278,53 +298,11 @@ export function PartBox({ category }: PartBoxProps) {
     [filtersDef, options],
   );
 
-  const resetQuery = () => {
-    setQuery("");
-    setFilters({});
-  };
-
   return (
-    <section
-      className={`pf-box ${open ? "pf-box-open" : ""} ${selected ? "pf-box-filled" : ""}`}
-      aria-label={CATEGORY_LABELS[category]}
-      onKeyDown={(event) => {
-        // Escape cierra el panel y devuelve el foco al botón de la caja.
-        // Si un widget anidado ya consumió la tecla (p. ej. PartPrice),
-        // no cerrar el desplegable.
-        if (event.key === "Escape" && open && !event.defaultPrevented) {
-          // Con el foco en un campo de texto, los navegadores limpian el
-          // input con Escape de forma NO cancelable (defaultPrevented sigue
-          // en false): ignorar el evento para no cerrar el desplegable a la
-          // vez que se limpia la búsqueda. Con el foco en el toggle o en una
-          // fila, Escape sí cierra y devuelve el foco al botón.
-          const target = event.target;
-          if (
-            target instanceof Element &&
-            target.closest("input, textarea, select, [contenteditable='true']")
-          ) {
-            return;
-          }
-          setOpenCategory(null);
-          toggleRef.current?.focus();
-        }
-      }}
-    >
-      {/* Cabecera / caja */}
-      <div className="pf-box-header">
-        <button
-          type="button"
-          className="pf-box-toggle"
-          ref={toggleRef}
-          aria-expanded={open}
-          aria-controls={`panel-${category}`}
-          onClick={() => {
-            // Solo limpia al abrir: al cerrar, cambiar los filtros mientras
-            // el panel sale hace que la lista parpadee antes de plegarse.
-            if (!open) resetQuery();
-            setOpenCategory(category);
-          }}
-        >
-          <div className="pf-box-thumb">
+    <section className="pf-picker" aria-label={CATEGORY_LABELS[category]}>
+      <header className="pf-picker-head">
+        <div className="pf-picker-current">
+          <span className="pf-picker-thumb" aria-hidden="true">
             {selected ? (
               <PartThumb
                 category={category}
@@ -335,203 +313,170 @@ export function PartBox({ category }: PartBoxProps) {
                 store={selected.source?.store}
               />
             ) : (
-              <div className="pf-box-thumb-empty" aria-hidden="true">
+              <span className="pf-picker-thumb-empty">
                 <PartThumb category={category} image="" accent="#4a505a" />
-              </div>
+              </span>
             )}
-          </div>
+          </span>
 
-          <div className="pf-box-info">
-            <span className="pf-box-cat">{CATEGORY_LABELS[category]}</span>
+          <div className="pf-picker-heading">
+            <span className="pf-picker-cat">{CATEGORY_LABELS[category]}</span>
             {selected ? (
-              <span className="pf-box-name">
-                <span className="pf-box-main">{selected.name}</span>
-                <span className="pf-box-sub">{selected.highlights.join(" · ")}</span>
-              </span>
+              <>
+                <h2 className="pf-picker-title">{selected.name}</h2>
+                <p className="pf-picker-sub">{selected.highlights.join(" · ")}</p>
+              </>
             ) : (
-              <span className="pf-box-name">
-                <span className="pf-box-main pf-box-pick">
-                  Selecciona {CATEGORY_LABELS[category].toLowerCase()}
-                </span>
-                <span className="pf-box-sub">{compatibleCount} opciones compatibles</span>
-              </span>
+              <h2 className="pf-picker-title is-empty">
+                Selecciona {CATEGORY_LABELS[category].toLowerCase()}
+              </h2>
             )}
           </div>
+        </div>
 
-          <div className="pf-box-meta">
-            {selected && selectedInfo ? (
-              <span className="pf-box-cost">
-                <span className="pf-box-price">
-                  {formatMoney(selectedInfo.value, selected.currency)}
+        <div className="pf-picker-meta">
+          {selected ? (
+            <>
+              <span className="pf-picker-price-wrap">
+                <span className="pf-picker-price">
+                  {formatMoney(selectedInfo?.value ?? selected.price, selected.currency)}
                 </span>
-                <span className={`pf-box-origin pf-box-origin-${selectedInfo.origin}`}>
-                  {priceOriginLabel(selectedInfo)}
-                </span>
+                {selectedInfo && (
+                  <span className={`pf-picker-origin pf-picker-origin-${selectedInfo.origin}`}>
+                    {priceOriginLabel(selectedInfo)}
+                  </span>
+                )}
               </span>
-            ) : (
-              <span className="pf-box-price pf-box-price-empty">—</span>
-            )}
-            <m.span
-              className="pf-box-chevron"
-              animate={{ rotate: open ? 180 : 0 }}
-              transition={{ duration: 0.25 }}
-              aria-hidden="true"
-            >
-              ▾
-            </m.span>
-          </div>
-        </button>
-
-        {selected && (
-          <button
-            type="button"
-            className="pf-box-remove"
-            aria-label={`Quitar ${selected.name}`}
-            title="Quitar"
-            onClick={() => removePart(category)}
-          >
-            ×
-          </button>
-        )}
-      </div>
+              <button
+                type="button"
+                className="pf-picker-remove"
+                aria-label={`Quitar ${selected.name}`}
+                title="Quitar"
+                onClick={() => removePart(category)}
+              >
+                ×
+              </button>
+            </>
+          ) : (
+            <span className="pf-picker-count">{compatibleCount} compatibles</span>
+          )}
+        </div>
+      </header>
 
       {/* Enlaces de compra y búsqueda de la pieza seleccionada */}
       {selected && <StoreLinks part={selected} />}
 
-      {/* Desplegable */}
-      <LazyMotion features={domAnimation}>
-        <AnimatePresence initial={false}>
-          {open && (
-            <m.div
-              id={`panel-${category}`}
-              key="panel"
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: panelHeight }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-              className="pf-box-panel"
+      <div className="pf-picker-body">
+        {/* Alta manual de esta categoría, en la cabecera del selector */}
+        <PartUrlInput category={category} />
+
+        {/* Barra de búsqueda */}
+        <div className="pf-picker-search">
+          <span className="pf-picker-search-icon" aria-hidden="true">
+            🔍
+          </span>
+          <input
+            type="search"
+            ref={searchRef}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={`Buscar ${CATEGORY_LABELS[category].toLowerCase()}...`}
+            aria-label={`Buscar ${CATEGORY_LABELS[category].toLowerCase()}`}
+            aria-keyshortcuts="/"
+          />
+          {query && (
+            <button
+              type="button"
+              className="pf-picker-search-clear"
+              aria-label="Limpiar búsqueda"
+              onClick={() => setQuery("")}
             >
-              <div ref={measurePanel}>
-                {/* Alta manual de esta categoría, en la cabecera del desplegable */}
-                <PartUrlInput category={category} />
-
-                {/* Barra de búsqueda */}
-                <div className="pf-box-search">
-                  <span className="pf-box-search-icon" aria-hidden="true">
-                    🔍
-                  </span>
-                  <input
-                    type="search"
-                    ref={searchRef}
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder={`Buscar ${CATEGORY_LABELS[category].toLowerCase()}...`}
-                    aria-label={`Buscar ${CATEGORY_LABELS[category].toLowerCase()}`}
-                    aria-keyshortcuts="/"
-                  />
-                  {query && (
-                    <button
-                      type="button"
-                      className="pf-box-search-clear"
-                      aria-label="Limpiar búsqueda"
-                      onClick={() => setQuery("")}
-                    >
-                      ×
-                    </button>
-                  )}
-                </div>
-
-                {/* Filtros */}
-                {filterOptions.length > 0 && (
-                  <div className="pf-box-filters">
-                    {filterOptions.map((f) => (
-                      <label key={f.key} className="pf-box-filter">
-                        <span className="pf-box-filter-label">{f.label}</span>
-                        <select
-                          value={filters[f.key] ?? ""}
-                          onChange={(e) =>
-                            setFilters((prev) => ({
-                              ...prev,
-                              [f.key]: e.target.value,
-                            }))
-                          }
-                          aria-label={`Filtrar por ${f.label}`}
-                        >
-                          <option value="">Todos</option>
-                          {f.values.map((v) => (
-                            <option key={v} value={v}>
-                              {v}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    ))}
-                  </div>
-                )}
-
-                {/* Piezas custom añadidas por enlace (reutilizables) */}
-                {customRows.length > 0 && (
-                  <div className="pf-custom-group">
-                    <span className="pf-custom-group-label">Añadidos por enlace</span>
-                    <ul className="pf-custom-list">
-                      {customRows.map(({ part, issues }) => {
-                        const info = priceInfo(part, priceOverrideFor(priceOverrides, part.id));
-                        return (
-                          <CustomPartRow
-                            key={part.id}
-                            part={part}
-                            issues={issues}
-                            price={info.value}
-                            priceTitle={priceFieldTitle(part, info)}
-                            selectedId={selected?.id}
-                            onPick={selectPart}
-                            onPriceChange={(value) => setPartPrice(part, value)}
-                          />
-                        );
-                      })}
-                    </ul>
-                  </div>
-                )}
-
-                <ul className="pf-option-list">
-                  {visibleOptions.map(({ part, issues }, i) => {
-                    const info = priceInfo(part, priceOverrideFor(priceOverrides, part.id));
-                    return (
-                      <Fragment key={part.id}>
-                        {i > 0 &&
-                          issues.length > 0 &&
-                          visibleOptions[i - 1].issues.length === 0 && (
-                            <li
-                              className="pf-option-divider"
-                              role="separator"
-                              aria-hidden="true"
-                            >
-                              Incompatibles con tu build
-                            </li>
-                          )}
-                        <OptionRow
-                          part={part}
-                          price={info.value}
-                          priceTitle={priceFieldTitle(part, info)}
-                          selectedId={selected?.id}
-                          issues={issues}
-                          onPick={selectPart}
-                          onPriceChange={(value) => setPartPrice(part, value)}
-                        />
-                      </Fragment>
-                    );
-                  })}
-                  {visibleOptions.length === 0 && (
-                    <li className="pf-option-empty">
-                      <span role="alert">Sin resultados para esta búsqueda/filtros.</span>
-                    </li>
-                  )}
-                </ul>
-              </div>
-            </m.div>
+              ×
+            </button>
           )}
-        </AnimatePresence>
-      </LazyMotion>
+        </div>
+
+        {/* Filtros */}
+        {filterOptions.length > 0 && (
+          <div className="pf-picker-filters">
+            {filterOptions.map((f) => (
+              <label key={f.key} className="pf-picker-filter">
+                <span className="pf-picker-filter-label">{f.label}</span>
+                <select
+                  value={filters[f.key] ?? ""}
+                  onChange={(e) =>
+                    setFilters((prev) => ({
+                      ...prev,
+                      [f.key]: e.target.value,
+                    }))
+                  }
+                  aria-label={`Filtrar por ${f.label}`}
+                >
+                  <option value="">Todos</option>
+                  {f.values.map((v) => (
+                    <option key={v} value={v}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
+          </div>
+        )}
+
+        {/* Piezas custom añadidas por enlace (reutilizables) */}
+        {customRows.length > 0 && (
+          <div className="pf-custom-group">
+            <span className="pf-custom-group-label">Añadidos por enlace</span>
+            <ul className="pf-custom-list">
+              {customRows.map(({ part, issues }) => {
+                const info = priceInfo(part, priceOverrideFor(priceOverrides, part.id));
+                return (
+                  <CustomPartRow
+                    key={part.id}
+                    part={part}
+                    issues={issues}
+                    price={info.value}
+                    priceTitle={priceFieldTitle(part, info)}
+                    selectedId={selected?.id}
+                    onPick={selectPart}
+                    onPriceChange={(value) => setPartPrice(part, value)}
+                  />
+                );
+              })}
+            </ul>
+          </div>
+        )}
+
+        <ul className="pf-option-list">
+          {visibleOptions.map(({ part, issues }, i) => {
+            const info = priceInfo(part, priceOverrideFor(priceOverrides, part.id));
+            return (
+              <Fragment key={part.id}>
+                {i > 0 && issues.length > 0 && visibleOptions[i - 1].issues.length === 0 && (
+                  <li className="pf-option-divider" role="separator" aria-hidden="true">
+                    Incompatibles con tu build
+                  </li>
+                )}
+                <OptionRow
+                  part={part}
+                  price={info.value}
+                  priceTitle={priceFieldTitle(part, info)}
+                  selectedId={selected?.id}
+                  issues={issues}
+                  onPick={selectPart}
+                  onPriceChange={(value) => setPartPrice(part, value)}
+                />
+              </Fragment>
+            );
+          })}
+          {visibleOptions.length === 0 && (
+            <li className="pf-option-empty">
+              <span role="alert">Sin resultados para esta búsqueda/filtros.</span>
+            </li>
+          )}
+        </ul>
+      </div>
     </section>
   );
 }

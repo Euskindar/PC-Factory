@@ -4,9 +4,9 @@ import { CATEGORY_ORDER } from "./types";
 import { formatMoney, totalsByCurrency } from "./data/money";
 import { useBuildStore } from "./store/useBuildStore";
 import { useShallow } from "zustand/react/shallow";
-import { PartBox } from "./components/PartBox";
-import { AssemblyBox } from "./components/AssemblyBox";
-import { BuildRender } from "./components/BuildRender";
+import { CategoryRail } from "./components/CategoryRail";
+import { CategoryPicker } from "./components/CategoryPicker";
+import { HeaderStatus } from "./components/HeaderStatus";
 import { AnimatedHills } from "./components/AnimatedHills";
 import { PerformancePanel } from "./components/PerformancePanel";
 import { SummarySidebar } from "./components/SummarySidebar";
@@ -109,42 +109,29 @@ export default function App() {
         </div>
 
         <div className="pf-header-actions">
+          <HeaderStatus build={build} />
           <span className="pf-version">v0.9 · hacia 1.0</span>
         </div>
       </header>
 
       <main className="pf-main">
         <div className="pf-layout">
-          {/* Render de la build (columna izquierda) */}
-          <BuildRender build={build} />
+          {/* Rail izquierdo: categorías y servicios */}
+          <CategoryRail build={build} />
 
-          {/* Columna de cajas desplegables */}
-          <section className="pf-picker" aria-label="Selector de componentes">
-            <div className="pf-picker-head">
-              <div>
-                <h2>Tus componentes</h2>
-                <p>
-                  Abre una caja para elegir. Las opciones incompatibles con tu build actual se
-                  bloquean automáticamente.
-                </p>
-              </div>
-            </div>
-
-            <div className="pf-boxes">
-              {CATEGORY_ORDER.map((cat) => (
-                <PartBox key={cat} category={cat} />
-              ))}
-              <AssemblyBox />
-            </div>
+          {/* Centro: solo selector de la categoría activa */}
+          <section className="pf-center" aria-label="Selector de componentes">
+            <CategoryPicker />
           </section>
 
-          {/* Columna derecha: resumen */}
+          {/* Columna derecha: render compacto, total y PDF */}
           <div className="pf-side">
             <SummarySidebar build={build} />
           </div>
-        </div>
 
-        <PerformancePanel build={build} />
+          {/* Rendimiento: bajo selector y resumen, a la derecha del rail sticky */}
+          <PerformancePanel build={build} />
+        </div>
       </main>
 
       <footer className="pf-footer">
@@ -160,100 +147,102 @@ export default function App() {
 
       {/* Aviso de piezas eliminadas por incompatibilidad */}
       <LazyMotion features={domAnimation}>
-        <AnimatePresence>
-          {clearedParts.length > 0 && (
-            <m.div
-              key="cleared-toast"
-              className="pf-toast"
-              role="status"
-              initial={{ opacity: 0, y: 24 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 24 }}
-              transition={{ duration: 0.3 }}
-            >
-              <span className="pf-toast-icon" aria-hidden="true">
-                ⚠
-              </span>
-              <div className="pf-toast-body">
-                <strong>Compatibilidad aplicada</strong>
-                <span>
-                  {clearedParts.length > 1
-                    ? "Se eliminaron piezas incompatibles"
-                    : "Se eliminó una pieza incompatible"}
-                  : {clearedParts.map((p) => p.name).join(", ")}
+        <div className="pf-toast-stack">
+          <AnimatePresence>
+            {clearedParts.length > 0 && (
+              <m.div
+                key="cleared-toast"
+                className="pf-toast"
+                role="status"
+                initial={{ opacity: 0, y: 24 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 24 }}
+                transition={{ duration: 0.3 }}
+              >
+                <span className="pf-toast-icon" aria-hidden="true">
+                  ⚠
                 </span>
-              </div>
-              <button
-                type="button"
-                className="pf-toast-close"
-                aria-label="Cerrar aviso"
-                onClick={dismissCleared}
-              >
-                ×
-              </button>
-            </m.div>
-          )}
+                <div className="pf-toast-body">
+                  <strong>Compatibilidad aplicada</strong>
+                  <span>
+                    {clearedParts.length > 1
+                      ? "Se eliminaron piezas incompatibles"
+                      : "Se eliminó una pieza incompatible"}
+                    : {clearedParts.map((p) => p.name).join(", ")}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="pf-toast-close"
+                  aria-label="Cerrar aviso"
+                  onClick={dismissCleared}
+                >
+                  ×
+                </button>
+              </m.div>
+            )}
 
-          {/* Vaciar ofrece deshacer: un clic no debe costar la build entera */}
-          {lastCleared && (
-            <m.div
-              key="undo-toast"
-              className="pf-toast pf-toast-info"
-              initial={{ opacity: 0, y: 24 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 24 }}
-              transition={{ duration: 0.3 }}
-            >
-              <span className="pf-toast-icon" aria-hidden="true">
-                ↺
-              </span>
-              <div className="pf-toast-body" role="status">
-                <strong>Build vaciada</strong>
-                <span>Puedes recuperar las piezas que había.</span>
-              </div>
-              <button type="button" className="pf-toast-action" onClick={undoClearBuild}>
-                Deshacer
-              </button>
-              <button
-                type="button"
-                className="pf-toast-close"
-                aria-label="Cerrar aviso"
-                onClick={dismissUndo}
+            {/* Vaciar ofrece deshacer: un clic no debe costar la build entera */}
+            {lastCleared && (
+              <m.div
+                key="undo-toast"
+                className="pf-toast pf-toast-info"
+                initial={{ opacity: 0, y: 24 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 24 }}
+                transition={{ duration: 0.3 }}
               >
-                ×
-              </button>
-            </m.div>
-          )}
+                <span className="pf-toast-icon" aria-hidden="true">
+                  ↺
+                </span>
+                <div className="pf-toast-body" role="status">
+                  <strong>Build vaciada</strong>
+                  <span>Puedes recuperar las piezas que había.</span>
+                </div>
+                <button type="button" className="pf-toast-action" onClick={undoClearBuild}>
+                  Deshacer
+                </button>
+                <button
+                  type="button"
+                  className="pf-toast-close"
+                  aria-label="Cerrar aviso"
+                  onClick={dismissUndo}
+                >
+                  ×
+                </button>
+              </m.div>
+            )}
 
-          {/* Toast genérico (info) */}
-          {toast && (
-            <m.div
-              key="toast-info"
-              className={`pf-toast pf-toast-info ${toast.kind}`}
-              role="status"
-              initial={{ opacity: 0, y: 24 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 24 }}
-              transition={{ duration: 0.3 }}
-            >
-              <span className="pf-toast-icon" aria-hidden="true">
-                {toast.kind === "error" ? "⚠" : "ℹ"}
-              </span>
-              <div className="pf-toast-body">
-                <strong>{toast.kind === "error" ? "No se puede exportar" : "Aviso"}</strong>
-                <span>{toast.message}</span>
-              </div>
-              <button
-                type="button"
-                className="pf-toast-close"
-                aria-label="Cerrar aviso"
-                onClick={() => setToast(null)}
+            {/* Toast genérico (info) */}
+            {toast && (
+              <m.div
+                key="toast-info"
+                className={`pf-toast pf-toast-info ${toast.kind}`}
+                role="status"
+                initial={{ opacity: 0, y: 24 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 24 }}
+                transition={{ duration: 0.3 }}
               >
-                ×
-              </button>
-            </m.div>
-          )}
-        </AnimatePresence>
+                <span className="pf-toast-icon" aria-hidden="true">
+                  {toast.kind === "error" ? "⚠" : "ℹ"}
+                </span>
+                <div className="pf-toast-body">
+                  <strong>{toast.kind === "error" ? "No se puede exportar" : "Aviso"}</strong>
+                  <span>{toast.message}</span>
+                </div>
+                <button
+                  type="button"
+                  className="pf-toast-close"
+                  aria-label="Cerrar aviso"
+                  onClick={() => setToast(null)}
+                >
+                  ×
+                </button>
+              </m.div>
+            )}
+          </AnimatePresence>
+        </div>
       </LazyMotion>
     </div>
   );
