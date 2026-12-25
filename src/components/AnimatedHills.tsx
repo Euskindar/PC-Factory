@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 // Tope del bucle de fondo (~30 fps): las colinas derivan despacio, así que
 // 30 dibujados por segundo son indistinguibles de 60 y reducen a la mitad
 // el trabajo de canvas en pantallas de alta tasa. El margen de 2 ms evita
-// que una pantalla de 30 Hz (frames a ~33,3 ms) salte uno sí sí.
+// que una pantalla de 30 Hz (frames a ~33,3 ms) salte uno sí o sí.
 const MIN_FRAME_MS = 1000 / 30 - 2;
 
 export function AnimatedHills() {
@@ -24,6 +24,10 @@ export function AnimatedHills() {
       { amp: 0.04, freq: 8.0, speed: 2.4, base: 0.92, color: "233,230,225", alpha: 0.02 },
     ];
 
+    // Tope de píxeles totales del backing store: 2,5 MP (≈10 MB a 4 bytes/píxel).
+    // Si w*h*dpr² lo supera, se reduce el dpr efectivo proporcionalmente.
+    const MAX_BACKING_PIXELS = 2_500_000;
+
     let width = 0;
     let height = 0;
     let rafId = 0;
@@ -33,6 +37,10 @@ export function AnimatedHills() {
     // Sin rAF programado todavía: `start()` lo pone a true al arrancar,
     // así el flag refleja siempre si hay un bucle activo.
     let running = false;
+    // Flag del rAF de resize pendiente: agrupa ráfagas de eventos (p. ej. al
+    // arrastrar el borde o al mostrarse/ocultarse la barra en móvil) en un
+    // solo redimensionado+repintado por frame.
+    let resizePending = false;
 
     const draw = () => {
       if (width === 0 || height === 0) return;
@@ -86,9 +94,17 @@ export function AnimatedHills() {
     };
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      // Sin cambio de dimensiones CSS no hay nada que redimensionar.
+      if (width === window.innerWidth && height === window.innerHeight) return;
       width = window.innerWidth;
       height = window.innerHeight;
+      width = window.innerWidth;
+      height = window.innerHeight;
+      let dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const totalPixels = width * height * dpr * dpr;
+      if (totalPixels > MAX_BACKING_PIXELS) {
+        dpr = Math.sqrt(MAX_BACKING_PIXELS / (width * height));
+      }
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -113,15 +129,27 @@ export function AnimatedHills() {
       }
     };
 
+    // Resize coalesced: se programa un único rAF pendiente; si llegan más
+    // eventos antes de que se ejecute, se ignoran (el rAF ejecuta una sola
+    // vez, en la siguiente frame, con las dimensiones actuales).
+    const onResize = () => {
+      if (resizePending) return;
+      resizePending = true;
+      requestAnimationFrame(() => {
+        resizePending = false;
+        resize();
+      });
+    };
+
     resize();
     start();
-    window.addEventListener("resize", resize);
+    window.addEventListener("resize", onResize);
     document.addEventListener("visibilitychange", onVisibility);
     reducedQuery.addEventListener("change", onReducedChange);
 
     return () => {
       stop();
-      window.removeEventListener("resize", resize);
+      window.removeEventListener("resize", onResize);
       document.removeEventListener("visibilitychange", onVisibility);
       reducedQuery.removeEventListener("change", onReducedChange);
     };
