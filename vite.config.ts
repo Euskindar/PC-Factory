@@ -8,6 +8,30 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: "prompt",
+      workbox: {
+        // Precache solo el shell de la app. Los chunks del export PDF
+        // (~815 kB) salen del precache y se cachean en runtime la primera
+        // vez que el usuario exporta; icons.svg es el sprite social.
+        globPatterns: ["**/*.{js,css,html,png,svg,webmanifest,ico}"],
+        globIgnores: [
+          "assets/pdf-*.js",
+          "assets/html2canvas-*.js",
+          "assets/purify.es-*.js",
+          "assets/index.es-*.js",
+          "icons.svg",
+        ],
+        runtimeCaching: [
+          {
+            urlPattern: /\/assets\/(pdf|html2canvas|purify\.es|index\.es)-.*\.js$/,
+            handler: "CacheFirst",
+            options: {
+              cacheName: "pdf-vendor",
+              expiration: { maxEntries: 8, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+        ],
+      },
       manifest: {
         name: "PC Factory",
         short_name: "PC Factory",
