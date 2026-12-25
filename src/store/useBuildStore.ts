@@ -8,6 +8,9 @@ import { inferSocket } from "../data/productUrl/specs";
 import {
   effectivePartPrice,
   isStoreId,
+  isValidCurrency,
+  isValidHttpUrl,
+  isValidIsoDate,
   isValidStoreOffer,
   offerPrice,
   priceOverrideFor,
@@ -260,6 +263,21 @@ function sanitizeIds(raw: unknown): BuildIds {
   return ids;
 }
 
+/** Formatos de caja conocidos: subconjunto cerrado de `FormFactor`. */
+const CASE_FORM_FACTORS = new Set(["ATX", "mATX", "ITX"]);
+
+/** Extractores de precio conocidos: subconjunto cerrado de `PartSource.confidence`. */
+const SOURCE_CONFIDENCES = new Set([
+  "json-ld",
+  "open-graph",
+  "microdata",
+  "amazon",
+  "heuristic",
+  "jina",
+  "manual",
+  "cache",
+]);
+
 /**
  * Una pieza custom solo pasa el saneado si cumple toda la forma mínima
  * esperada: cualquier campo presente con un tipo inválido descarta la
@@ -318,6 +336,45 @@ function isValidCustomPart(part: Partial<Part>): part is Part {
     return false;
   }
   if (part.imageUrl !== undefined && typeof part.imageUrl !== "string") return false;
+  // `released` se ordena con `localeCompare` (CategoryPicker): un valor no
+  // string revienta la comparación. `draftToPart` guarda ahí la URL del
+  // producto cuando la ficha no publica fecha (el alta manual usa la del
+  // día), así que se aceptan las dos formas que escribe la app.
+  if (
+    part.released !== undefined &&
+    !isValidIsoDate(part.released) &&
+    !isValidHttpUrl(part.released)
+  ) {
+    return false;
+  }
+  // `currency` entra en `formatMoney`/`Intl.NumberFormat`: un código que
+  // no sea ISO 4217 (3 mayúsculas) pinta un importe con basura o lanza.
+  if (part.currency !== undefined && !isValidCurrency(part.currency)) return false;
+  // `caseFormFactors` se consume con `.includes(...)` en compatibility.ts:
+  // un no array lanza o falsea el formato, y los elementos deben ser
+  // formatos conocidos.
+  const formFactors = part.caseFormFactors;
+  if (
+    formFactors !== undefined &&
+    (!Array.isArray(formFactors) || !formFactors.every((f) => CASE_FORM_FACTORS.has(f)))
+  ) {
+    return false;
+  }
+  // `source` lo pintan CategoryPicker/CategoryRail y lo enlazan
+  // storeOffers/pdf, que leen `store`, `fetchedAt`, `confidence` y `url`
+  // sin revalidar (`fetchedAt.slice`, `store.trim`, enlaces del PDF).
+  // `url` admite "" (alta manual sin enlace); el resto debe ser http(s).
+  const source = part.source;
+  if (source !== undefined) {
+    if (!source || typeof source !== "object" || Array.isArray(source)) return false;
+    if (typeof source.store !== "string") return false;
+    if (!isValidIsoDate(source.fetchedAt)) return false;
+    if (!SOURCE_CONFIDENCES.has(source.confidence)) return false;
+    if (typeof source.url !== "string" || (source.url !== "" && !isValidHttpUrl(source.url))) {
+      return false;
+    }
+    if (source.priceText !== undefined && typeof source.priceText !== "string") return false;
+  }
   // Campos opcionales del comparador de precios: cualquier valor con forma
   // inválida descarta la pieza entera, coherente con el resto de opcionales.
   if (part.query !== undefined && (typeof part.query !== "string" || part.query.trim() === "")) {

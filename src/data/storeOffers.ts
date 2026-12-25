@@ -89,6 +89,11 @@ export function isValidIsoDate(value: unknown): value is string {
   return typeof value === "string" && ISO_DATE.test(value) && Number.isFinite(Date.parse(value));
 }
 
+/** ¿Es un código de divisa ISO 4217 ("EUR", "USD")? */
+export function isValidCurrency(value: unknown): value is string {
+  return typeof value === "string" && ISO_CURRENCY.test(value);
+}
+
 /**
  * Valida la forma de una oferta. Sirve para el alta incremental del catálogo
  * y para el saneado de piezas custom persistidas.

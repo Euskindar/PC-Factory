@@ -100,6 +100,30 @@ test("las filas custom llevan su tienda y el enlace de origen", () => {
   expect(page).toContain("1.699,95");
 });
 
+test("una ficha custom con URL no http(s) se imprime con tienda pero sin enlace", () => {
+  const build = fullBuild();
+  build.gpu = {
+    ...build.gpu!,
+    name: "GPU con enlace inseguro",
+    price: 100,
+    currency: "EUR",
+    isCustom: true,
+    source: {
+      url: "javascript:alert(1)",
+      store: "tienda-mala",
+      fetchedAt: "2026-12-19T00:00:00.000Z",
+      confidence: "manual",
+    },
+  };
+
+  const rows = buildBudgetRows(build, true);
+  const gpuRow = rows.find((r) => r.category === CATEGORY_LABELS.gpu);
+  // La tienda se conserva (se pinta como texto); el enlace no llega a
+  // `doc.link` porque no es http(s).
+  expect(gpuRow?.store).toBe("tienda-mala");
+  expect(gpuRow?.url).toBe("");
+});
+
 test("la mejor oferta directa con ficha se enlaza cuando es el precio efectivo", () => {
   const build = fullBuild();
   // La build real pasa por `withPrice`: el precio efectivo de la pieza es

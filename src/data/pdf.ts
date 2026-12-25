@@ -3,7 +3,7 @@ import autoTable from "jspdf-autotable";
 import type { BuildSelection, Part } from "../types";
 import { ASSEMBLY_SERVICE, CATEGORY_LABELS, CATEGORY_ORDER } from "../types";
 import { formatMoney, totalsByCurrency } from "./money";
-import { bestOfferLink, partReferencePrice } from "./storeOffers";
+import { bestOfferLink, isValidHttpUrl, partReferencePrice } from "./storeOffers";
 import { getPdfTokens } from "./pdfTokens";
 
 /**
@@ -70,7 +70,14 @@ function purchaseLink(part: Part): { store: string; url: string } | undefined {
     const offer = bestOfferLink(part);
     if (offer) return { store: offer.host, url: offer.url };
   }
-  if (part.source) return { store: part.source.store, url: part.source.url };
+  // `source.url` se incrusta tal cual en `doc.link`: solo se enlaza si es
+  // http(s). "" (alta manual sin enlace) conserva la tienda sin enlace.
+  if (part.source) {
+    return {
+      store: part.source.store,
+      url: isValidHttpUrl(part.source.url) ? part.source.url : "",
+    };
+  }
   return undefined;
 }
 

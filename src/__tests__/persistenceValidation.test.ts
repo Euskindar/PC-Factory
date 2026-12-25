@@ -370,6 +370,98 @@ test("una pieza custom con query u offers inválidos se descarta entera", async 
   expect(Object.keys(useBuildStore.getState().customParts)).toEqual(["custom-valida"]);
 });
 
+test("conserva una pieza custom con released, currency, caseFormFactors o source válidos", async () => {
+  const useBuildStore = await freshStore({
+    version: 3,
+    state: {
+      customParts: {
+        valida: customFixture({
+          id: "custom-valida",
+          currency: "EUR",
+          released: "2026-12-19",
+          caseFormFactors: ["ATX", "mATX"],
+          source: {
+            url: "https://www.coolmod.com/ficha",
+            store: "coolmod.com",
+            fetchedAt: "2026-12-19T10:00:00.000Z",
+            confidence: "json-ld",
+            priceText: "1.699,95 €",
+          },
+        }),
+        // `draftToPart` guarda la URL del producto en `released` cuando la
+        // ficha no publica fecha, y "" en `source.url` en el alta manual.
+        "released-url": customFixture({
+          id: "custom-released-url",
+          released: "https://www.pccomponentes.com/ficha",
+        }),
+        "source-manual": customFixture({
+          id: "custom-source-manual",
+          source: {
+            url: "",
+            store: "Coolmod",
+            fetchedAt: "2026-12-19T10:00:00.000Z",
+            confidence: "manual",
+          },
+        }),
+      },
+    },
+  });
+
+  expect(Object.keys(useBuildStore.getState().customParts)).toEqual([
+    "custom-valida",
+    "custom-released-url",
+    "custom-source-manual",
+  ]);
+});
+
+test("una pieza custom con released, currency, caseFormFactors o source corruptos se descarta", async () => {
+  const validSource = {
+    url: "https://www.coolmod.com/ficha",
+    store: "coolmod.com",
+    fetchedAt: "2026-12-19T10:00:00.000Z",
+    confidence: "json-ld",
+  };
+  const useBuildStore = await freshStore({
+    version: 3,
+    state: {
+      customParts: {
+        valida: customFixture({ id: "custom-valida" }),
+        "released-num": customFixture({ id: "released-num", released: 20261219 }),
+        "released-texto": customFixture({ id: "released-texto", released: "ayer" }),
+        "currency-baja": customFixture({ id: "currency-baja", currency: "eur" }),
+        "currency-larga": customFixture({ id: "currency-larga", currency: "EUROS" }),
+        "currency-num": customFixture({ id: "currency-num", currency: 60 }),
+        "ff-string": customFixture({ id: "ff-string", caseFormFactors: "ATX" }),
+        "ff-elemento": customFixture({ id: "ff-elemento", caseFormFactors: ["ATX", "XL"] }),
+        "source-null": customFixture({ id: "source-null", source: null }),
+        "source-array": customFixture({ id: "source-array", source: [] }),
+        "source-store-num": customFixture({
+          id: "source-store-num",
+          source: { ...validSource, store: 7 },
+        }),
+        "source-fecha-mala": customFixture({
+          id: "source-fecha-mala",
+          source: { ...validSource, fetchedAt: "ayer" },
+        }),
+        "source-conf-mala": customFixture({
+          id: "source-conf-mala",
+          source: { ...validSource, confidence: "cron" },
+        }),
+        "source-url-js": customFixture({
+          id: "source-url-js",
+          source: { ...validSource, url: "javascript:alert(1)" },
+        }),
+        "source-priceText-num": customFixture({
+          id: "source-priceText-num",
+          source: { ...validSource, priceText: 5 },
+        }),
+      },
+    },
+  });
+
+  expect(Object.keys(useBuildStore.getState().customParts)).toEqual(["custom-valida"]);
+});
+
 test("un override no se aplica a un id que colisiona con Object.prototype", async () => {
   // `priceOverrides["toString"]` sin propiedad propia resuelve a
   // `Object.prototype.toString` (una función): sin `Object.hasOwn` en
