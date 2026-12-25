@@ -28,7 +28,14 @@ export function PartPrice({ value, label, title, disabled = false, onCommit }: P
 
   const commit = () => {
     const parsed = draft === null ? null : parsePrice(draft);
-    if (parsed !== null && parsed > 0) onCommit(parsed);
+    if (parsed !== null && parsed > 0) {
+      // Si el importe redondeado coincide con el valor actual, no re-renderiza
+      // ni persiste: evita ciclos innecesarios al editar sin cambios.
+      const rounded = Math.round(parsed * 100) / 100;
+      if (rounded !== Math.round(value * 100) / 100) {
+        onCommit(parsed);
+      }
+    }
   };
 
   return (
