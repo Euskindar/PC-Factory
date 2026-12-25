@@ -14,6 +14,14 @@
 > en el análisis de `tukarambuilds.com/configurador` (diciembre de 2026).
 > Rama: `feature/store-offers` desde `develop`; el gate OCR solo aplica en
 > push a `develop`/`main`.
+>
+> **Nota post-merge (`46c8e2f`):** este documento conserva el nombre histórico
+> del componente. Tras integrar `feature/layout-fase1`, el selector es
+> `CategoryPicker.tsx` (sustituye a `PartBox.tsx`) y las clases de precio y
+> procedencia son `.pf-picker-price-wrap` y `.pf-picker-origin*` (antes
+> `.pf-box-cost`/`.pf-box-origin*`). La lógica de ofertas, la precedencia de
+> precios y los textos de procedencia son los mismos; el diseño de las fases
+> A–D sigue vigente.
 
 ## 1. Objetivo
 
