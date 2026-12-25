@@ -268,7 +268,7 @@ export const CATALOG: Part[] = [
     image: "amd",
     accent: "#ff5c35",
     released: "2022-12-13",
-    highlights: ["24 GB GDDR6 · 344 mm", "355W · FSRR"],
+    highlights: ["24 GB GDDR6 · 344 mm", "355W · FSR"],
     vram: 24,
     length: 344,
     tdp: 355,
@@ -283,7 +283,7 @@ export const CATALOG: Part[] = [
     image: "amd",
     accent: "#ff5c35",
     released: "2023-09-06",
-    highlights: ["16 GB GDDR6 · 320 mm", "263W · FSRR"],
+    highlights: ["16 GB GDDR6 · 320 mm", "263W · FSR"],
     vram: 16,
     length: 320,
     tdp: 263,
@@ -398,7 +398,7 @@ export const CATALOG: Part[] = [
     query: "Samsung 990 Pro 2TB NVMe",
     category: "storage",
     brand: "Samsung",
-    price: 229,
+    price: 468.31,
     offers: {
       pccomponentes: {
         price: 468.31,
@@ -526,7 +526,7 @@ export const CATALOG: Part[] = [
     image: "bequiet",
     accent: "#cbd5e1",
     released: "2022-09-01",
-    highlights: ["850W · 80+ Gold", "Ultrarruidosa · PCIe 5.0"],
+    highlights: ["850W · 80+ Gold", "Ultra silenciosa · PCIe 5.0"],
     wattage: 850,
   },
 
@@ -550,7 +550,7 @@ export const CATALOG: Part[] = [
     name: "Corsair 4000D Airflow",
     category: "case",
     brand: "Corsair",
-    price: 99,
+    price: 105.9,
     offers: {
       pccomponentes: {
         price: 105.9,
