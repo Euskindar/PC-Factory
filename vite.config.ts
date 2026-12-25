@@ -19,8 +19,9 @@ export default defineConfig({
         icons: [
           {
             // La ruta es relativa a la base del sitio; Vite copia public/*
-            // a la raíz de dist, por lo que "public/icons.svg" daría 404.
-            src: "/icons.svg",
+            // a la raíz de dist, por lo que "public/favicon.svg" daría 404.
+            // (icons.svg es el sprite de iconos sociales, no el icono de app.)
+            src: "/favicon.svg",
             sizes: "any",
             type: "image/svg+xml",
           },
