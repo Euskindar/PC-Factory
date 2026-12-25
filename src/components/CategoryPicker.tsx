@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import type { BuildSelection, Part, PartCategory, StoreId } from "../types";
 import { CATEGORY_LABELS, CATEGORY_ORDER } from "../types";
 import { getPartRepository } from "../data/repository";
@@ -241,7 +241,11 @@ function CategoryPickerPanel({ category }: { category: PartCategory }) {
 
   // Aplica búsqueda y filtros.
   const filtersDef = useMemo(() => FILTERS[category] ?? [], [category]);
-  const q = query.trim().toLowerCase();
+  // El input escribe a máxima velocidad; el filtrado se recalcula con el
+  // valor aplazado (transición de baja prioridad) para que teclear no
+  // encadene el render de todo el listado en cada pulsación.
+  const deferredQuery = useDeferredValue(query);
+  const q = deferredQuery.trim().toLowerCase();
 
   // Búsqueda libre por texto (nombre + marca): se comparte entre el
   // catálogo y las piezas custom para que el grupo «Añadidos por enlace»
