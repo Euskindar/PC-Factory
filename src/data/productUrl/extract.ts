@@ -209,7 +209,11 @@ function amazonImageSize(src: string): number {
   return match ? Number(match[1]) : 0;
 }
 
-const PRICE_AMOUNT = "\\d[\\d.,\\u00a0\\u202f\\u2009 ]*\\d|\\d";
+// El cuantificador `*` sin acotar generaba backtracking superlineal
+// (2 000 chars → 13,6 ms; 20 000 → ~960 ms) en contenido Jina acotado a
+// 6 MB (fetch.ts). Se limita a 18 caracteres internos, suficiente para un
+// importe razonable ≤ 20 símbolos.
+const PRICE_AMOUNT = "\\d[\\d.,\\u00a0\\u202f\\u2009 ]{0,18}\\d|\\d";
 const CURRENCY = "(€|EUR|USD|GBP|£|\\$)";
 const PRICE_PATTERNS: Array<{ re: RegExp; amount: number; currency: number }> = [
   { re: new RegExp("(" + PRICE_AMOUNT + ")\\s*" + CURRENCY, "gi"), amount: 1, currency: 2 },
