@@ -32,8 +32,37 @@ const FALLBACK_TIMEOUT_MS = 12000;
 /** Lector público que renderiza la página y la devuelve como texto/JSON. */
 const READER_PROXY = "https://r.jina.ai/";
 
-/** Descarta payloads absurdos (tiendas que devuelven un bundle de 20 MB). */
+/**
+ * Tope del cuerpo leído (tiendas que devuelven un bundle de 20 MB). Se
+ * aplica durante la lectura, no después: `readBodyCapped` corta y cancela
+ * la conexión en cuanto se alcanza, sin materializar el payload entero.
+ */
 const MAX_BODY = 6_000_000;
+
+/**
+ * Lee el cuerpo con streaming recortándolo a MAX_BODY: un payload enorme
+ * nunca se bufferiza entero en memoria y, al superar el límite, se corta
+ * la lectura y se cancela el resto de la descarga (`reader.cancel()`).
+ * El decoder va en modo `stream: true` para no partir caracteres
+ * multibyte entre trozos; el `decode()` final vuelca lo pendiente.
+ */
+async function readBodyCapped(response: Response): Promise<string> {
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    text += decoder.decode(value, { stream: true });
+    if (text.length >= MAX_BODY) {
+      // Límite alcanzado: cancel() libera el lock y detiene la descarga.
+      await reader.cancel();
+      break;
+    }
+  }
+  return (text + decoder.decode()).slice(0, MAX_BODY);
+}
 
 function withTimeout(timeoutMs: number, external?: AbortSignal) {
   const controller = new AbortController();
@@ -71,9 +100,9 @@ async function fetchHtml(
       headers: { Accept: "text/html,application/xhtml+xml" },
     });
     if (!response.ok) return { ok: false, reason: "blocked" };
-    const html = await response.text();
+    const html = await readBodyCapped(response);
     if (!html || html.length < 400) return { ok: false, reason: "blocked" };
-    return { ok: true, html: html.slice(0, MAX_BODY) };
+    return { ok: true, html };
   } catch {
     return { ok: false, reason: "network" };
   } finally {
@@ -102,10 +131,10 @@ async function fetchReaderJson(
       headers: { Accept: "application/json" },
     });
     if (!response.ok) return { ok: false, reason: "blocked" };
-    const text = await response.text();
+    const text = await readBodyCapped(response);
     if (!text) return { ok: false, reason: "blocked" };
     try {
-      return { ok: true, data: JSON.parse(text.slice(0, MAX_BODY)) };
+      return { ok: true, data: JSON.parse(text) };
     } catch {
       return { ok: false, reason: "not-a-product" };
     }

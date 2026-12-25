@@ -7,7 +7,21 @@ import coolmodLd from "./fixtures/coolmod-product.jsonld?raw";
 const URL_ = "https://www.coolmod.com/msi-geforce-rtx-5070-ti-ventus-3x-oc-16gb-gddr7-dlss4/";
 const PAGE = `<!doctype html><html><head><script type="application/ld+json">${coolmodLd}</script></head><body></body></html>`;
 
-function stubFetch(handler: () => { ok: boolean; status: number; text: () => Promise<string> }) {
+/** Respuesta con el cuerpo en stream, como la entrega un fetch real. */
+function responseOf(body: string, status = 200) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    body: new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(body));
+        controller.close();
+      },
+    }),
+  };
+}
+
+function stubFetch(handler: () => { ok: boolean; status: number; body: ReadableStream<Uint8Array> }) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async () => handler() as unknown as Response),
@@ -38,11 +52,7 @@ afterEach(() => {
 
 describe("PartUrlInput", () => {
   it("lee el enlace de la caja, prerrellena y añade la pieza", async () => {
-    stubFetch(() => ({
-      ok: true,
-      status: 200,
-      text: async () => PAGE,
-    }));
+    stubFetch(() => responseOf(PAGE));
 
     render(<PartUrlInput category="gpu" />);
     const source = openManual();
@@ -77,11 +87,7 @@ describe("PartUrlInput", () => {
   });
 
   it("deja el precio editable aunque venga del enlace", async () => {
-    stubFetch(() => ({
-      ok: true,
-      status: 200,
-      text: async () => PAGE,
-    }));
+    stubFetch(() => responseOf(PAGE));
 
     render(<PartUrlInput category="gpu" />);
     const source = openManual();
@@ -100,11 +106,7 @@ describe("PartUrlInput", () => {
   });
 
   it("usa la categoría de la caja aunque la lectura detecte otra", async () => {
-    stubFetch(() => ({
-      ok: true,
-      status: 200,
-      text: async () => PAGE,
-    }));
+    stubFetch(() => responseOf(PAGE));
 
     // La tienda devuelve una gráfica, pero el formulario vive en la caja de
     // placas base: manda la caja, no la categoría inferida.
@@ -129,11 +131,7 @@ describe("PartUrlInput", () => {
   });
 
   it("ofrece rellenar a mano cuando la tienda bloquea la lectura", async () => {
-    stubFetch(() => ({
-      ok: false,
-      status: 403,
-      text: async () => "<html>403</html>",
-    }));
+    stubFetch(() => responseOf("<html>403</html>", 403));
 
     render(<PartUrlInput category="gpu" />);
     const source = openManual();
@@ -264,7 +262,7 @@ describe("PartUrlInput", () => {
       "fetch",
       vi.fn(async () => {
         await gate;
-        return { ok: true, status: 200, text: async () => PAGE } as unknown as Response;
+        return responseOf(PAGE) as unknown as Response;
       }),
     );
 

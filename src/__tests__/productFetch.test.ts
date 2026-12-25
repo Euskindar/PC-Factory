@@ -36,12 +36,22 @@ const READER_JSON = {
   },
 };
 
-/** Respuesta mínima: solo lo que usa fetchProductDraft. */
+/** Cuerpo como ReadableStream, tal y como lo entrega un fetch real. */
+function streamOf(body: string) {
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode(body));
+      controller.close();
+    },
+  });
+}
+
+/** Respuesta mínima: solo lo que usa fetchProductDraft (cuerpo en stream). */
 function response(body: string, status = 200) {
   return {
     ok: status >= 200 && status < 300,
     status,
-    text: async () => body,
+    body: streamOf(body),
   } as unknown as Response;
 }
 
@@ -231,6 +241,37 @@ describe("fetchProductDraft", () => {
     if (outcome.status !== "error") return;
     expect(outcome.reason).toBe("bad-url");
     expect(calls).toHaveLength(0);
+  });
+
+  it("corta un payload enorme al límite y cancela el resto de la descarga", async () => {
+    // Cuerpo infinito (1 MB por trozo): sin tope, la lectura bufferizaría
+    // el payload entero; con tope, muere al superar MAX_BODY y cancela la
+    // conexión en vez de agotar el stream.
+    const encoder = new TextEncoder();
+    let pulls = 0;
+    let cancelled = false;
+    const endless = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulls += 1;
+        controller.enqueue(encoder.encode("x".repeat(1_000_000)));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    stubFetch((call) =>
+      isReader(call)
+        ? response("403", 403)
+        : ({ ok: true, status: 200, body: endless } as unknown as Response),
+    );
+
+    const outcome = await fetchProductDraft(URL_);
+
+    expect(outcome.status).toBe("error");
+    expect(cancelled).toBe(true);
+    // 6 trozos de 1 MB alcanzan MAX_BODY (6.000.000 caracteres); el stream
+    // infinito nunca se agota, así que la cota es la prueba del corte.
+    expect(pulls).toBeLessThan(10);
   });
 
   it("aborta a mitad de vuelo: resuelve con error y no lanza excepción", async () => {
