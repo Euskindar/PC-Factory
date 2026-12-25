@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { AnimatePresence, LazyMotion, domAnimation, m } from "framer-motion";
+import { useRegisterSW } from "virtual:pwa-register/react";
 import { CATEGORY_ORDER } from "./types";
 import { formatMoney, totalsByCurrency } from "./data/money";
 import { useBuildStore } from "./store/useBuildStore";
@@ -74,6 +75,14 @@ export default function App() {
       };
     }
   }, [toast, setToast]);
+
+  // Actualización del service worker: el plugin va en "prompt" y sin UI
+  // propia, así que el aviso vive en la pila de toasts y la recarga la
+  // decide el usuario; nunca se aplica una actualización sin confirmación.
+  const {
+    needRefresh: [swUpdate, setSwUpdate],
+    updateServiceWorker,
+  } = useRegisterSW();
 
   const filled = CATEGORY_ORDER.filter((c) => build[c]).length;
   // Agrupado por moneda: una build con piezas en € y en $ no se suma.
@@ -236,6 +245,42 @@ export default function App() {
                   className="pf-toast-close"
                   aria-label="Cerrar aviso"
                   onClick={() => setToast(null)}
+                >
+                  ×
+                </button>
+              </m.div>
+            )}
+
+            {/* Nueva versión del service worker: la recarga es manual */}
+            {swUpdate && (
+              <m.div
+                key="sw-update-toast"
+                className="pf-toast pf-toast-info"
+                role="status"
+                initial={{ opacity: 0, y: 24 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 24 }}
+                transition={{ duration: 0.3 }}
+              >
+                <span className="pf-toast-icon" aria-hidden="true">
+                  ⬇
+                </span>
+                <div className="pf-toast-body">
+                  <strong>Nueva versión disponible</strong>
+                  <span>Recarga para aplicar los últimos cambios.</span>
+                </div>
+                <button
+                  type="button"
+                  className="pf-toast-action"
+                  onClick={() => void updateServiceWorker()}
+                >
+                  Recargar
+                </button>
+                <button
+                  type="button"
+                  className="pf-toast-close"
+                  aria-label="Cerrar aviso"
+                  onClick={() => setSwUpdate(false)}
                 >
                   ×
                 </button>
