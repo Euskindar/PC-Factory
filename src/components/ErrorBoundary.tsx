@@ -49,7 +49,15 @@ export class ErrorBoundary extends React.Component<Props, State> {
       // deshabilitado puede lanzar una excepción.
       useBuildStore.getState().clearUserData();
     } catch {
-      // Se recarga igualmente: el estado en memoria ya se intentó limpiar.
+      // clearUserData falló (storage deshabilitado, cuota, etc.):
+      // intentamos borrar la clave de persistencia a mano.
+      try {
+        localStorage.removeItem("pc-factory-build");
+      } catch {
+        // localStorage también bloqueado: no recargamos para evitar un
+        // bucle infinito (payload corrupto → recarga → mismo error).
+        return;
+      }
     }
     window.location.reload();
   };

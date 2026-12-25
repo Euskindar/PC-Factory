@@ -1,7 +1,11 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { afterEach, beforeEach, test, expect, vi } from "vitest";
 import { ErrorBoundary } from "../components/ErrorBoundary";
+import { useBuildStore } from "../store/useBuildStore";
+
+/** `localStorage` real de jsdom, para restaurarlo tras cada test que lo sustituye. */
+const realLocalStorage = globalThis.localStorage;
 
 /**
  * Pruebas del ErrorBoundary global:
@@ -10,10 +14,9 @@ import { ErrorBoundary } from "../components/ErrorBoundary";
  * - Un valor lanzado falsy (`throw ""`) también activa el fallback: la
  *   decisión se toma con el flag `hasError`, no con la veracidad del
  *   valor (un `if (error)` no lo habría capturado).
- *
- * No se prueban los botones ni el reload: `handleClearAndReload` depende
- * de `window.confirm` y `window.location.reload`, y `clearUserData`
- * persiste en localStorage.
+ * - El botón «Borrar build y piezas guardadas y recargar»: si clearUserData
+ *   lanza pero `localStorage.removeItem` funciona → reload; si ambos fallan
+ *   → sin reload (evita bucle infinito).
  */
 
 beforeEach(() => {
@@ -24,6 +27,13 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  // Restauramos `global.localStorage` (Object.defineProperty no se limpia solo).
+  Object.defineProperty(global, "localStorage", {
+    value: realLocalStorage,
+    writable: true,
+    configurable: true,
+  });
 });
 
 /** Hijo que lanza durante el render; el valor lanzado se pasa como prop. */
@@ -62,4 +72,90 @@ test("un hijo que lanza un valor falsy también muestra el fallback", () => {
 
   expect(screen.getByRole("alert")).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Algo ha fallado" })).toBeInTheDocument();
+});
+
+/**
+ * Pruebas del botón «Borrar build y piezas guardadas y recargar»:
+ * - clearUserData lanza + removeItem funciona → reload.
+ * - ambos fallan → sin reload (evita bucle infinito).
+ */
+
+test("clearUserData lanza pero localStorage.removeItem funciona → recarga", () => {
+  // `window.location.reload` es no configurable en jsdom; lo sustituimos
+  // con `vi.stubGlobal` para poder espionarlo.
+  const reloadSpy = vi.fn();
+  vi.stubGlobal("location", { reload: reloadSpy });
+
+  // `window.confirm` es no configurable en jsdom: se sustituye con `vi.stubGlobal`.
+  vi.stubGlobal("confirm", () => true);
+
+  const clearUserDataSpy = vi.fn(() => {
+    throw new Error("storage full");
+  });
+  vi.spyOn(useBuildStore, "getState").mockReturnValue({
+    clearUserData: clearUserDataSpy,
+  } as never);
+
+  // `localStorage` es un objeto nativo en jsdom: `vi.spyOn` no lo intercepta.
+  // Lo sustituimos con un objeto falso para poder espionar `removeItem`.
+  const removeItemSpy = vi.fn(() => {});
+  Object.defineProperty(global, "localStorage", {
+    value: { removeItem: removeItemSpy },
+    writable: true,
+    configurable: true,
+  });
+
+  render(
+    <ErrorBoundary>
+      <ThrowingChild throwValue={new Error("boom")} />
+    </ErrorBoundary>,
+  );
+
+  const button = screen.getByRole("button", { name: /Borrar build y piezas guardadas y recargar/ });
+  fireEvent.click(button);
+
+  // El usuario confirma con window.confirm (mock implícito = true).
+  expect(clearUserDataSpy).toHaveBeenCalled();
+  expect(removeItemSpy).toHaveBeenCalledWith("pc-factory-build");
+  expect(reloadSpy).toHaveBeenCalled();
+});
+
+test("clearUserData y localStorage.removeItem ambos fallan → sin recarga", () => {
+  const reloadSpy = vi.fn();
+  vi.stubGlobal("location", { reload: reloadSpy });
+
+  // `window.confirm` es no configurable en jsdom: se sustituye con `vi.stubGlobal`.
+  vi.stubGlobal("confirm", () => true);
+
+  const clearUserDataSpy = vi.fn(() => {
+    throw new Error("storage full");
+  });
+  vi.spyOn(useBuildStore, "getState").mockReturnValue({
+    clearUserData: clearUserDataSpy,
+  } as never);
+
+  // `localStorage` es un objeto nativo en jsdom: lo sustituimos con un objeto
+  // falso que lanza al llamar a `removeItem`.
+  const removeItemThrow = vi.fn(() => {
+    throw new Error("storage disabled");
+  });
+  Object.defineProperty(global, "localStorage", {
+    value: { removeItem: removeItemThrow },
+    writable: true,
+    configurable: true,
+  });
+
+  render(
+    <ErrorBoundary>
+      <ThrowingChild throwValue={new Error("boom")} />
+    </ErrorBoundary>,
+  );
+
+  const button = screen.getByRole("button", { name: /Borrar build y piezas guardadas y recargar/ });
+  fireEvent.click(button);
+
+  expect(clearUserDataSpy).toHaveBeenCalled();
+  expect(window.localStorage.removeItem).toHaveBeenCalledWith("pc-factory-build");
+  // No hay recarga: bucle evitado.
+  expect(reloadSpy).not.toHaveBeenCalled();
 });
