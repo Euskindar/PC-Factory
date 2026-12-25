@@ -47,6 +47,9 @@ export interface UrlCacheEntry {
   fetchedAt: string;
 }
 
+/** TTL de la caché de extracción (24 h): más allá no se devuelve ni se conserva. */
+const URL_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+
 export interface BuildState {
   build: BuildSelection;
   /** Piezas añadidas por enlace, fuera del catálogo. */
@@ -589,19 +592,28 @@ export const useBuildStore = create<BuildState>()(
         }),
 
       cacheUrl: (url, entry) =>
-        set((state) => ({
-          ...state,
-          urlCache: {
-            ...state.urlCache,
-            [url]: { ...entry, fetchedAt: new Date().toISOString() },
-          },
-        })),
+        set((state) => {
+          const now = Date.now();
+          const urlCache: Record<string, UrlCacheEntry> = {};
+          // Purga las expiradas: la caché es solo de sesión, pero sin
+          // purgar crecería sin límite en una sesión larga. Una fecha no
+          // parseable da NaN, que no pasa la comparación y también cae.
+          for (const [cachedUrl, cached] of Object.entries(state.urlCache)) {
+            const age = now - new Date(cached.fetchedAt).getTime();
+            if (age < URL_CACHE_TTL_MS) urlCache[cachedUrl] = cached;
+          }
+          urlCache[url] = { ...entry, fetchedAt: new Date().toISOString() };
+          // Solo el campo modificado: `set` ya fusiona el parcial, y
+          // despachar `...state` era redundante (y reescribía campos
+          // ajenos con la copia del momento).
+          return { urlCache };
+        }),
 
       getCachedUrl: (url): UrlCacheEntry | null => {
         const entry = get().urlCache[url];
         if (!entry) return null;
         const age = Date.now() - new Date(entry.fetchedAt).getTime();
-        return age < 24 * 60 * 60 * 1000 ? entry : null;
+        return age < URL_CACHE_TTL_MS ? entry : null;
       },
     }),
     {

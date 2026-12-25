@@ -526,6 +526,38 @@ describe("urlCache — TTL 24h", () => {
 
     expect(useBuildStore.getState().getCachedUrl(url)).not.toBeNull();
   });
+
+  it("al cachear una URL nueva purga las entradas expiradas", () => {
+    const entry: Omit<UrlCacheEntry, "fetchedAt"> = {
+      title: "Test Product",
+      price: 1699.95,
+      currency: "EUR",
+      store: "coolmod.com",
+      category: "gpu",
+      raw: "1.699,95 €",
+    };
+
+    useBuildStore.getState().cacheUrl("https://example.com/vieja", entry);
+
+    // Se atrasa la entrada 25 h y se cachea una URL nueva: la purga debe
+    // tirar la expirada y conservar la vigente.
+    const state = useBuildStore.getState();
+    const cache = { ...state.urlCache };
+    const vieja = cache["https://example.com/vieja"];
+    if (vieja) {
+      cache["https://example.com/vieja"] = {
+        ...vieja,
+        fetchedAt: new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString(),
+      };
+    }
+    useBuildStore.setState({ urlCache: cache });
+
+    useBuildStore.getState().cacheUrl("https://example.com/nueva", entry);
+
+    const { urlCache } = useBuildStore.getState();
+    expect(Object.keys(urlCache)).toEqual(["https://example.com/nueva"]);
+    expect(urlCache["https://example.com/vieja"]).toBeUndefined();
+  });
 });
 
 // ─── Integración: custom part + compatibilidad con build existente ──────────
