@@ -458,7 +458,7 @@ function CategoryPickerPanel({ category }: { category: PartCategory }) {
             return (
               <Fragment key={part.id}>
                 {i > 0 && issues.length > 0 && visibleOptions[i - 1].issues.length === 0 && (
-                  <li className="pf-option-divider" role="separator" aria-hidden="true">
+                  <li className="pf-option-divider" role="separator">
                     Incompatibles con tu build
                   </li>
                 )}
@@ -528,7 +528,12 @@ function OptionRow({
         type="button"
         className="pf-option-hit"
         disabled={incompatible}
-        aria-label={`Seleccionar ${part.name}`}
+        aria-label={
+          incompatible
+            ? `Seleccionar ${part.name}, incompatible: ${issues[0]}`
+            : `Seleccionar ${part.name}`
+        }
+        aria-pressed={isSelected}
         onClick={() => onPick(part)}
       >
         <div className="pf-option-thumb">
@@ -612,7 +617,12 @@ function CustomPartRow({
         type="button"
         className="pf-option-hit"
         disabled={incompatible}
-        aria-label={`Seleccionar ${part.name}`}
+        aria-label={
+          incompatible
+            ? `Seleccionar ${part.name}, incompatible: ${issues[0]}`
+            : `Seleccionar ${part.name}`
+        }
+        aria-pressed={isSelected}
         onClick={() => onPick(part)}
       >
         <div className="pf-option-thumb">
