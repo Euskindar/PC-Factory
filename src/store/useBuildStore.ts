@@ -378,6 +378,33 @@ function isValidCustomPart(part: Partial<Part>): part is Part {
     }
     if (source.priceText !== undefined && typeof source.priceText !== "string") return false;
   }
+  // Campos numéricos opcionales (cores, threads, tdp, cpuIndex, vram, length,
+  // gpuIndex, cpuGameIndex, wattage, maxGpuLength, maxCoolerHeight, tdpRating,
+  // height): si están presentes, deben ser número finito no negativo; si el
+  // valor persistido es un string (p. ej. "170"), la concatenación en
+  // `estimateTotalDraw` produce basura ("1707555 W"). Se descarta la pieza
+  // entera, coherente con el resto del saneado.
+  const NUMERIC_OPTIONAL_KEYS = new Set([
+    "cores",
+    "threads",
+    "tdp",
+    "cpuIndex",
+    "cpuGameIndex",
+    "vram",
+    "length",
+    "gpuIndex",
+    "wattage",
+    "maxGpuLength",
+    "maxCoolerHeight",
+    "tdpRating",
+    "height",
+  ]);
+  for (const key of NUMERIC_OPTIONAL_KEYS) {
+    const v = (part as Record<string, unknown>)[key];
+    if (v !== undefined && !(typeof v === "number" && Number.isFinite(v) && v >= 0)) {
+      return false;
+    }
+  }
   // Campos opcionales del comparador de precios: cualquier valor con forma
   // inválida descarta la pieza entera, coherente con el resto de opcionales.
   if (part.query !== undefined && (typeof part.query !== "string" || part.query.trim() === "")) {

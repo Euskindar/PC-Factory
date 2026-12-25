@@ -462,6 +462,28 @@ test("una pieza custom con released, currency, caseFormFactors o source corrupto
   expect(Object.keys(useBuildStore.getState().customParts)).toEqual(["custom-valida"]);
 });
 
+test("una pieza custom con tdp string se descarta (evita concatenación en estimateTotalDraw)", async () => {
+  // Un tdp:"120" persistido hace que `estimateTotalDraw` concatene strings
+  // → "120" + "75" + "55" = "1207555 W". Se descarta la pieza entera.
+  const useBuildStore = await freshStore({
+    version: 3,
+    state: {
+      customParts: {
+        "tdp-string": customFixture({ id: "tdp-string", tdp: "120" }),
+        "wattage-string": customFixture({ id: "wattage-string", wattage: "750" }),
+        "vram-string": customFixture({ id: "vram-string", vram: "8192" }),
+        "cores-string": customFixture({ id: "cores-string", cores: "16" }),
+        "tdp-negative": customFixture({ id: "tdp-negative", tdp: -5 }),
+        "tdp-nan": customFixture({ id: "tdp-nan", tdp: NaN }),
+        valida: customFixture({ id: "custom-valida", tdp: 120, cores: 16 }),
+      },
+    },
+  });
+
+  const keys = Object.keys(useBuildStore.getState().customParts);
+  expect(keys).toEqual(["custom-valida"]);
+});
+
 test("un override no se aplica a un id que colisiona con Object.prototype", async () => {
   // `priceOverrides["toString"]` sin propiedad propia resuelve a
   // `Object.prototype.toString` (una función): sin `Object.hasOwn` en
