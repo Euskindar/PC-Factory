@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { BuildSelection } from "../types";
 import { buildProgress } from "../data/compatibility";
 import { formatMoney, totalsByCurrency } from "../data/money";
@@ -27,7 +28,11 @@ export function SummarySidebar({ build }: SummarySidebarProps) {
   // Una línea por moneda: una build con piezas en € y $ no inventa cambio.
   const totals = totalsByCurrency(build, assemblyService);
 
+  // Guarda la exportación activa para evitar doble clic → dos descargas.
+  const [exporting, setExporting] = useState(false);
+
   const handleDownload = async () => {
+    if (exporting) return; // concurrencia: no arrancar una segunda descarga.
     if (!complete) {
       setToast({
         kind: "error",
@@ -37,6 +42,7 @@ export function SummarySidebar({ build }: SummarySidebarProps) {
       });
       return;
     }
+    setExporting(true);
     try {
       // jspdf se descarga bajo demanda: solo al exportar, no en el chunk inicial.
       const { exportBuildPdf } = await import("../data/pdf");
@@ -49,6 +55,8 @@ export function SummarySidebar({ build }: SummarySidebarProps) {
             ? `Error al generar el PDF: ${err.message}`
             : "Error inesperado al generar el PDF.",
       });
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -71,6 +79,7 @@ export function SummarySidebar({ build }: SummarySidebarProps) {
           className={`pf-summary-pdf ${complete ? "" : "pf-summary-pdf-off"}`}
           onClick={handleDownload}
           aria-disabled={!complete}
+          aria-busy={exporting}
           aria-describedby={complete ? undefined : "pf-pdf-hint"}
           title={complete ? "Descargar PDF" : "Completa la build para descargar"}
         >
