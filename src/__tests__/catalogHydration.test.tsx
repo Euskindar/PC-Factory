@@ -41,15 +41,18 @@ vi.mock("../data/tpu", () => ({
 }));
 
 async function freshStore(storagePayload?: unknown): Promise<FreshStoreResult> {
+  vi.resetModules();
+  // Igual que en persistence.test.tsx: debouncedStorage se importa antes
+  // de sembrar para invalidar los timers pendientes del test anterior.
+  await import("../store/debouncedStorage");
   localStorage.clear();
   if (storagePayload !== undefined) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(storagePayload));
   }
-  vi.resetModules();
   const repoMod = await import("../data/repository");
   const storeMod = await import("../store/useBuildStore");
-  // Tras el reset, esta import resuelve la misma instancia que usa el
-  // store: su `flush` vuelca la escritura pendiente de ese store.
+  // Misma copia que acaba de importarse: su `flush` vuelca la escritura
+  // pendiente de este store.
   const storageMod = await import("../store/debouncedStorage");
   return { ...repoMod, ...storeMod, ...storageMod };
 }

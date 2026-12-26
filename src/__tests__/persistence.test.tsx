@@ -43,17 +43,23 @@ async function freshStore(
   storagePayload?: unknown,
   beforeStoreImport?: (repoMod: RepoModule) => void | Promise<void>,
 ): Promise<FreshStoreResult> {
+  vi.resetModules();
+  // Importar debouncedStorage ANTES de sembrar localStorage: avanza el
+  // contador de instancia global, así los timers pendientes del test
+  // anterior (aún no obsoletos) descartan su escritura en vez de volcar
+  // payload viejo encima del recién sembrado durante los `await` previos
+  // a la importación del store (flake en CI).
+  await import("../store/debouncedStorage");
   localStorage.clear();
   if (storagePayload !== undefined) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(storagePayload));
   }
-  vi.resetModules();
   const repoMod = await import("../data/repository");
   if (beforeStoreImport) await beforeStoreImport(repoMod);
   const storeMod = await import("../store/useBuildStore");
   const appMod = await import("../App");
-  // Tras el reset, esta import resuelve la misma instancia que usa el
-  // store: su `flush` vuelca la escritura pendiente de ese store.
+  // Misma copia que acaba de importarse: su `flush` vuelca la escritura
+  // pendiente de este store.
   const storageMod = await import("../store/debouncedStorage");
   return {
     ...repoMod,

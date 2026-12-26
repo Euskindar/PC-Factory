@@ -15,11 +15,14 @@ import type { Part } from "../types";
 const STORAGE_KEY = "pc-factory-build";
 
 async function freshStore(storagePayload?: unknown) {
+  vi.resetModules();
+  // Igual que en persistence.test.tsx: debouncedStorage se importa antes
+  // de sembrar para invalidar los timers pendientes del test anterior.
+  await import("../store/debouncedStorage");
   localStorage.clear();
   if (storagePayload !== undefined) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(storagePayload));
   }
-  vi.resetModules();
   const { useBuildStore } = await import("../store/useBuildStore");
   return useBuildStore;
 }
