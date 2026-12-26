@@ -123,9 +123,11 @@ runner_ok() {
   # La barra final se quita UNA vez, antes del case: sin ella una baseURL
   # con /v1/ (común en configs de proveedores) no casaba con */v1 y caía
   # en la rama *, duplicando el prefijo (http://host/v1/v1/models).
-  # URL vacía (override explícito sin resolución propia: el CLI aplica su
-  # propia config con --model) => no hay endpoint que probearear.
-  [ -n "$OCR_LLM_URL" ] || return 0
+  # URL vacía o ausente (override explícito sin resolución propia: el CLI
+  # aplica su propia config con --model) => no hay endpoint que probar. Se
+  # lee con :- porque la vacía ya no se exporta: se quita del entorno y,
+  # con set -u, cualquier referencia directa reventaría (OCR p19).
+  [ -n "${OCR_LLM_URL:-}" ] || return 0
   _models_url="${OCR_LLM_URL%/}"
   case "$_models_url" in
     */v1) _models_url="${_models_url%/v1}/models" ;;
@@ -318,7 +320,17 @@ fi
 if [ -n "$ocr_home" ]; then
   export OCR_HOME="$ocr_home"
 fi
-export OCR_LLM_URL OCR_LLM_MODEL OCR_LLM_TIMEOUT
+# La URL vacía no se exporta: algunos CLIs distinguen "variable ausente" de
+# "variable vacía" (p. ej. process.env.OCR_LLM_URL ?? configUrl) y tratarían
+# "" como base URL válida. Con override de modelo la resolución se omite a
+# propósito y la URL queda vacía; se quita del entorno (mismo patrón que
+# OCR_LLM_TOKEN más abajo) para que el CLI aplique su propia config.
+if [ -n "$OCR_LLM_URL" ]; then
+  export OCR_LLM_URL
+else
+  unset OCR_LLM_URL
+fi
+export OCR_LLM_MODEL OCR_LLM_TIMEOUT
 # Token: con la config aislada (OCR_HOME) la credencial viaja dentro del
 # config, así que un OCR_LLM_TOKEN heredado del shell (posiblemente obsoleto)
 # se expunge: si no, un CLI que ignorase OCR_HOME acabaría autenticando con
