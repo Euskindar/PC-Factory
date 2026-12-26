@@ -119,11 +119,14 @@ runner_ok() {
       abort "entorno no soportado por el gate OCR ($(uname -s))"
       ;;
   esac
-  # Conectividad del endpoint LLM activo (la baseURL puede venir con /v1)
-  _models_url="$OCR_LLM_URL"
+  # Conectividad del endpoint LLM activo (la baseURL puede venir con /v1).
+  # La barra final se quita UNA vez, antes del case: sin ella una baseURL
+  # con /v1/ (común en configs de proveedores) no casaba con */v1 y caía
+  # en la rama *, duplicando el prefijo (http://host/v1/v1/models).
+  _models_url="${OCR_LLM_URL%/}"
   case "$_models_url" in
     */v1) _models_url="${_models_url%/v1}/models" ;;
-    *)    _models_url="${_models_url%/}/v1/models" ;;
+    *)    _models_url="${_models_url}/v1/models" ;;
   esac
   curl -s --max-time 10 -o /dev/null "$_models_url" \
     || abort "endpoint LLM $OCR_LLM_URL no accesible; revisa el modelo activo (OpenCode/router) o ajusta OCR_LLM_URL"
