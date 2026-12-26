@@ -136,20 +136,48 @@ function isPricedOffer(offer: StoreOffer | undefined): offer is StoreOffer {
 }
 
 /**
+ * Ofertas con precio en la moneda de la pieza, en el orden de `STORES`.
+ * Fuente única de la regla «compiten solo las ofertas con precio en la
+ * moneda de la pieza» (no se convierte nada): de aquí derivan tanto el
+ * precio de referencia (`cheapestOffer`) como la insignia `best` de
+ * `storeLinks`, así ninguna de las dos puede divergir de la otra si la
+ * regla cambia (desempate, frescura, etc.).
+ */
+function pricedOffersInPieceCurrency(
+  part: Part,
+): Array<{ store: StoreId; offer: StoreOffer }> {
+  const currency = partCurrency(part);
+  const priced: Array<{ store: StoreId; offer: StoreOffer }> = [];
+  for (const store of STORES) {
+    const offer = part.offers?.[store.id];
+    if (!isPricedOffer(offer)) continue;
+    if (offerCurrency(part, offer) !== currency) continue;
+    priced.push({ store: store.id, offer });
+  }
+  return priced;
+}
+
+/**
+ * La más barata de `priced`. El desempate lo resuelve el orden de entrada
+ * (comparación estricta `<`), que es el orden de `STORES`.
+ */
+function cheapestOf(
+  priced: Array<{ store: StoreId; offer: StoreOffer }>,
+): { store: StoreId; offer: StoreOffer } | undefined {
+  let best: { store: StoreId; offer: StoreOffer } | undefined;
+  for (const item of priced) {
+    if (!best || item.offer.price < best.offer.price) best = item;
+  }
+  return best;
+}
+
+/**
  * Oferta más barata en la moneda de la pieza. Las ofertas en otra moneda no
  * compiten (no se convierte nada) y los empates se resuelven por el orden de
  * `STORES`.
  */
 function cheapestOffer(part: Part): { store: StoreId; offer: StoreOffer } | undefined {
-  const currency = partCurrency(part);
-  let best: { store: StoreId; offer: StoreOffer } | undefined;
-  for (const store of STORES) {
-    const offer = part.offers?.[store.id];
-    if (!isPricedOffer(offer)) continue;
-    if (offerCurrency(part, offer) !== currency) continue;
-    if (!best || offer.price < best.offer.price) best = { store: store.id, offer };
-  }
-  return best;
+  return cheapestOf(pricedOffersInPieceCurrency(part));
 }
 
 /** Precio de la oferta más barata en la moneda de la pieza, o `undefined`. */
@@ -263,27 +291,18 @@ export interface StoreLink {
  * precio; por último las búsquedas (en el orden de `STORES`).
  */
 export function storeLinks(part: Part): StoreLink[] {
-  const pieceCurrency = partCurrency(part);
   const query = part.query?.trim() || part.name;
   const sourceLink = part.source ? httpLink(part.source.url) : undefined;
   const sourceUrl = sourceLink?.url;
   const sourceId =
     sourceLink && part.source ? sourceStoreId(part.source, sourceLink.host) : undefined;
 
-  const pricedInPieceCurrency: Array<{ store: StoreId; price: number }> = [];
-  for (const store of STORES) {
-    const offer = part.offers?.[store.id];
-    if (!isPricedOffer(offer)) continue;
-    if (offerCurrency(part, offer) === pieceCurrency) {
-      pricedInPieceCurrency.push({ store: store.id, price: offer.price });
-    }
-  }
-  let bestStore: StoreId | undefined;
-  if (pricedInPieceCurrency.length >= 2) {
-    bestStore = pricedInPieceCurrency.reduce((lowest, item) =>
-      item.price < lowest.price ? item : lowest,
-    ).store;
-  }
+  // La insignia `best` sale de la misma selección que el precio de
+  // referencia (cheapestOffer): solo se marca si hay al menos dos ofertas
+  // con precio en la moneda de la pieza (como Tukaram), y señala la misma
+  // tienda que imprime el precio.
+  const pricedOffers = pricedOffersInPieceCurrency(part);
+  const bestStore = pricedOffers.length >= 2 ? cheapestOf(pricedOffers)?.store : undefined;
 
   const links: StoreLink[] = STORES.map((store) => {
     const offer = part.offers?.[store.id];
