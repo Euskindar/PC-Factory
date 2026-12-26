@@ -123,6 +123,9 @@ runner_ok() {
   # La barra final se quita UNA vez, antes del case: sin ella una baseURL
   # con /v1/ (común en configs de proveedores) no casaba con */v1 y caía
   # en la rama *, duplicando el prefijo (http://host/v1/v1/models).
+  # URL vacía (override explícito sin resolución propia: el CLI aplica su
+  # propia config con --model) => no hay endpoint que probearear.
+  [ -n "$OCR_LLM_URL" ] || return 0
   _models_url="${OCR_LLM_URL%/}"
   case "$_models_url" in
     */v1) _models_url="${_models_url%/v1}/models" ;;
@@ -296,9 +299,17 @@ if [ -z "$OCR_MODEL_OVERRIDE" ] && [ -z "$ocr_model" ]; then
   # dry-run y del escape OCR_SKIP=1, solo si de verdad se va a revisar.
   echo "pre-push: aviso, no pude resolver el modelo activo (sin sesion/opencode.json de OpenCode ni config global de OCR)" >&2
 fi
-: "${OCR_LLM_URL:=${ocr_url:-http://localhost:8081}}"
+: "${OCR_LLM_URL:=${ocr_url:-}}"
 : "${OCR_LLM_TOKEN:=${ocr_token:-}}"
 : "${OCR_LLM_MODEL:=${ocr_model:-}}"
+if [ -z "$OCR_LLM_URL" ] && [ -z "$OCR_MODEL_OVERRIDE" ]; then
+  # Fallback histórico del router local: solo cuando no hay override y la
+  # resolución falló. Con OCR_LLM_MODEL override la resolución se omite a
+  # propósito (el CLI aplica su propia config con --model) y este fallback
+  # haría que runner_ok probease localhost:8081 — abort falso si no hay
+  # router ahí. Sin URL propia, runner_ok omite el probe de conectividad.
+  OCR_LLM_URL="http://localhost:8081"
+fi
 if [ -n "$ocr_home" ]; then
   export OCR_HOME="$ocr_home"
 fi
