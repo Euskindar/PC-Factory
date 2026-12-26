@@ -108,10 +108,9 @@ export function isValidStoreOffer(value: unknown): value is StoreOffer {
     return false;
   }
   if (offer.url !== undefined && !isValidHttpUrl(offer.url)) return false;
-  if (
-    offer.currency !== undefined &&
-    (typeof offer.currency !== "string" || !ISO_CURRENCY.test(offer.currency))
-  ) {
+  // La regla de divisa vive en isValidCurrency (una sola fuente: la
+  // consume también el saneado de piezas custom en useBuildStore).
+  if (offer.currency !== undefined && !isValidCurrency(offer.currency)) {
     return false;
   }
   if (offer.checkedAt !== undefined && !isValidIsoDate(offer.checkedAt)) return false;
