@@ -618,7 +618,6 @@ function readOpenGraph(doc: Document) {
   return {
     title: meta("og:title"),
     image: meta("og:image"),
-    isProduct: (meta("og:type") ?? "").toLowerCase() === "product",
     candidates,
   };
 }
