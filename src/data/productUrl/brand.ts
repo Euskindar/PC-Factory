@@ -36,6 +36,7 @@ const BRANDS: Array<[display: string, pattern: RegExp]> = [
   ["SanDisk", /\bsandisk\b/i],
   ["Lexar", /\blexar\b/i],
   ["Kioxia", /\bkioxia\b/i],
+  ["Toshiba", /\btoshiba\b/i],
   ["Seasonic", /\bseasonic\b/i],
   ["be quiet!", /\bbe\s?quiet\b/i],
   ["Thermaltake", /\bthermaltake\b|\btoughpower\b/i],

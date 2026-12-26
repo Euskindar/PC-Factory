@@ -1,3 +1,4 @@
+import { detectBrand } from "./brand";
 import { inferCategory } from "./category";
 import { detectCurrency, parsePrice, rankCandidates } from "./price";
 import type { PriceCandidate, ProductDraft } from "./types";
@@ -71,7 +72,7 @@ export function extractProduct(html: string, rawUrl: string): ProductDraft | nul
   if (!title) title = cleanText(doc.querySelector("h1")?.textContent ?? "");
   if (!title) title = cleanText(doc.title);
 
-  if (!brand) brand = brandFromTitle(title);
+  if (!brand) brand = detectBrand(title);
 
   candidates.push(...microdataCandidates(doc));
   if (isAmazon(url.hostname)) candidates.push(...amazonCandidates(source));
@@ -179,7 +180,7 @@ export function extractJinaProduct(data: unknown, rawUrl: string): ProductDraft 
     currency: best?.currency ?? detectCurrency(best?.raw),
     priceText: best?.raw,
     imageUrl: normalizeImageUrl(imageRaw, url),
-    brand: brandFromTitle(rawTitle),
+    brand: detectBrand(rawTitle),
     category: inferCategory([rawTitle, description].join(" ")),
     candidates: ranked,
   };
@@ -703,46 +704,6 @@ function heuristicCandidates(html: string): PriceCandidate[] {
 
 // ── Texto ───────────────────────────────────────────────────────────
 
-const KNOWN_BRANDS = [
-  "amd",
-  "intel",
-  "nvidia",
-  "asus",
-  "msi",
-  "gigabyte",
-  "asrock",
-  "evga",
-  "zotac",
-  "sapphire",
-  "powercolor",
-  "xfx",
-  "pny",
-  "palit",
-  "gainward",
-  "inno3d",
-  "corsair",
-  "g.skill",
-  "kingston",
-  "crucial",
-  "samsung",
-  "sandisk",
-  "western digital",
-  "wd",
-  "seagate",
-  "toshiba",
-  "seasonic",
-  "be quiet",
-  "thermaltake",
-  "lian li",
-  "nzxt",
-  "fractal",
-  "noctua",
-  "arctic",
-  "cooler master",
-  "deepcool",
-  "thermalright",
-];
-
 function readBrand(raw: unknown): string | undefined {
   if (typeof raw === "string") return cleanText(raw) || undefined;
   if (Array.isArray(raw)) {
@@ -754,11 +715,6 @@ function readBrand(raw: unknown): string | undefined {
   }
   if (isRecord(raw)) return asText(raw.name);
   return undefined;
-}
-
-function brandFromTitle(title: string): string | undefined {
-  const lower = title.toLowerCase();
-  return KNOWN_BRANDS.find((brand) => lower.includes(brand));
 }
 
 function readImage(raw: unknown): string | undefined {

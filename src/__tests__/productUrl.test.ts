@@ -175,6 +175,18 @@ describe("extractProduct", () => {
     expect(draft?.imageUrl).toBeUndefined();
   });
 
+  it("no detecta una marca dentro de un substring de otra palabra", () => {
+    const html = `<!doctype html><html><head><title>Newwd External Drive 2TB</title></head><body></body></html>`;
+    const draft = extractProduct(html, "https://www.tiendax.com/x");
+    expect(draft?.brand).toBeUndefined();
+  });
+
+  it("detecta la marca del título con límites de palabra (fallback sin JSON-LD)", () => {
+    const html = `<!doctype html><html><head><title>Gigabyte GeForce RTX 4080</title></head><body></body></html>`;
+    const draft = extractProduct(html, "https://www.tiendax.com/x");
+    expect(draft?.brand).toBe("Gigabyte");
+  });
+
   it("rechaza URLs que no son http(s)", () => {
     expect(extractProduct("<html></html>", "javascript:alert(1)")).toBeNull();
     expect(extractProduct("<html></html>", "no es una url")).toBeNull();
