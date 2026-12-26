@@ -284,10 +284,16 @@ if [ -n "$ocr_home" ]; then
   export OCR_HOME="$ocr_home"
 fi
 export OCR_LLM_URL OCR_LLM_MODEL OCR_LLM_TIMEOUT
-# El token solo se exporta si hay alguno: con la config aislada (OCR_HOME) la
-# credencial viaja dentro del config; un "dummy" engañaría a un CLI que ignore
-# OCR_HOME y acabara usando la config global.
-[ -n "$OCR_LLM_TOKEN" ] && export OCR_LLM_TOKEN
+# Token: con la config aislada (OCR_HOME) la credencial viaja dentro del
+# config, así que un OCR_LLM_TOKEN heredado del shell (posiblemente obsoleto)
+# se expunge: si no, un CLI que ignorase OCR_HOME acabaría autenticando con
+# la config global usando ese token viejo. Sin config aislada solo se exporta
+# si existe (nunca un "dummy").
+if [ -n "$ocr_home" ]; then
+  unset OCR_LLM_TOKEN
+elif [ -n "$OCR_LLM_TOKEN" ]; then
+  export OCR_LLM_TOKEN
+fi
 if [ "${OCR_HOOK_DRY_RUN:-0}" = "1" ]; then
   echo "pre-push [dry-run]: ocr review --from $from_sha --to $to_sha --timeout $OCR_REVIEW_TIMEOUT --effort $OCR_EFFORT --format json --output $OCR_REPORT_FILE (modelo $OCR_LLM_MODEL, fuente ${ocr_active_src:-config global}, shell timeout ${OCR_TIMEOUT}s)"
   exit 0
