@@ -599,9 +599,16 @@ export const useBuildStore = create<BuildState>()(
           const offer = offerPrice(part);
           const custom = state.customParts[part.id];
           if (custom && offer === undefined) {
+            // Sin oferta competitiva el precio vivo es el de la custom: un
+            // override residual (p. ej. de cuando la pieza aún tenía oferta)
+            // ganaría al nuevo precio manual vía `effectivePartPrice` al
+            // recargar, así que se purga (OCR p04).
+            const priceOverrides = { ...state.priceOverrides };
+            if (Object.hasOwn(priceOverrides, part.id)) delete priceOverrides[part.id];
             return {
               build,
               customParts: { ...state.customParts, [part.id]: { ...custom, price: rounded } },
+              priceOverrides,
               lastCleared: null,
             };
           }
