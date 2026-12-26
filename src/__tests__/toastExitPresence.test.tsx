@@ -1,8 +1,9 @@
-import { render, screen, within, fireEvent, act } from "@testing-library/react";
+import { render, screen, within, fireEvent, act, cleanup } from "@testing-library/react";
 import { test, expect, vi } from "vitest";
 import type * as ReactTypes from "react";
 import App from "../App";
 import { useBuildStore } from "../store/useBuildStore";
+import { cancel } from "../store/debouncedStorage";
 
 /**
  * Variante de `AnimatePresence` con salida animada real: como framer-motion,
@@ -52,16 +53,27 @@ vi.mock("framer-motion", async () => {
     exitingRef.current = exiting;
     const exitingSig = exiting.map((child) => String(child.key)).join("|");
 
-    // Arranca la salida de los hijos que acaban de quedar fuera.
+    // Arranca la salida de los que acaban de quedar fuera y cancela la de
+    // los que han vuelto a entrar mientras tanto.
     React.useEffect(() => {
+      for (const [key, timer] of timersRef.current) {
+        if (!exitingRef.current.some((child) => String(child.key) === key)) {
+          clearTimeout(timer);
+          timersRef.current.delete(key);
+        }
+      }
       for (const child of exitingRef.current) {
         const key = String(child.key);
         if (timersRef.current.has(key)) continue;
+        // La duración sale del `transition.duration` del propio toast, como
+        // en la animación real.
+        const transition = (child.props as { transition?: { duration?: number } }).transition;
+        const delay = (transition?.duration ?? 0.3) * 1000;
         const timer = setTimeout(() => {
           timersRef.current.delete(key);
           setRendered((current) => current.filter((item) => String(item.key) !== key));
           if (timersRef.current.size === 0) onExitCompleteRef.current?.();
-        }, 300);
+        }, delay);
         timersRef.current.set(key, timer);
       }
     }, [exitingSig]);
@@ -76,11 +88,19 @@ vi.mock("framer-motion", async () => {
 
     if (present !== diffed) {
       // Como framer-motion: al desaparecer un hijo se re-renderiza en el acto
-      // conservando los salientes montados (no llega a desmontarse, el foco
-      // no se mueve hasta que termina el exit).
+      // conservando los salientes montados en su posición original (no llega
+      // a desmontarse; el foco no se mueve hasta que termina el exit).
       const next = [...present];
+      let insertionIndex = 0;
+      let exitingCount = 0;
       for (const child of rendered) {
-        if (!presentKeys.includes(String(child.key))) next.push(child);
+        const presentIndex = presentKeys.indexOf(String(child.key));
+        if (presentIndex === -1) {
+          next.splice(insertionIndex++, 0, child);
+          exitingCount += 1;
+        } else {
+          insertionIndex = presentIndex + exitingCount + 1;
+        }
       }
       setRendered(next);
       setDiffed(present);
@@ -167,7 +187,12 @@ test("la pausa por foco se sostiene durante el exit y se libera al completarse",
     });
     expect(screen.queryByText(undoText)).not.toBeInTheDocument();
   } finally {
+    // Desmonta antes de resetear el estado (sin suscriptores no hay
+    // re-render fuera de act) y descarta la escritura que el reset acaba de
+    // encolar en debouncedStorage.
+    cleanup();
     useBuildStore.setState({ toast: null, lastCleared: null, clearedParts: [] });
+    cancel();
     vi.clearAllTimers();
     vi.useRealTimers();
   }
