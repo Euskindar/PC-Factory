@@ -188,7 +188,19 @@ export function offerPrice(part: Part): number | undefined {
   return cheapestOffer(part)?.offer.price;
 }
 
-/** Precio de referencia: oferta más barata si existe; si no, precio base. */
+/**
+ * Precio de referencia: la oferta más barata si existe; si no, el precio base.
+ *
+ * Política (decidida en la revisión de la serie v0.9.5): las ofertas manuales
+ * con `checkedAt` son autoritativas — una oferta más cara que la base NO se
+ * clampea con `Math.min(base, oferta)`. El clamp rompería el caso
+ * base-obsoleta-oferta-verdadera: el 990 Pro 2TB tenía una base histórica de
+ * 229 € frente a una oferta verificada de 468,31 €, y clampear habría
+ * mostrado el precio equivocado (así lo detectó el gate OCR, que corrigió la
+ * base en 9e22082). Los outliers los caza la revisión OCR en el push; la
+ * corrección se hace en los datos (catálogo/ofertas), no en el código.
+ * Ver docs/ocr-backlog.md.
+ */
 export function partReferencePrice(part: Part): number {
   return offerPrice(part) ?? part.price;
 }
