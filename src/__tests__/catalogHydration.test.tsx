@@ -4,6 +4,7 @@ import { CATALOG, getPartById } from "../data/catalog";
 import type { Part } from "../types";
 import type * as RepoModuleTypes from "../data/repository";
 import type * as StoreModuleTypes from "../store/useBuildStore";
+import type * as StorageModuleTypes from "../store/debouncedStorage";
 
 /**
  * Pruebas de la hidratación del catálogo (perf #3: render-first):
@@ -19,8 +20,9 @@ const STORAGE_KEY = "pc-factory-build";
 
 type RepoModule = typeof RepoModuleTypes;
 type StoreModule = typeof StoreModuleTypes;
+type StorageModule = typeof StorageModuleTypes;
 
-interface FreshStoreResult extends RepoModule, StoreModule {}
+interface FreshStoreResult extends RepoModule, StoreModule, StorageModule {}
 
 /** Mock controlado de la carga TPU: cada llamada deja sus resolve/reject
  *  accesibles para resolverla en el momento que decida cada test.
@@ -46,7 +48,10 @@ async function freshStore(storagePayload?: unknown): Promise<FreshStoreResult> {
   vi.resetModules();
   const repoMod = await import("../data/repository");
   const storeMod = await import("../store/useBuildStore");
-  return { ...repoMod, ...storeMod };
+  // Tras el reset, esta import resuelve la misma instancia que usa el
+  // store: su `flush` vuelca la escritura pendiente de ese store.
+  const storageMod = await import("../store/debouncedStorage");
+  return { ...repoMod, ...storeMod, ...storageMod };
 }
 
 const CUSTOM_GPU: Part = {
@@ -75,11 +80,12 @@ afterEach(() => {
 });
 
 test("catalogVersion arranca a 0 y no se persiste", async () => {
-  const { useBuildStore } = await freshStore();
+  const { useBuildStore, flush } = await freshStore();
   expect(useBuildStore.getState().catalogVersion).toBe(0);
 
   useBuildStore.getState().selectPart(getPartById("cpu-ryzen5-7600")!);
 
+  flush();
   const stored = JSON.parse(localStorage.getItem(STORAGE_KEY)!) as {
     state: Record<string, unknown>;
   };

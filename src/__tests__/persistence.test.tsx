@@ -18,17 +18,24 @@ import type { Part, PartCategory } from "../types";
  * el store (el persist de zustand hidrata de forma síncrona). App se
  * importa también después del reset: si se importara antes, quedaría
  * unido a otra instancia del store.
+ *
+ * Las escrituras a localStorage van debounced (`debouncedStorage`): los
+ * tests que lean el almacenamiento llaman a `flush` (devuelto por
+ * `freshStore`, de la misma instancia del store) para forzar la escritura
+ * sin esperar al timer.
  */
 
 const STORAGE_KEY = "pc-factory-build";
 
 import type * as RepoModuleTypes from "../data/repository";
 import type * as StoreModuleTypes from "../store/useBuildStore";
+import type * as StorageModuleTypes from "../store/debouncedStorage";
 
 type RepoModule = typeof RepoModuleTypes;
 type StoreModule = typeof StoreModuleTypes;
+type StorageModule = typeof StorageModuleTypes;
 
-interface FreshStoreResult extends RepoModule, StoreModule {
+interface FreshStoreResult extends RepoModule, StoreModule, StorageModule {
   App: ComponentType;
 }
 
@@ -45,9 +52,13 @@ async function freshStore(
   if (beforeStoreImport) await beforeStoreImport(repoMod);
   const storeMod = await import("../store/useBuildStore");
   const appMod = await import("../App");
+  // Tras el reset, esta import resuelve la misma instancia que usa el
+  // store: su `flush` vuelca la escritura pendiente de ese store.
+  const storageMod = await import("../store/debouncedStorage");
   return {
     ...repoMod,
     ...storeMod,
+    ...storageMod,
     App: appMod.default,
   };
 }
@@ -120,12 +131,13 @@ test("migra el formato legado (objetos completos) a ids usando el catálogo", as
 });
 
 test("solo persiste ids, nunca objetos completos", async () => {
-  const { useBuildStore } = await freshStore();
+  const { useBuildStore, flush } = await freshStore();
 
   const cpu = getPartById("cpu-ryzen5-7600");
   expect(cpu).toBeDefined();
   useBuildStore.getState().selectPart(cpu!);
 
+  flush();
   const storedRaw = localStorage.getItem(STORAGE_KEY);
   expect(storedRaw).not.toBeNull();
   const stored = JSON.parse(storedRaw!) as {
@@ -138,7 +150,7 @@ test("solo persiste ids, nunca objetos completos", async () => {
 });
 
 test("una pieza custom se persiste completa y se rehidrata", async () => {
-  const { useBuildStore } = await freshStore();
+  const { useBuildStore, flush } = await freshStore();
 
   const custom: Part = {
     id: "custom-demo",
@@ -161,6 +173,7 @@ test("una pieza custom se persiste completa y se rehidrata", async () => {
 
   useBuildStore.getState().addCustomPart(custom);
 
+  flush();
   const stored = JSON.parse(localStorage.getItem(STORAGE_KEY)!) as {
     version: number;
     state: { customParts: Record<string, Part>; buildIds: Record<string, string> };
@@ -241,12 +254,13 @@ test("rellena el socket de una pieza custom guardada antes de la deducción", as
 });
 
 test("el precio corregido de una pieza del catálogo se guarda y se rehidrata", async () => {
-  const { useBuildStore } = await freshStore();
+  const { useBuildStore, flush } = await freshStore();
   const cpu = getPartById("cpu-ryzen7-9800x3d")!;
   useBuildStore.getState().selectPart(cpu);
   useBuildStore.getState().setPartPrice(cpu, 399.95);
 
   expect(useBuildStore.getState().build.cpu?.price).toBe(399.95);
+  flush();
   const stored = JSON.parse(localStorage.getItem(STORAGE_KEY)!) as {
     version: number;
     state: { priceOverrides: Record<string, number> };
@@ -311,6 +325,7 @@ test("una pieza con ofertas se hidrata con la más barata y el override manda so
   expect(first.useBuildStore.getState().priceOverrides[part.id]).toBe(399);
   expect(first.useBuildStore.getState().build.cpu?.price).toBe(399);
 
+  first.flush();
   const stored = JSON.parse(localStorage.getItem(STORAGE_KEY)!) as {
     version: number;
     state: { buildIds: Record<string, string>; priceOverrides: Record<string, number> };
@@ -364,7 +379,7 @@ test("una pieza custom con ofertas editada a mano usa override sin tocar su prec
     },
   };
   const first = await freshStore(payload);
-  const { useBuildStore } = first;
+  const { useBuildStore, flush } = first;
   const custom = useBuildStore.getState().customParts["custom-oferta"];
 
   expect(useBuildStore.getState().build.cpu?.price).toBe(450);
@@ -376,6 +391,7 @@ test("una pieza custom con ofertas editada a mano usa override sin tocar su prec
   expect(useBuildStore.getState().build.cpu?.price).toBe(470);
   expect(useBuildStore.getState().customParts["custom-oferta"].price).toBe(500);
 
+  flush();
   const stored = JSON.parse(localStorage.getItem(STORAGE_KEY)!) as {
     version: number;
     state: { priceOverrides: Record<string, number> };

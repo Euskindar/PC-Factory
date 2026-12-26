@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { createJSONStorage, persist } from "zustand/middleware";
 import type { BuildIds, BuildSelection, Part, PartCategory } from "../types";
 import { CATEGORY_ORDER } from "../types";
 import { cleanseSelection } from "../data/compatibility";
@@ -15,6 +15,7 @@ import {
   offerPrice,
   priceOverrideFor,
 } from "../data/storeOffers";
+import { debouncedStorage } from "./debouncedStorage";
 
 /** Aviso temporal para el usuario (info/error). */
 export interface ToastState {
@@ -646,6 +647,10 @@ export const useBuildStore = create<BuildState>()(
     {
       name: "pc-factory-build",
       version: 3,
+      // Escritura diferida: los cambios se acumulan y se vuelcan ~200 ms
+      // después (arrastres, ediciones de precio seguidas). La lectura
+      // sigue siendo síncrona: `persist` hidrata el store al importarlo.
+      storage: createJSONStorage(() => debouncedStorage),
       migrate: migratePersistedState,
       partialize: (state) => ({
         // Solo se persisten los ids y las piezas custom (que no están en
