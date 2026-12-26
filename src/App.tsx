@@ -62,8 +62,10 @@ export default function App() {
   // de guardar un flag. Hacerlo así es a propósito: al cerrarse un toast
   // con el teclado (Enter/Espacio) el navegador no dispara blur sobre el
   // elemento eliminado y un flag quedaría colgado en true, bloqueando el
-  // autocierre para siempre; la comprobación en vivo se re-sincroniza sola
-  // cuando la pila cambia.
+  // autocierre para siempre. El tick también sube al completarse la salida
+  // animada de `AnimatePresence`: durante el `exit` (~300 ms) el botón con
+  // foco sigue montado y dentro de la pila, y al desmontarse no hay evento
+  // de foco que avise; el tick es la única señal de que ya se puede reanudar.
   const [focusTick, setFocusTick] = useState(0);
   const stackRef = useRef<HTMLDivElement | null>(null);
   // Firma de la pila: cualquier aparición/desaparición de un toast
@@ -191,7 +193,11 @@ export default function App() {
           onFocus={() => setFocusTick((n) => n + 1)}
           onBlur={() => setFocusTick((n) => n + 1)}
         >
-          <AnimatePresence>
+          <AnimatePresence
+            // La salida animada mantiene montado al hijo saliente ~300 ms;
+            // al terminar se re-comprueba la pausa por foco en vivo.
+            onExitComplete={() => setFocusTick((n) => n + 1)}
+          >
             {clearedParts.length > 0 && (
               <m.div
                 key="cleared-toast"
