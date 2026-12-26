@@ -63,7 +63,11 @@ function partSpec(part: Part): string {
  *   (ya resuelto por `withPrice` al montar la build) coincide con la
  *   referencia: un override manual que la desplazó manda y ya no se enlaza
  *   una oferta cuyo importe no es el que se imprime;
- * - si no, la pieza custom conserva la ficha de su origen.
+ * - si no, la pieza custom conserva la ficha de su origen. Aquí el enlace
+ *   denota procedencia (de dónde se sacó la pieza), NO la fuente del
+ *   precio impreso: con un override manual el importe de la tienda y el
+ *   que se imprime pueden diferir a propósito — la columna TIENDA indica
+ *   dónde se consiguió la pieza, no quién fijó su precio.
  */
 function purchaseLink(part: Part): { store: string; url: string } | undefined {
   if (part.price === partReferencePrice(part)) {
