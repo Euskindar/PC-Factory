@@ -349,6 +349,117 @@ test("descargar PDF con build incompleta avisa en toast", () => {
   expect(screen.getByText(/Completa la build primero: faltan 7 piezas/).closest(".pf-toast-stack")).not.toBeNull();
 });
 
+test("el puntero dentro de la pila pausa el autocierre y al salir se reanuda", () => {
+  vi.useFakeTimers();
+  try {
+    useBuildStore.setState({ toast: null, lastCleared: null, clearedParts: [] });
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: /Descargar PDF/ }));
+    const toastText = /Completa la build primero/;
+    expect(screen.getByText(toastText)).toBeInTheDocument();
+
+    const stack = document.querySelector(".pf-toast-stack")!;
+    // React sintetiza `onMouseEnter`/`onMouseLeave` desde mouseover/mouseout
+    // (son eventos directos, no delegados), así que se disparan esos.
+    fireEvent.mouseOver(stack);
+    // Pausado: el timer queda limpiado y no se repone.
+    act(() => {
+      vi.advanceTimersByTime(10_000);
+    });
+    expect(screen.getByText(toastText)).toBeInTheDocument();
+
+    // Al salir el puntero el intervalo arranca de nuevo completo (trade-off
+    // documentado en App.tsx): 4 s nuevas hasta el autocierre.
+    fireEvent.mouseOut(stack, { relatedTarget: document.body });
+    act(() => {
+      vi.advanceTimersByTime(4000);
+    });
+    expect(screen.queryByText(toastText)).not.toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("la pausa por foco se libera si el toast con foco se cierra con el teclado", () => {
+  vi.useFakeTimers();
+  try {
+    useBuildStore.setState({ toast: null, lastCleared: null, clearedParts: [] });
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: /Descargar PDF/ }));
+    const toastText = /Completa la build primero/;
+    const stack = document.querySelector(".pf-toast-stack") as HTMLElement;
+    const cerrar = within(stack).getByRole("button", { name: "Cerrar aviso" }) as HTMLElement;
+
+    // Foco dentro de la pila (teclado): el autocierre se suspende.
+    act(() => {
+      cerrar.focus();
+    });
+    act(() => {
+      vi.advanceTimersByTime(10_000);
+    });
+    expect(screen.getByText(toastText)).toBeInTheDocument();
+
+    // Cerrar desmonta el botón enfocado y el navegador no dispara blur
+    // sobre un elemento eliminado: la pausa se libera porque el efecto se
+    // re-ejecuta al cambiar la pila y re-comprueba el foco en vivo. Sin
+    // eso quedaría colgada y bloquearía el autocierre de los toasts
+    // futuros (regresión M1).
+    fireEvent.click(cerrar);
+    expect(screen.queryByText(toastText)).not.toBeInTheDocument();
+
+    // Un toast nuevo vuelve a autocerrarse con normalidad.
+    fireEvent.click(screen.getByRole("button", { name: /Descargar PDF/ }));
+    expect(screen.getByText(toastText)).toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(4000);
+    });
+    expect(screen.queryByText(toastText)).not.toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("el foco que se mueve dentro de la pila no reanuda el autocierre", () => {
+  vi.useFakeTimers();
+  try {
+    useBuildStore.setState({ toast: null, lastCleared: null, clearedParts: [] });
+    render(<App />);
+    openCategory("Procesador");
+    fireEvent.click(screen.getByRole("button", { name: "Seleccionar AMD Ryzen 7 9800X3D" }));
+    fireEvent.click(within(rail()).getByRole("button", { name: "Vaciar" }));
+
+    const stack = document.querySelector(".pf-toast-stack") as HTMLElement;
+    const deshacer = within(stack).getByRole("button", { name: "Deshacer" }) as HTMLElement;
+    const cerrar = within(stack).getByRole("button", { name: "Cerrar aviso" }) as HTMLElement;
+
+    // Foco en un botón del toast: pausa.
+    act(() => {
+      deshacer.focus();
+    });
+    // El foco pasa a otro botón del mismo toast: sigue dentro de la pila,
+    // la pausa se mantiene (8 s transcurridos y el toast sigue vivo).
+    act(() => {
+      cerrar.focus();
+    });
+    act(() => {
+      vi.advanceTimersByTime(8000);
+    });
+    expect(screen.getByText("Build vaciada")).toBeInTheDocument();
+
+    // El foco sale de la pila: se reanuda y el ciclo de 8 s arranca de
+    // nuevo completo.
+    act(() => {
+      cerrar.blur();
+    });
+    act(() => {
+      vi.advanceTimersByTime(8000);
+    });
+    expect(screen.queryByText("Build vaciada")).not.toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test("vaciar la build ofrece deshacer y restaura las piezas", () => {
   render(<App />);
 
