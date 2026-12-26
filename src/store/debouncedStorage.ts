@@ -24,6 +24,10 @@ const DEBOUNCE_MS = 200;
 // obsoleto y descarte su escritura en vez de volcar un payload viejo
 // sobre el localStorage de la instancia vigente.
 const INSTANCE_KEY = "__pcFactoryDebouncedStorageInstance";
+// Indirección del flush vigente: cada carga del módulo asigna aquí su
+// `flush` para que los listeners (registrados una sola vez) invoquen
+// siempre el de la instancia más reciente.
+const FLUSH_KEY = "__pcFactoryDebouncedStorageFlush";
 const globals = globalThis as Record<string, unknown>;
 // Contador monótono: cada copia nueva del módulo (tests con
 // `vi.resetModules`) obtiene un id propio; al registrarse, las copias
@@ -83,6 +87,9 @@ export function flush(): void {
   }
 }
 
+// Esta copia pasa a ser la flush vigente para los listeners de unload.
+globals[FLUSH_KEY] = flush;
+
 /** Descarta la escritura pendiente sin volcarla (p. ej. entre tests). */
 export function cancel(): void {
   if (pendingTimer) {
@@ -98,18 +105,26 @@ export function cancel(): void {
  * Se llama en la inicialización del módulo para que el flush ocurra
  * antes de que la pestaña se cierre. El guard en globalThis evita
  * duplicar listeners cuando los tests resetean módulos: el documento
- * sobrevive entre resets y cada copia volvería a registrarse.
+ * sobrevive entre resets y cada copia volvería a registrarse. Los
+ * listeners NO capturan el `flush` léxico de esta copia: lo invocan a
+ * través de la indirección global, que cada carga de módulo actualiza
+ * al suyo; si capturaran la primera copia, tras un reset ese flush sería
+ * no-op (`isStale`) y el de la instancia vigente no correría al cerrar.
  */
 function registerFlushOnUnload(): void {
   if (globals.__pcFactoryFlushRegistered) return;
   globals.__pcFactoryFlushRegistered = true;
+  const invokeCurrentFlush = (): void => {
+    const current = globals[FLUSH_KEY];
+    if (typeof current === "function") (current as () => void)();
+  };
   // `pagehide` es el evento estándar para "el usuario está abandonando la
   // página". `visibilitychange` cubre los casos donde `pagehide` no se
   // dispara (p. ej. algunas versiones de Chrome/Edge con navegación por
   // historial).
-  document.addEventListener("pagehide", flush);
+  document.addEventListener("pagehide", invokeCurrentFlush);
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") flush();
+    if (document.visibilityState === "hidden") invokeCurrentFlush();
   });
 }
 
