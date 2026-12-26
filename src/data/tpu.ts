@@ -147,7 +147,7 @@ function estimateSsdPrice(capacityGB: number, seqReadMbs: number): number {
   return Math.round(base / 5) * 5;
 }
 
-function brandAccent(brand: string, category: PartCategory): string {
+function brandAccent(brand: string): string {
   const b = brand.toLowerCase();
   if (b.includes("intel")) return "#2e7df6";
   if (b.includes("amd") || b.includes("radeon")) return "#e0523a";
@@ -155,8 +155,9 @@ function brandAccent(brand: string, category: PartCategory): string {
   if (b.includes("samsung")) return "#2d7ff9";
   if (b.includes("western") || b.includes("wd")) return "#1a73e8";
   if (b.includes("crucial") || b.includes("micron")) return "#4f8cff";
-  if (category === "storage") return "#9aa0a8";
-  if (category === "gpu") return "#9aa0a8";
+  // Gris neutro: cuando la paleta se unificó, los fallbacks por categoría
+  // (storage, gpu y resto) devolvieron el mismo valor, así que el
+  // parámetro `category` quedó muerto y se retiró de la firma.
   return "#9aa0a8";
 }
 
@@ -273,7 +274,7 @@ export function mapCpu(c: TpuCpu): Part | null {
     brand: c.manufacturer,
     price: estimateCpuPrice(c.cores, c.threads),
     image: c.manufacturer.toLowerCase().includes("intel") ? "intel" : "amd",
-    accent: brandAccent(c.manufacturer, "cpu"),
+    accent: brandAccent(c.manufacturer),
     highlights: [`${c.cores} núcleos · ${c.threads} hilos`, `${socket} · ${c.tdpW}W`],
     socket,
     cores: c.cores,
@@ -306,7 +307,7 @@ export function mapGpu(g: TpuGpu): Part | null {
     brand: g.manufacturer,
     price: estimateGpuPrice(tdp, vramGb ?? 8, gpuIndex),
     image: brandKey,
-    accent: brandAccent(g.manufacturer, "gpu"),
+    accent: brandAccent(g.manufacturer),
     highlights: [
       `${vramGb ?? "?"} GB ${g.memType ?? ""}`.trim(),
       `${g.length ? `${g.length} mm · ` : ""}${tdp}W TDP`,
@@ -338,7 +339,7 @@ export function mapSsd(s: TpuSsd): Part | null {
         : /crucial|micron/i.test(s.manufacturer)
           ? "crucial"
           : s.manufacturer.toLowerCase().replace(/\s+/g, ""),
-    accent: brandAccent(s.manufacturer, "storage"),
+    accent: brandAccent(s.manufacturer),
     highlights: [
       `${iface} · ${capacity}`,
       s.seqReadMbs ? `Lectura ${s.seqReadMbs} MB/s` : (s.formFactor ?? "SSD"),
