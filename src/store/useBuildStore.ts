@@ -486,14 +486,20 @@ export const useBuildStore = create<BuildState>()(
       toast: null,
       catalogVersion: 0,
 
+      // Invariante: todo mutador que cambia `build` invalida `lastCleared`,
+      // para que el deshacer del vaciado nunca pise una selección más nueva
+      // que la instantánea guardada (OCR p03).
       selectPart: (part) =>
-        set((state) => selectWithCompatibility(state.build, withPrice(part, state.priceOverrides))),
+        set((state) => ({
+          ...selectWithCompatibility(state.build, withPrice(part, state.priceOverrides)),
+          lastCleared: null,
+        })),
 
       removePart: (category) =>
         set((state) => {
           const next: BuildSelection = { ...state.build };
           delete next[category];
-          return { build: next, clearedParts: [] };
+          return { build: next, clearedParts: [], lastCleared: null };
         }),
 
       clearBuild: () =>
@@ -544,6 +550,7 @@ export const useBuildStore = create<BuildState>()(
         set((state) => ({
           ...selectWithCompatibility(state.build, withPrice(part, state.priceOverrides)),
           customParts: { ...state.customParts, [part.id]: part },
+          lastCleared: null,
         })),
 
       deleteCustomPart: (partId) => {
@@ -565,7 +572,7 @@ export const useBuildStore = create<BuildState>()(
           }
           const priceOverrides = { ...state.priceOverrides };
           if (Object.hasOwn(priceOverrides, partId)) delete priceOverrides[partId];
-          return { customParts, build, priceOverrides };
+          return { customParts, build, priceOverrides, lastCleared: null };
         });
       },
 
@@ -583,6 +590,7 @@ export const useBuildStore = create<BuildState>()(
             return {
               build,
               customParts: { ...state.customParts, [part.id]: { ...custom, price: rounded } },
+              lastCleared: null,
             };
           }
 
@@ -593,7 +601,7 @@ export const useBuildStore = create<BuildState>()(
           // dato de ficha y la corrección manual vive en `priceOverrides`.
           if (rounded === (offer ?? part.price)) delete priceOverrides[part.id];
           else priceOverrides[part.id] = rounded;
-          return { build, priceOverrides };
+          return { build, priceOverrides, lastCleared: null };
         });
       },
 
