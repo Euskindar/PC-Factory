@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { BuildSelection } from "../types";
 import { buildProgress } from "../data/compatibility";
 import { formatMoney, totalsByCurrency } from "../data/money";
@@ -28,11 +28,13 @@ export function SummarySidebar({ build }: SummarySidebarProps) {
   // Una línea por moneda: una build con piezas en € y $ no inventa cambio.
   const totals = totalsByCurrency(build, assemblyService);
 
-  // Guarda la exportación activa para evitar doble clic → dos descargas.
+  // El ref bloquea clics repetidos antes de que React vuelva a pintar; el
+  // estado solo expone el progreso en la UI (aria-busy).
   const [exporting, setExporting] = useState(false);
+  const exportingRef = useRef(false);
 
   const handleDownload = async () => {
-    if (exporting) return; // concurrencia: no arrancar una segunda descarga.
+    if (exportingRef.current) return;
     if (!complete) {
       setToast({
         kind: "error",
@@ -42,6 +44,7 @@ export function SummarySidebar({ build }: SummarySidebarProps) {
       });
       return;
     }
+    exportingRef.current = true;
     setExporting(true);
     try {
       // jspdf se descarga bajo demanda: solo al exportar, no en el chunk inicial.
@@ -56,6 +59,7 @@ export function SummarySidebar({ build }: SummarySidebarProps) {
             : "Error inesperado al generar el PDF.",
       });
     } finally {
+      exportingRef.current = false;
       setExporting(false);
     }
   };
