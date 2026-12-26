@@ -12,7 +12,16 @@ import { getPartsByCategory as getLocalParts } from "./catalog";
  * Atribución mostrada en el footer de la app.
  */
 
-const MCP_ENDPOINTS: Partial<Record<PartCategory, string>> = {
+/**
+ * Categorías que cubre TPU: unión con nombre compartida por
+ * MCP_ENDPOINTS, TPU_CATEGORIES, mcpCall y fetchTpuCategory. Un endpoint
+ * nuevo no puede colarse: MCP_ENDPOINTS rechaza claves ajenas a la unión
+ * y TPU_TOOLS/TPU_MAPPERS (Records con clave obligatoria) fuerzan a
+ * declarar herramienta y mapper de la categoría añadida.
+ */
+type TpuCategory = "cpu" | "gpu" | "storage";
+
+const MCP_ENDPOINTS: Partial<Record<TpuCategory, string>> = {
   cpu: "https://www.techpowerup.com/cpu-specs/api/mcp",
   gpu: "https://www.techpowerup.com/gpu-specs/api/mcp",
   storage: "https://www.techpowerup.com/ssd-specs/api/mcp",
@@ -20,8 +29,10 @@ const MCP_ENDPOINTS: Partial<Record<PartCategory, string>> = {
 
 // Categorías que produce TPU: derivadas de las claves de MCP_ENDPOINTS,
 // sin duplicar la lista a mano. La caché de sesión solo acepta estas:
-// el resto de categorías vienen del catálogo local.
-const TPU_CATEGORIES: ReadonlyArray<PartCategory> = Object.keys(MCP_ENDPOINTS) as PartCategory[];
+// el resto de categorías vienen del catálogo local. El cast es seguro:
+// las claves solo pueden ser miembros de TpuCategory (ninguna otra
+// compila contra el tipo de MCP_ENDPOINTS).
+const TPU_CATEGORIES: ReadonlyArray<TpuCategory> = Object.keys(MCP_ENDPOINTS) as TpuCategory[];
 
 // Timeout de las llamadas MCP de TPU (ms): evita que la hidratación
 // quede colgada en silencio si el servicio no responde.
@@ -44,7 +55,7 @@ type McpResult = {
 };
 
 async function mcpCall<T>(
-  category: "cpu" | "gpu" | "storage",
+  category: TpuCategory,
   tool: string,
   args: Record<string, unknown>,
 ): Promise<T | null> {
@@ -338,21 +349,33 @@ export function mapSsd(s: TpuSsd): Part | null {
   };
 }
 
-async function fetchTpuCategory<K extends "cpu" | "gpu" | "storage">(category: K): Promise<Part[]> {
-  const tool =
-    category === "cpu" ? "search_cpus" : category === "gpu" ? "search_gpu_cards" : "search_ssds";
-  const data = await mcpCall<{ results?: Array<TpuCpu | TpuGpu | TpuSsd> }>(category, tool, {
-    query: "",
-  });
+/**
+ * Herramienta y mapper por categoría en Records con clave obligatoria:
+ * con un ternario, una categoría nueva de TpuCategory caía en silencio a
+ * la rama SSD (search_ssds/mapSsd) y etiquetaba mal las piezas; así no
+ * compila hasta declarar herramienta y mapper explícitos.
+ */
+const TPU_TOOLS: Record<TpuCategory, string> = {
+  cpu: "search_cpus",
+  gpu: "search_gpu_cards",
+  storage: "search_ssds",
+};
+
+const TPU_MAPPERS: Record<TpuCategory, (raw: TpuCpu | TpuGpu | TpuSsd) => Part | null> = {
+  cpu: (raw) => mapCpu(raw as TpuCpu),
+  gpu: (raw) => mapGpu(raw as TpuGpu),
+  storage: (raw) => mapSsd(raw as TpuSsd),
+};
+
+async function fetchTpuCategory(category: TpuCategory): Promise<Part[]> {
+  const data = await mcpCall<{ results?: Array<TpuCpu | TpuGpu | TpuSsd> }>(
+    category,
+    TPU_TOOLS[category],
+    { query: "" },
+  );
   const results = data?.results ?? [];
   const mapped = results
-    .map((r) =>
-      category === "cpu"
-        ? mapCpu(r as TpuCpu)
-        : category === "gpu"
-          ? mapGpu(r as TpuGpu)
-          : mapSsd(r as TpuSsd),
-    )
+    .map((r) => TPU_MAPPERS[category](r))
     .filter((p): p is Part => p !== null);
   return mapped;
 }
@@ -418,7 +441,7 @@ function isValidCachedPart(value: unknown): value is Part {
     typeof p.category === "string" &&
     // TPU solo produce cpu/gpu/storage: una entrada manipulada con otra
     // categoría podría secuestrar el catálogo local de esa categoría.
-    TPU_CATEGORIES.includes(p.category as PartCategory) &&
+    TPU_CATEGORIES.includes(p.category as TpuCategory) &&
     Array.isArray(p.highlights) &&
     p.highlights.length > 0 &&
     p.highlights.every(isNonEmptyString) &&
@@ -452,7 +475,10 @@ function buildRepository(fetched: Partial<Record<PartCategory, Part[]>>): void {
   // Las categorías no cubiertas por TPU siguen viniendo del catálogo local:
   // se derivan de CATEGORY_ORDER evitando TPU_CATEGORIES, sin listarlas a mano.
   for (const cat of CATEGORY_ORDER) {
-    if (TPU_CATEGORIES.includes(cat)) continue;
+    // `cat` es PartCategory: el cast acota a la unión estrecha para el
+    // includes; las categorías fuera de TPU_CATEGORIES dan false y caen
+    // al catálogo local, que es justo el comportamiento buscado.
+    if (TPU_CATEGORIES.includes(cat as TpuCategory)) continue;
     for (const p of getLocalParts(cat)) byId.set(p.id, p);
   }
 
@@ -498,7 +524,7 @@ function groupAndCount(parts: Part[]): {
  * mapeadas y no se toca la red.
  */
 export async function initTpuRepository(): Promise<TpuLoadResult> {
-  const categories = TPU_CATEGORIES as ReadonlyArray<"cpu" | "gpu" | "storage">;
+  const categories = TPU_CATEGORIES;
 
   // Caché de sesión: si hay piezas recientes, se evitan los 3 fetch.
   const cached = readTpuCache();
