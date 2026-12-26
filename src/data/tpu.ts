@@ -423,8 +423,10 @@ function readTpuCache(): Part[] | null {
 /**
  * Valida la forma de una pieza leída de la caché de sesión: campos
  * obligatorios, precio finito, categoría dentro de las de TPU,
- * highlights no vacío (siempre se consume como array de strings) y el
- * campo que exige la lógica de cada categoría (socket en cpu).
+ * highlights no vacío (siempre se consume como array de strings), el
+ * campo que exige la lógica de cada categoría (socket en cpu) y
+ * `released` (si viene, ha de ser string: el mapeo de red solo produce
+ * eso, vía normalizeReleased).
  */
 function isValidCachedPart(value: unknown): value is Part {
   if (typeof value !== "object" || value === null) return false;
@@ -445,6 +447,10 @@ function isValidCachedPart(value: unknown): value is Part {
     Array.isArray(p.highlights) &&
     p.highlights.length > 0 &&
     p.highlights.every(isNonEmptyString) &&
+    // `released` se consume en el sort de PartBox con localeCompare: una
+    // entrada editada a mano con un no-string (123, {...}) reventaría el
+    // memo de ordenación. Se rechaza para que la caché caiga a la red.
+    (p.released === undefined || typeof p.released === "string") &&
     // mapCpu exige socket: una pieza cpu de caché sin él pasaría la
     // validación y desactivaría en silencio las comprobaciones de
     // socket/PSU en compatibility.ts.
