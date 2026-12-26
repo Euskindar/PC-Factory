@@ -61,11 +61,17 @@ export function extractProduct(html: string, rawUrl: string): ProductDraft | nul
   if (!title) title = og.title ?? "";
   // og:image puede ser un píxel de seguimiento de Amazon (cuadrado blanco
   // 1×1): se filtra con el mismo predicado que la ruta Jina. Las URLs
-  // relativas no se filtran — isProductImage exige http(s) absoluto y
-  // normalizeImageUrl las resuelve contra la base más abajo.
+  // protocol-relative (`//host/...`) se resuelven a absolutas contra la
+  // base, así que también se filtran (si no, colarseían en el píxel de
+  // seguimiento que este bloque rechaza); las rutas puramente relativas se
+  // conservan sin filtrar — normalizeImageUrl las resuelve más abajo.
   if (!imageUrl && og.image) {
-    const isAbsolute = /^https?:\/\//i.test(og.image);
-    if (!isAbsolute || isProductImage(og.image)) imageUrl = og.image;
+    if (/^\/\//.test(og.image)) {
+      const resolved = normalizeImageUrl(og.image, url);
+      if (resolved && isProductImage(resolved)) imageUrl = og.image;
+    } else if (!isAbsoluteUrl(og.image) || isProductImage(og.image)) {
+      imageUrl = og.image;
+    }
   }
   candidates.push(...og.candidates);
 
@@ -186,13 +192,18 @@ export function extractJinaProduct(data: unknown, rawUrl: string): ProductDraft 
   };
 }
 
+/** URL absoluta http(s); `//host/...` (protocol-relative) NO lo es. */
+function isAbsoluteUrl(src: string): boolean {
+  return /^https?:\/\//i.test(src);
+}
+
 const MARKDOWN_IMAGE = /!\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
 
 function markdownImages(markdown: string): string[] {
   const out: string[] = [];
   for (const match of markdown.matchAll(MARKDOWN_IMAGE)) {
     const src = match[1];
-    if (/^https?:\/\//i.test(src)) out.push(src);
+    if (isAbsoluteUrl(src)) out.push(src);
   }
   return out;
 }
@@ -203,7 +214,7 @@ function markdownImages(markdown: string): string[] {
  * cuentan como foto del producto.
  */
 function isProductImage(src: string): boolean {
-  if (!/^https?:\/\//i.test(src)) return false;
+  if (!isAbsoluteUrl(src)) return false;
   return !/(uedata|\/batch\/1\/OP\/|fls-eu\.amazon|transparent|spacer|pixel|\/1x1[./]|analytics|doubleclick|\/images\/G\/|\/sash\/|\.svg(\?|$))/i.test(
     src,
   );
