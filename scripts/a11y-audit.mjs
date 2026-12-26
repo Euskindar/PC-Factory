@@ -107,7 +107,13 @@ function runAxe(url) {
   const args = [AXE_BIN, url, "--save", "audit.json", "--load-delay", String(LOAD_DELAY_MS), ...browserArgs()];
   return new Promise((resolvePromise) => {
     const child = spawn(process.execPath, args, { cwd: ROOT, stdio: "inherit" });
-    child.once("error", () => resolvePromise({ code: 1, error: true }));
+    child.once("error", (error) => {
+      // Un fallo de spawn (node_modules corrupto, intérprete inválido)
+      // antes se resolvía sin imprimir nada: el gate salía con 1 y cero
+      // diagnóstico, muy difícil de depurar (OCR p07).
+      console.error(`audit:a11y: no pude ejecutar axe-core: ${error.message}`);
+      resolvePromise({ code: 1, error: true });
+    });
     child.once("exit", (code) => resolvePromise({ code: code ?? 1, error: false }));
   });
 }
