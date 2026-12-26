@@ -22,11 +22,9 @@ export interface PartRepository {
   /** Opciones disponibles para una categoría. Lista de solo lectura:
    *  las implementaciones pueden compartirla entre llamadas. */
   getPartsByCategory(category: PartCategory): readonly Part[];
-  /** Pieza concreta por id (rehidratación desde almacenamiento). */
   getPartById(id: string): Part | undefined;
 }
 
-/** Implementación por defecto: catálogo estático embebido. */
 export const localCatalogRepository: PartRepository = {
   getPartsByCategory,
   getPartById,
@@ -34,12 +32,10 @@ export const localCatalogRepository: PartRepository = {
 
 let repository: PartRepository = localCatalogRepository;
 
-/** Registra un repositorio alternativo (p. ej. respaldado por la API futura). */
 export function setPartRepository(next: PartRepository): void {
   repository = next;
 }
 
-/** Repositorio activo. */
 export function getPartRepository(): PartRepository {
   return repository;
 }

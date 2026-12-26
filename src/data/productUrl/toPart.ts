@@ -4,7 +4,7 @@ import { detectBrand } from "./brand";
 import { inferSocket } from "./specs";
 import type { ProductDraft } from "./types";
 
-/** Acento por categoría, alineado con el catálogo local. */
+/** Acento por defecto por categoría para piezas sin color propio. */
 const ACCENTS: Record<PartCategory, string> = {
   cpu: "#2e7df6",
   motherboard: "#c9734a",

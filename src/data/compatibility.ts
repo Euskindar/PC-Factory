@@ -186,7 +186,7 @@ export function cleanseSelection(build: BuildSelection): {
   return { cleaned, cleared };
 }
 
-/** Nº de categorías con pieza seleccionada. */
+/** Categorías con pieza (`filled`) sobre el total de categorías (`total`). */
 export function buildProgress(build: BuildSelection): { filled: number; total: number } {
   const filled = CATEGORY_ORDER.filter((c) => build[c]).length;
   return { filled, total: CATEGORY_ORDER.length };

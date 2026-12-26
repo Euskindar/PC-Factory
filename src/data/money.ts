@@ -99,7 +99,6 @@ export function totalsByCurrency(build: BuildSelection, assemblyService: boolean
     });
 }
 
-/** ¿La build mezcla más de una moneda? */
 export function hasMixedCurrencies(build: BuildSelection): boolean {
   const currencies = new Set<string>();
   for (const category of CATEGORY_ORDER) {

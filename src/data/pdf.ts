@@ -130,8 +130,8 @@ export function buildBudgetDocument(build: BuildSelection, assemblyService: bool
     zebra: hexToRgb(tokens.zebra),
   };
 
-  const pageW = doc.internal.pageSize.getWidth(); // 210
-  const pageH = doc.internal.pageSize.getHeight(); // 297
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
   const margin = 16;
   const contentW = pageW - margin * 2;
   const tableTop = margin + 26 + 12;
@@ -227,7 +227,8 @@ export function buildBudgetDocument(build: BuildSelection, assemblyService: bool
       if (data.section === "body" && data.row.index % 2 === 1) {
         data.cell.styles.fillColor = rgb.zebra;
       }
-      // La tienda de una pieza custom se pinta como enlace.
+      // Cualquier fila con enlace (oferta directa o ficha de una pieza custom)
+      // pinta la tienda como enlace.
       if (data.section === "body" && data.column.index === 2) {
         if (rows[data.row.index]?.url) {
           data.cell.styles.textColor = rgb.accent;
@@ -314,7 +315,6 @@ export async function exportBuildPdf(
   buildBudgetDocument(build, assemblyService).save("pc-factory-build.pdf");
 }
 
-/** Convierte "#rrggbb" a [r, g, b] para la API de jsPDF. */
 function hexToRgb(hex: string): [number, number, number] {
   const h = hex.replace("#", "");
   return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];

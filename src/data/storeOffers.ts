@@ -51,7 +51,6 @@ export const STORES: readonly StoreDefinition[] = [
   },
 ];
 
-/** ¿La clave es una tienda conocida? */
 export function isStoreId(value: unknown): value is StoreId {
   return typeof value === "string" && STORES.some((store) => store.id === value);
 }
@@ -79,7 +78,6 @@ function safeHttpUrl(raw: unknown): string | undefined {
   return httpLink(raw)?.url;
 }
 
-/** ¿Es una URL http(s) utilizable como enlace? */
 export function isValidHttpUrl(value: unknown): value is string {
   return safeHttpUrl(value) !== undefined;
 }
@@ -212,7 +210,7 @@ export function priceInfo(part: Part, override?: number): PriceInfo {
 /**
  * Enlace de compra directo de la oferta más barata en la moneda de la
  * pieza: solo si la oferta trae ficha (`url` http(s)); las ofertas sin URL
- * (solo búsqueda) no se enlazan. Lo consume el PDF (Fase D).
+ * (solo búsqueda) no se enlazan. Lo consume el PDF (`purchaseLink`).
  */
 export function bestOfferLink(part: Part): { host: string; url: string } | undefined {
   const best = cheapestOffer(part);
