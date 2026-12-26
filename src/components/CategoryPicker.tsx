@@ -276,7 +276,8 @@ function CategoryPickerPanel({ category }: { category: PartCategory }) {
     [sortedOptions, matchesText, matchesFilters],
   );
 
-  // Solo sometidas a la búsqueda por texto, nunca a los filtros del catálogo.
+  // Piezas custom: solo sometidas a la búsqueda por texto, nunca a los
+  // filtros del catálogo.
   const customRows = useMemo(
     () =>
       Object.values(customParts)
@@ -569,7 +570,7 @@ function OptionRow({
   );
 }
 
-/** Reutilizable en builds nuevas. */
+/** Fila de pieza custom del grupo «Añadidos por enlace», par de OptionRow. */
 function CustomPartRow({
   part,
   price,
