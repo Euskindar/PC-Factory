@@ -61,7 +61,6 @@ const FILTERS: Partial<
   ],
 };
 
-/** Extrae los valores únicos (para los selects de filtro) de una lista. */
 function uniqueValues(list: readonly Part[], get: (p: Part) => string | undefined): string[] {
   const seen = new Set<string>();
   for (const p of list) {
@@ -75,7 +74,6 @@ function storeLabelFor(store: StoreId | undefined): string | undefined {
   return store ? STORES.find((candidate) => candidate.id === store)?.label : undefined;
 }
 
-/** Texto visible de procedencia del precio efectivo de la pieza seleccionada. */
 function priceOriginLabel(info: PriceInfo): string {
   if (info.origin === "estimated") return "Estimado";
   if (info.origin === "override") return "Ajustado a mano";
@@ -175,7 +173,6 @@ function CategoryPickerPanel({ category }: { category: PartCategory }) {
 
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<Record<string, string>>({});
-  // Referencia al buscador del panel: la tecla `/` lo enfoca.
   const searchRef = useRef<HTMLInputElement | null>(null);
 
   // Atajo de mostrador: con el selector abierto, `/` lleva al buscador sin
@@ -233,17 +230,15 @@ function CategoryPickerPanel({ category }: { category: PartCategory }) {
     [options, rest],
   );
 
-  // Recuento de las opciones compatibles con la build actual (sin filtros).
+  // Sin filtros: cuenta todas las compatibles con la build.
   const compatibleCount = useMemo(
     () => sortedOptions.filter((o) => o.issues.length === 0).length,
     [sortedOptions],
   );
 
-  // Aplica búsqueda y filtros.
   const filtersDef = useMemo(() => FILTERS[category] ?? [], [category]);
-  // El input escribe a máxima velocidad; el filtrado se recalcula con el
-  // valor aplazado (transición de baja prioridad) para que teclear no
-  // encadene el render de todo el listado en cada pulsación.
+  // El filtrado se recalcula con el valor aplazado para no recalcular la
+  // lista filtrada en el render urgente.
   const deferredQuery = useDeferredValue(query);
   const q = deferredQuery.trim().toLowerCase();
 
@@ -281,8 +276,7 @@ function CategoryPickerPanel({ category }: { category: PartCategory }) {
     [sortedOptions, matchesText, matchesFilters],
   );
 
-  // Piezas custom de esta categoría, con sus incompatibilidades. Solo
-  // sometidas a la búsqueda por texto, nunca a los filtros del catálogo.
+  // Solo sometidas a la búsqueda por texto, nunca a los filtros del catálogo.
   const customRows = useMemo(
     () =>
       Object.values(customParts)
@@ -367,14 +361,11 @@ function CategoryPickerPanel({ category }: { category: PartCategory }) {
         </div>
       </header>
 
-      {/* Enlaces de compra y búsqueda de la pieza seleccionada */}
       {selected && <StoreLinks part={selected} />}
 
       <div className="pf-picker-body">
-        {/* Alta manual de esta categoría, en la cabecera del selector */}
         <PartUrlInput category={category} />
 
-        {/* Barra de búsqueda */}
         <div className="pf-picker-search">
           <span className="pf-picker-search-icon" aria-hidden="true">
             🔍
@@ -400,7 +391,6 @@ function CategoryPickerPanel({ category }: { category: PartCategory }) {
           )}
         </div>
 
-        {/* Filtros */}
         {filterOptions.length > 0 && (
           <div className="pf-picker-filters">
             {filterOptions.map((f) => (
@@ -428,7 +418,6 @@ function CategoryPickerPanel({ category }: { category: PartCategory }) {
           </div>
         )}
 
-        {/* Piezas custom añadidas por enlace (reutilizables) */}
         {customRows.length > 0 && (
           <div className="pf-custom-group">
             <span className="pf-custom-group-label">Añadidos por enlace</span>
@@ -492,9 +481,8 @@ function renderStatus(isSelected: boolean, incompatible: boolean) {
 
 interface OptionRowProps {
   part: Part;
-  /** Precio efectivo: el corregido a mano si existe. */
+  /** Precio efectivo: override manual > oferta más barata en divisa > precio base. */
   price: number;
-  /** Aclara la procedencia del importe en el campo editable. */
   priceTitle?: string;
   selectedId?: string;
   /** Motivos de incompatibilidad ya calculados por la lista ordenada. */
@@ -581,7 +569,7 @@ function OptionRow({
   );
 }
 
-/** Fila de una pieza custom añadida por enlace (reutilizable en builds nuevas). */
+/** Reutilizable en builds nuevas. */
 function CustomPartRow({
   part,
   price,
@@ -593,10 +581,8 @@ function CustomPartRow({
 }: {
   part: Part;
   price: number;
-  /** Aclara la procedencia del importe en el campo editable. */
   priceTitle?: string;
   selectedId?: string;
-  /** Motivos de incompatibilidad con el resto de la build. */
   issues: string[];
   onPick: (part: Part) => void;
   onPriceChange: (price: number) => void;

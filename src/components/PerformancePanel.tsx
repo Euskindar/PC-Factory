@@ -30,7 +30,6 @@ export function PerformancePanel({ build }: PerformancePanelProps) {
         </div>
       ) : (
         <div className="pf-perf-grid">
-          {/* ── Juegos ── */}
           <div className="pf-perf-col">
             <h3 className="pf-perf-col-title">🎮 Juegos actuales</h3>
             <div className="pf-games">
@@ -46,7 +45,6 @@ export function PerformancePanel({ build }: PerformancePanelProps) {
             </div>
           </div>
 
-          {/* ── Herramientas ── */}
           <div className="pf-perf-col">
             <h3 className="pf-perf-col-title">🛠 Herramientas de trabajo</h3>
             <ul className="pf-tools">

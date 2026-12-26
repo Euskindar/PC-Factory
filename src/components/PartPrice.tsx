@@ -17,12 +17,12 @@ interface PartPriceProps {
  * Precio editable de una fila. Muestra el importe ya rellenado y sin
  * símbolo dentro del campo; el «€» va al lado para no ensuciar el valor.
  *
- * No guarda copia del precio: mientras no se escribe, el campo pinta el
- * valor real (así sigue a la rehidratación o a un cambio hecho en otra
- * fila). Se confirma al perder el foco o con Enter; Escape descarta.
+ * Sin foco (`draft === null`) muestra el valor real; al enfocar copia el
+ * valor para editar. Se confirma al perder el foco o con Enter; Escape
+ * descarta el borrador.
  */
 export function PartPrice({ value, label, title, disabled = false, onCommit }: PartPriceProps) {
-  /** Texto en edición; `null` cuando el campo no se está tocando. */
+  /** null = sin foco/edición. */
   const [draft, setDraft] = useState<string | null>(null);
   const cancelled = useRef(false);
 

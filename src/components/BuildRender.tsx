@@ -44,10 +44,8 @@ export function BuildRender({ build }: BuildRenderProps) {
             </linearGradient>
           </defs>
 
-          {/* Suelo / sombra */}
           <ellipse cx="170" cy="362" rx="130" ry="12" fill="#000" opacity="0.5" />
 
-          {/* Tormenta / carcaza del chasis */}
           <g>
             <rect
               x="30"
@@ -60,7 +58,6 @@ export function BuildRender({ build }: BuildRenderProps) {
               strokeWidth={2}
               strokeDasharray={cs ? undefined : "6 6"}
             />
-            {/* Borde superior brillante */}
             <rect
               x="30"
               y="18"
@@ -70,9 +67,7 @@ export function BuildRender({ build }: BuildRenderProps) {
               fill={cs ? "#ede8e0" : "#4a505a"}
               opacity="0.8"
             />
-            {/* Glow interior inferior */}
             {cs && <rect x="32" y="330" width="276" height="22" rx="8" fill="url(#caseGlow)" />}
-            {/* Panel de vidrio */}
             <rect
               x="44"
               y="32"
@@ -85,25 +80,18 @@ export function BuildRender({ build }: BuildRenderProps) {
             />
           </g>
 
-          {/* Placa base */}
           <Motherboard x={64} y={54} present={!!mb} accent={mb?.accent} />
 
-          {/* Refrigeración + CPU */}
           <CoolerGroup x={128} y={78} cpu={cpu} cooler={cooler} />
 
-          {/* RAM */}
           <RamGroup x={232} y={72} present={!!ram} accent={ram?.accent} />
 
-          {/* GPU */}
           <GpuBar x={72} y={188} present={!!gpu} accent={gpu?.accent} />
 
-          {/* Almacenamiento (M.2) */}
           <StorageBar x={72} y={252} present={!!storage} accent={storage?.accent} />
 
-          {/* Fuente */}
           <PsuBox x={210} y={292} present={!!psu} accent={psu?.accent} />
 
-          {/* Pegatinas de esquina: ventiladores */}
           <circle
             cx="286"
             cy="52"
@@ -119,8 +107,6 @@ export function BuildRender({ build }: BuildRenderProps) {
     </div>
   );
 }
-
-/* ─────────── Sub-elementos del render ─────────── */
 
 interface PresentProps {
   present: boolean;
@@ -144,7 +130,6 @@ function Motherboard({ x, y, present, accent }: PresentProps & { x: number; y: n
       />
       {present && (
         <>
-          {/* Trama de pistas */}
           <path
             d={`M${x + 14} ${y + 150} h180 M${x + 14} ${y + 128} h120`}
             stroke={accent}
@@ -183,7 +168,6 @@ function CoolerGroup({
   const coolerPresent = !!cooler;
   return (
     <g>
-      {/* Socket CPU */}
       <rect
         x={x - 14}
         y={y - 12}
@@ -199,7 +183,6 @@ function CoolerGroup({
         <rect x={x - 6} y={y - 4} width="28" height="28" rx="3" fill={cpu.accent} opacity="0.85" />
       )}
 
-      {/* Cooler (torre) encima del socket */}
       <g>
         <rect
           x={x - 18}

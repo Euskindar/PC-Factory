@@ -51,11 +51,9 @@ export function PartUrlInput({ category }: { category: PartCategory }) {
   const [loading, setLoading] = useState(false);
   /** Resultado de la última lectura: marca el badge «leído del enlace». */
   const [readStatus, setReadStatus] = useState<"idle" | "ok" | "error">("idle");
-  /** El alta vive en un desplegable cerrado por defecto. */
   const [manualOpen, setManualOpen] = useState(false);
   // Altura real del formulario: el panel anima height, así al leer un
-  // enlace o cambiar los campos el contenido no queda recortado (igual
-  // que el panel del CategoryPicker).
+  // enlace o cambiar los campos el contenido no queda recortado.
   const [cardHeight, setCardHeight] = useState(0);
   const cardObserver = useRef<ResizeObserver | null>(null);
   const measureCard = useCallback((node: HTMLFormElement | null) => {
@@ -136,7 +134,7 @@ export function PartUrlInput({ category }: { category: PartCategory }) {
     setPrice("");
   }
 
-  /** Lee el enlace de la caja y prerrellena nombre, precio y categoría. */
+  /** Lee el enlace de la caja y prerrellena nombre y precio. */
   async function handleRead() {
     if (!link || loading) return;
     if (!canRead) return;
@@ -147,7 +145,6 @@ export function PartUrlInput({ category }: { category: PartCategory }) {
     setAdded(null);
     setAttempted(false);
 
-    // Comprobar caché de 24 h antes de salir a la red.
     const cachedEntry = useBuildStore.getState().getCachedUrl(link);
     if (cachedEntry) {
       setLoading(false);
@@ -159,8 +156,6 @@ export function PartUrlInput({ category }: { category: PartCategory }) {
         currency: cachedEntry.currency,
         imageUrl: cachedEntry.imageUrl,
         category: cachedEntry.category,
-        // Una lectura sin precio también se recuerda: al reintentar, el
-        // usuario solo tiene que escribir el importe.
         candidates:
           cachedEntry.price !== null
             ? [
@@ -203,8 +198,6 @@ export function PartUrlInput({ category }: { category: PartCategory }) {
       setReadStatus("ok");
       setDraft(outcome.draft);
       seedFrom(outcome.draft);
-      // Guardar en caché de 24 h. También las lecturas sin precio: nombre,
-      // imagen y categoría siguen siendo válidos y evitan teclearlos otra vez.
       remember(link, outcome.draft);
       return;
     }
@@ -283,7 +276,6 @@ export function PartUrlInput({ category }: { category: PartCategory }) {
     resetForm();
   }
 
-  // La lectura solo prerrellena: cualquier dato se puede corregir después.
   const draftBadge =
     activeDraft && readStatus === "ok" && hasProductTitle(activeDraft)
       ? "leído del enlace"
