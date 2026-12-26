@@ -102,10 +102,8 @@ export interface BuildState {
 
 /** Aplica el precio efectivo (override > oferta más barata > base) a una pieza. */
 function withPrice(part: Part, priceOverrides: PriceOverrides): Part {
-  // `priceOverrideFor` usa `Object.hasOwn` para que un id que colisione con
-  // un miembro de `Object.prototype` (`toString`, `valueOf`…) no resuelva a
-  // la función heredada: el guard fallaría y se asignaría una función como
-  // precio (mismo patrón que `buildFromIds` al resolver piezas).
+  // Mismo guard `Object.hasOwn` que `buildFromIds`: un id con nombre de
+  // miembro de `Object.prototype` no debe resolver a la función heredada.
   const price = effectivePartPrice(part, priceOverrideFor(priceOverrides, part.id));
   return price === part.price ? part : { ...part, price };
 }
@@ -183,13 +181,6 @@ function clearedBuildState(): Pick<
 }
 
 /**
- * Migración de payloads versionados.
- *
- * - v0 (sin `version`): guardaba objetos completos en `build`.
- * - v1: `buildIds`, sin piezas custom.
- * - v2: añade `customParts`.
- */
-/**
  * Rellena el socket de las piezas guardadas antes de que existiera la
  * deducción: una CPU/placa antigua sin socket no restringía nada. Solo
  * toca piezas sin socket; si el nombre no lo permite, se queda igual.
@@ -207,6 +198,11 @@ function withInferredSocket(part: Part): Part {
   };
 }
 
+/**
+ * Migración de payloads versionados: v0 (sin `version`) guardaba objetos
+ * completos en `build`; v1 introdujo `buildIds`; v2 añadió `customParts`;
+ * v3 añadió `priceOverrides`. Un v3 intacto se devuelve sin cambios.
+ */
 function migratePersistedState(persisted: unknown, version: number): unknown {
   if (!persisted || typeof persisted !== "object") return persisted;
   const legacy = persisted as Record<string, unknown>;
@@ -230,13 +226,6 @@ function migratePersistedState(persisted: unknown, version: number): unknown {
   if (version < 3) return { ...legacy, priceOverrides: {} };
   return persisted;
 }
-
-/**
- * Saneado del payload persistido: lo que hay en localStorage no es de
- * fiar (edición a mano, versiones viejas, almacenamiento corrupto), así
- * que no se confía en su forma: se conserva solo lo que pasa la validación
- * y el resto se descarta sin lanzar errores.
- */
 
 /** Devuelve `raw` si es un objeto no-array; `null` en cualquier otro caso. */
 function asRecord(raw: unknown): Record<string, unknown> | null {
@@ -379,12 +368,10 @@ function isValidCustomPart(part: Partial<Part>): part is Part {
     }
     if (source.priceText !== undefined && typeof source.priceText !== "string") return false;
   }
-  // Campos numéricos opcionales (cores, threads, tdp, cpuIndex, vram, length,
-  // gpuIndex, cpuGameIndex, wattage, maxGpuLength, maxCoolerHeight, tdpRating,
-  // height): si están presentes, deben ser número finito no negativo; si el
-  // valor persistido es un string (p. ej. "170"), la concatenación en
-  // `estimateTotalDraw` produce basura ("1707555 W"). Se descarta la pieza
-  // entera, coherente con el resto del saneado.
+  // Campos numéricos opcionales (el Set de abajo): si están presentes deben
+  // ser número finito no negativo. Un string persistido (p. ej. "170")
+  // concatenaría basura en `estimateTotalDraw` ("1707555 W"), así que se
+  // descarta la pieza entera, coherente con el resto del saneado.
   const NUMERIC_OPTIONAL_KEYS = new Set([
     "cores",
     "threads",
