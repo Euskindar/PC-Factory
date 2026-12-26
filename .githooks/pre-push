@@ -310,12 +310,22 @@ fi
 : "${OCR_LLM_TOKEN:=${ocr_token:-}}"
 : "${OCR_LLM_MODEL:=${ocr_model:-}}"
 if [ -z "$OCR_LLM_URL" ] && [ -z "$OCR_MODEL_OVERRIDE" ]; then
-  # Fallback histórico del router local: solo cuando no hay override y la
-  # resolución falló. Con OCR_LLM_MODEL override la resolución se omite a
-  # propósito (el CLI aplica su propia config con --model) y este fallback
-  # haría que runner_ok probease localhost:8081 — abort falso si no hay
-  # router ahí. Sin URL propia, runner_ok omite el probe de conectividad.
-  OCR_LLM_URL="http://localhost:8081"
+  if [ -n "$ocr_model" ]; then
+    # Resolución parcial: la config dio modelo pero la URL de provider viene
+    # vacía. El fallback histórico haría que runner_ok probease
+    # localhost:8081: abort con mensaje engañoso ("endpoint no accesible")
+    # si no hay router ahí, o un probe que pasa mientras el CLI luego falla
+    # por la URL real ausente. Aquí solo se avisa: runner_ok omite el probe
+    # y el CLI resuelve el endpoint con su propia config (OCR p19).
+    echo "pre-push: aviso, la resolución dio modelo pero URL de provider vacía; no se aplica el fallback localhost:8081 (runner_ok omitirá el probe de conectividad)" >&2
+  else
+    # Fallback histórico del router local: solo cuando la resolución falló
+    # por completo. Con OCR_LLM_MODEL override la resolución se omite a
+    # propósito (el CLI aplica su propia config con --model) y este fallback
+    # haría que runner_ok probease localhost:8081 — abort falso si no hay
+    # router ahí. Sin URL propia, runner_ok omite el probe de conectividad.
+    OCR_LLM_URL="http://localhost:8081"
+  fi
 fi
 if [ -n "$ocr_home" ]; then
   export OCR_HOME="$ocr_home"
