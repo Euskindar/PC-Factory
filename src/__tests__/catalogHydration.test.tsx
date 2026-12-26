@@ -165,8 +165,11 @@ test("refresh mantiene el precio editado por encima del del repositorio", async 
 });
 
 test("main pinta con el catálogo local antes de que TPU termine", async () => {
-  localStorage.clear();
+  // Mismo orden que freshStore: la copia nueva de debouncedStorage invalida
+  // los timers pendientes de la anterior antes de limpiar el storage.
   vi.resetModules();
+  await import("../store/debouncedStorage");
+  localStorage.clear();
   document.body.innerHTML = '<div id="root"></div>';
   vi.spyOn(console, "info").mockImplementation(() => {});
 
@@ -189,8 +192,10 @@ test("main pinta con el catálogo local antes de que TPU termine", async () => {
 });
 
 test("si TPU falla, main avisa y refresca igual para no quedar colgado", async () => {
-  localStorage.clear();
+  // Mismo orden que freshStore y que el test anterior.
   vi.resetModules();
+  await import("../store/debouncedStorage");
+  localStorage.clear();
   document.body.innerHTML = '<div id="root"></div>';
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
