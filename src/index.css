@@ -295,7 +295,12 @@ textarea:focus-visible {
   background: var(--ok);
 }
 
-.pf-compat.fail .pf-compat-milestone {
+/* En estado «fail» solo se atenúan los hitos pendientes: los completados
+   conservan el verde, que es la señal de cuántas comprobaciones se
+   cumplen (junto al contador okCount/total contiguo). Con el selector
+   genérico (0,3,0) la regla .ok (0,2,0) quedaba anulada y la barra
+   entera se tornaba rojiza al fallar una sola comprobación. */
+.pf-compat.fail .pf-compat-milestone.pending {
   background: rgba(228, 99, 92, 0.45);
 }
 
