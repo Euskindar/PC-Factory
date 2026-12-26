@@ -250,10 +250,24 @@ function CategoryPickerPanel({ category }: { category: PartCategory }) {
     [options, rest],
   );
 
-  // Sin filtros: cuenta todas las compatibles con la build.
+  // Piezas custom de la categoría (aún sin filtrar por búsqueda): la cuenta
+  // de «compatibles» del encabezado debe sumarlas, porque también son
+  // seleccionables.
+  const customAll = useMemo(
+    () =>
+      Object.values(customParts)
+        .filter((p) => p.category === category)
+        .map((part) => ({ part, issues: getCompatibilityIssues(part, rest) })),
+    [category, customParts, rest],
+  );
+
+  // Sin filtros: cuenta todas las compatibles con la build, catálogo y
+  // piezas por enlace por igual — ambas fuentes son seleccionables.
   const compatibleCount = useMemo(
-    () => sortedOptions.filter((o) => o.issues.length === 0).length,
-    [sortedOptions],
+    () =>
+      sortedOptions.filter((o) => o.issues.length === 0).length +
+      customAll.filter((c) => c.issues.length === 0).length,
+    [sortedOptions, customAll],
   );
 
   const filtersDef = useMemo(() => FILTERS[category] ?? [], [category]);
@@ -299,12 +313,8 @@ function CategoryPickerPanel({ category }: { category: PartCategory }) {
   // Piezas custom: solo sometidas a la búsqueda por texto, nunca a los
   // filtros del catálogo.
   const customRows = useMemo(
-    () =>
-      Object.values(customParts)
-        .filter((p) => p.category === category)
-        .map((part) => ({ part, issues: getCompatibilityIssues(part, rest) }))
-        .filter(({ part }) => matchesText(part)),
-    [category, customParts, rest, matchesText],
+    () => customAll.filter(({ part }) => matchesText(part)),
+    [customAll, matchesText],
   );
 
   // Valores disponibles para cada filtro (basados en TODAS las opciones).
