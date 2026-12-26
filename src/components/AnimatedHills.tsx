@@ -30,7 +30,9 @@ export function AnimatedHills() {
 
     let width = 0;
     let height = 0;
+    let lastDpr = 0;
     let rafId = 0;
+    let resizeRafId = 0;
     let t = 0;
     let lastTime = 0;
     let lastDraw = 0;
@@ -94,13 +96,16 @@ export function AnimatedHills() {
     };
 
     const resize = () => {
-      // Sin cambio de dimensiones CSS no hay nada que redimensionar.
-      if (width === window.innerWidth && height === window.innerHeight) return;
+      // Sin cambio de dimensiones ni de dpr (p. ej. al mover la ventana a
+      // otro monitor) no hay nada que redimensionar.
+      const dprActual = window.devicePixelRatio || 1;
+      if (width === window.innerWidth && height === window.innerHeight && lastDpr === dprActual) {
+        return;
+      }
       width = window.innerWidth;
       height = window.innerHeight;
-      width = window.innerWidth;
-      height = window.innerHeight;
-      let dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      lastDpr = dprActual;
+      let dpr = Math.min(dprActual, 1.5);
       const totalPixels = width * height * dpr * dpr;
       if (totalPixels > MAX_BACKING_PIXELS) {
         dpr = Math.sqrt(MAX_BACKING_PIXELS / (width * height));
@@ -129,13 +134,12 @@ export function AnimatedHills() {
       }
     };
 
-    // Resize coalesced: se programa un único rAF pendiente; si llegan más
-    // eventos antes de que se ejecute, se ignoran (el rAF ejecuta una sola
-    // vez, en la siguiente frame, con las dimensiones actuales).
+    // Agrupa ráfagas de resize en un único rAF con las dimensiones actuales.
     const onResize = () => {
       if (resizePending) return;
       resizePending = true;
-      requestAnimationFrame(() => {
+      resizeRafId = requestAnimationFrame(() => {
+        resizeRafId = 0;
         resizePending = false;
         resize();
       });
@@ -149,6 +153,8 @@ export function AnimatedHills() {
 
     return () => {
       stop();
+      cancelAnimationFrame(resizeRafId);
+      resizePending = false;
       window.removeEventListener("resize", onResize);
       document.removeEventListener("visibilitychange", onVisibility);
       reducedQuery.removeEventListener("change", onReducedChange);
