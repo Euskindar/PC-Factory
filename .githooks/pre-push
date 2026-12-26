@@ -151,10 +151,15 @@ run_ocr_review() {
       # antes de construir la cadena y se aborta de forma segura (ambas ramas).
       _ocr_nl='
 '
+      # El parser de cmd.exe también trata el CR como terminador de línea:
+      # un retorno de carro dentro de un argumento puede partir la cadena
+      # de comandos igual que un LF, así que se captura igual y se bloquea
+      # (OCR p19).
+      _ocr_cr="$(printf '\r')"
       for _ocr_a in "$@"; do
         case "$_ocr_a" in
-          *\"*|*\&*|*\|*|*\<*|*\>*|*\^*|*\%*|*"$_ocr_nl"*)
-            abort "argumento con metacaracteres no seguros para cmd.exe (\" & | < > ^ % o salto de línea): $_ocr_a"
+          *\"*|*\&*|*\|*|*\<*|*\>*|*\^*|*\%*|*"$_ocr_nl"*|*"$_ocr_cr"*)
+            abort "argumento con metacaracteres no seguros para cmd.exe (\" & | < > ^ % salto de línea o retorno de carro): $_ocr_a"
             ;;
         esac
       done
