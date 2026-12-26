@@ -92,6 +92,11 @@ export function isValidCurrency(value: unknown): value is string {
   return typeof value === "string" && ISO_CURRENCY.test(value);
 }
 
+/** Importe positivo y finito: la definición única de «precio válido». */
+function isPositiveAmount(value: unknown): boolean {
+  return typeof value === "number" && Number.isFinite(value) && value > 0;
+}
+
 /**
  * Valida la forma de una oferta. Sirve para el alta incremental del catálogo
  * y para el saneado de piezas custom persistidas.
@@ -99,7 +104,7 @@ export function isValidCurrency(value: unknown): value is string {
 export function isValidStoreOffer(value: unknown): value is StoreOffer {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const offer = value as Partial<StoreOffer>;
-  if (typeof offer.price !== "number" || !Number.isFinite(offer.price) || offer.price <= 0) {
+  if (!isPositiveAmount(offer.price)) {
     return false;
   }
   if (offer.url !== undefined && !isValidHttpUrl(offer.url)) return false;
@@ -125,14 +130,13 @@ function offerCurrency(part: Part, offer: StoreOffer): string {
 }
 
 function isPricedOffer(offer: StoreOffer | undefined): offer is StoreOffer {
-  return (
-    offer !== undefined &&
-    offer !== null &&
-    typeof offer === "object" &&
-    typeof offer.price === "number" &&
-    Number.isFinite(offer.price) &&
-    offer.price > 0
-  );
+  // Las guardas de null/undefined se conservan a propósito: las ofertas
+  // llegan de JSON persistido que el compilador no valida, y leer `.price`
+  // sobre `null` lanzaría. El chequeo `typeof === "object"` que había
+  // sobraba: cualquier valor no objeto da `price` undefined y ya lo
+  // rechaza isPositiveAmount. La sanidad numérica vive en un único
+  // predicado compartido con isValidStoreOffer para que no diverjan.
+  return offer !== undefined && offer !== null && isPositiveAmount(offer.price);
 }
 
 /**
