@@ -80,7 +80,7 @@ export function extractProduct(html: string, rawUrl: string): ProductDraft | nul
 
   return {
     url: url.href,
-    store: url.hostname.replace(/^www\./, ""),
+    store: storeLabel(url.hostname),
     title: stripStoreSuffix(title || storeLabel(url.hostname), url.hostname),
     price: best ? best.value : null,
     currency: best?.currency ?? detectCurrency(best?.raw),
@@ -163,7 +163,7 @@ export function extractJinaProduct(data: unknown, rawUrl: string): ProductDraft 
 
   return {
     url: url.href,
-    store: url.hostname.replace(/^www\./, ""),
+    store: storeLabel(url.hostname),
     title: stripStoreSuffix(rawTitle || storeLabel(url.hostname), url.hostname),
     price: best ? best.value : null,
     currency: best?.currency ?? detectCurrency(best?.raw),
