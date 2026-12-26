@@ -1157,8 +1157,11 @@ html {
   color: var(--text-faint);
 }
 
+/* Alineado al foco compartido (2 px + offset 2 px): con 1 px el anillo
+   quedaba más fino y más pegado que el del resto de los campos. */
 .pf-picker-search input:focus-visible {
-  outline: 1px solid var(--accent-soft);
+  outline: 2px solid var(--accent-soft);
+  outline-offset: 2px;
   border-radius: var(--r-md);
 }
 
@@ -1214,8 +1217,10 @@ html {
 }
 
 .pf-picker-filter select:focus-visible {
-  outline: 1px solid var(--accent-soft);
+  outline: 2px solid var(--accent-soft);
+  outline-offset: 2px;
 }
+
 .pf-option-empty {
   padding: 14px 12px;
   text-align: center;
