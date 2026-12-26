@@ -425,14 +425,23 @@ function readTpuCache(): Part[] | null {
  * Valida la forma de una pieza leída de la caché de sesión: campos
  * obligatorios, precio finito, categoría dentro de las de TPU,
  * highlights no vacío (siempre se consume como array de strings), el
- * campo que exige la lógica de cada categoría (socket en cpu) y
- * `released` (si viene, ha de ser string: el mapeo de red solo produce
+ * campo que exige la lógica de cada categoría (socket en cpu), los
+ * campos numéricos opcionales (si vienen, han de ser números finitos)
+ * y `released` (si viene, ha de ser string: el mapeo de red solo produce
  * eso, vía normalizeReleased).
  */
 function isValidCachedPart(value: unknown): value is Part {
   if (typeof value !== "object" || value === null) return false;
   const p = value as Record<string, unknown>;
   const isNonEmptyString = (v: unknown) => typeof v === "string" && v.length > 0;
+  // mapCpu/mapGpu producen cores/threads/tdp/índices/vram/length y
+  // compatibility.ts los consume en comparaciones (`part.tdp >
+  // cooler.tdpRating`, `cpu.tdp ?? 65`…): una entrada manipulada con un
+  // string u objeto truthy pasaría los guards de verdad y desactivaría en
+  // silencio las comprobaciones de disipación/PSU. La ausencia sí es
+  // válida: los consumidores ya tienen defaults (?? 65 / ?? 75).
+  const isFiniteNumberOrAbsent = (v: unknown) =>
+    v === undefined || (typeof v === "number" && Number.isFinite(v));
   return (
     isNonEmptyString(p.id) &&
     isNonEmptyString(p.name) &&
@@ -448,6 +457,14 @@ function isValidCachedPart(value: unknown): value is Part {
     Array.isArray(p.highlights) &&
     p.highlights.length > 0 &&
     p.highlights.every(isNonEmptyString) &&
+    isFiniteNumberOrAbsent(p.cores) &&
+    isFiniteNumberOrAbsent(p.threads) &&
+    isFiniteNumberOrAbsent(p.tdp) &&
+    isFiniteNumberOrAbsent(p.cpuIndex) &&
+    isFiniteNumberOrAbsent(p.cpuGameIndex) &&
+    isFiniteNumberOrAbsent(p.vram) &&
+    isFiniteNumberOrAbsent(p.length) &&
+    isFiniteNumberOrAbsent(p.gpuIndex) &&
     // `released` se consume en el sort de PartBox con localeCompare: una
     // entrada editada a mano con un no-string (123, {...}) reventaría el
     // memo de ordenación. Se rechaza para que la caché caiga a la red.

@@ -338,3 +338,23 @@ test("una pieza cpu de caché sin socket se descarta y se recarga por red", asyn
   expect(net).toHaveBeenCalledTimes(3);
   expect(result.categories).toEqual(["cpu", "gpu", "storage"]);
 });
+
+test("una pieza de caché con un campo numérico corrupto se descarta", async () => {
+  // sessionStorage es editable por cualquier código de la página: un string
+  // truthy en tdp pasaría los checks posteriores (compatibility.ts hace
+  // `cpu.tdp ?? 65`) y desactivaría en silencio las comprobaciones de
+  // disipación/PSU. El null (lo que JSON deja tras NaN/Infinity) también se
+  // rechaza: la caché solo acepta lo que produce el mapeo de red, números
+  // finitos. Como caen cpu y gpu, la caché completa se ignora y va a red.
+  seedCache([
+    cachedPart("cpu", { tdp: "95W" }),
+    cachedPart("gpu", { vram: null }),
+    cachedPart("storage"),
+  ]);
+  const net = mockTpuFetch({ cpu: [CPU_RAW], gpu: [GPU_RAW], storage: [SSD_RAW] });
+  vi.stubGlobal("fetch", net);
+  const result = await initTpuRepository();
+  expect(result.ok).toBe(true);
+  expect(net).toHaveBeenCalledTimes(3);
+  expect(result.categories).toEqual(["cpu", "gpu", "storage"]);
+});
