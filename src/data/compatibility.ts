@@ -390,7 +390,11 @@ export function getCompatibilityChecks(build: BuildSelection): CompatibilityChec
       detail: "Sin potencia declarada",
     });
   } else {
-    const issues = getCompatibilityIssues(psu, build);
+    // Contrato de getCompatibilityIssues: `build` NO debe incluir la pieza
+    // que se comprueba. Hoy la rama "psu" solo lee vatios y no mira
+    // build.psu, pero una regla futura que comparara contra otros
+    // componentes se evaluaría contra la propia fuente.
+    const issues = getCompatibilityIssues(psu, { ...build, psu: undefined });
     checks.push({
       id: "psu",
       label: "Margen de fuente",
