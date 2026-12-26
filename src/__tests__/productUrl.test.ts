@@ -163,6 +163,18 @@ describe("extractProduct", () => {
     expect(extractProduct(html, "https://www.pccomponentes.com/x")).toBeNull();
   });
 
+  it("ignora el píxel de seguimiento 1×1 de Amazon como og:image", () => {
+    const html = `<!doctype html><html><head>
+      <meta property="og:title" content="Disco externo" />
+      <meta property="og:image" content="https://fls-eu.amazon.es/1/batch/1/OP/uedata" />
+      <meta property="product:price:amount" content="119.90" />
+      <meta property="product:price:currency" content="EUR" />
+    </head><body></body></html>`;
+    const draft = extractProduct(html, "https://www.amazon.es/dp/B0TEST");
+    expect(draft).not.toBeNull();
+    expect(draft?.imageUrl).toBeUndefined();
+  });
+
   it("rechaza URLs que no son http(s)", () => {
     expect(extractProduct("<html></html>", "javascript:alert(1)")).toBeNull();
     expect(extractProduct("<html></html>", "no es una url")).toBeNull();

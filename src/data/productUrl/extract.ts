@@ -58,7 +58,14 @@ export function extractProduct(html: string, rawUrl: string): ProductDraft | nul
 
   const og = readOpenGraph(doc);
   if (!title) title = og.title ?? "";
-  if (!imageUrl) imageUrl = og.image;
+  // og:image puede ser un píxel de seguimiento de Amazon (cuadrado blanco
+  // 1×1): se filtra con el mismo predicado que la ruta Jina. Las URLs
+  // relativas no se filtran — isProductImage exige http(s) absoluto y
+  // normalizeImageUrl las resuelve contra la base más abajo.
+  if (!imageUrl && og.image) {
+    const isAbsolute = /^https?:\/\//i.test(og.image);
+    if (!isAbsolute || isProductImage(og.image)) imageUrl = og.image;
+  }
   candidates.push(...og.candidates);
 
   if (!title) title = cleanText(doc.querySelector("h1")?.textContent ?? "");
