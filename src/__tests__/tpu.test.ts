@@ -1,11 +1,18 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { initTpuRepository, mapCpu, mapGpu, mapSsd, normalizeSocket } from "../data/tpu";
+import {
+  initTpuRepository,
+  mapCpu,
+  mapGpu,
+  mapSsd,
+  normalizeSocket,
+  TPU_CACHE_KEY,
+} from "../data/tpu";
 import { getPartRepository } from "../data/repository";
 
 /**
- * Pruebas de las funciones puras de mapeo de TechPowerUp (sin red ni
- * sessionStorage): normalización de socket y transformación/filtrado de
- * CPU, GPU y SSD antes de entrar en el repositorio híbrido.
+ * Pruebas de la integración con TechPowerUp: normalización y mapeo puros de
+ * CPU, GPU y SSD, más `initTpuRepository` con `fetch` stubbeado y el
+ * `sessionStorage` en memoria de jsdom (sin red real).
  */
 
 test("normalizeSocket normaliza sockets Intel y AMD", () => {
@@ -119,9 +126,8 @@ test("mapSsd deduce la interfaz desde protocol o interface", () => {
 
 /* ── Caché de sesión de initTpuRepository ─────────────────────────────── */
 
-// Refleja `pc-factory:tpu:v${TPU_SCHEMA_VERSION}` de src/data/tpu.ts
-// (si se bumpea la versión del esquema, este literal debe actualizarse).
-const TPU_CACHE_KEY = "pc-factory:tpu:v1";
+// La clave versionada vive en src/data/tpu.ts (se importa arriba para no
+// duplicar un literal que cambia al subir TPU_SCHEMA_VERSION).
 // Clave anterior al versionado explícito del esquema: ya no debe leerse.
 const TPU_LEGACY_CACHE_KEY = "pc-factory:tpu";
 

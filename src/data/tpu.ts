@@ -33,7 +33,9 @@ const TPU_TIMEOUT_MS = 10_000;
 // la clave vieja deja de leerse y la caché se reconstruye por red en vez
 // de servir material obsoleto hasta que expire el TTL (12 h).
 const TPU_SCHEMA_VERSION = 1;
-const TPU_CACHE_KEY = `pc-factory:tpu:v${TPU_SCHEMA_VERSION}`;
+// Exportada para que los tests de la caché de sesión usen la clave real en
+// vez de un literal duplicado que se desincronice al subir la versión.
+export const TPU_CACHE_KEY = `pc-factory:tpu:v${TPU_SCHEMA_VERSION}`;
 const TPU_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
 
 type McpResult = {
