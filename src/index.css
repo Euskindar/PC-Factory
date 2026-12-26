@@ -607,12 +607,6 @@ html {
   border-radius: var(--r-lg);
 }
 
-.pf-rail-name.is-empty {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .pf-rail-thumb {
   flex-shrink: 0;
   width: 40px;
