@@ -34,6 +34,21 @@ globals[INSTANCE_KEY] = instance;
 const isStale = (): boolean => globals[INSTANCE_KEY] !== instance;
 
 /**
+ * Volcado inmediato tolerante a cuota/storage deshabilitado: con el
+ * storage debounced el `setItem` real ocurre dentro del timer (o del
+ * flush), no en la llamada del store, así que un fallo aquí sería una
+ * excepción asíncrona sin llamador que la capture. Desde el timer no hay
+ * recuperación posible: se descarta.
+ */
+function writeNow(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Cuota agotada o storage deshabilitado: sin acción posible.
+  }
+}
+
+/**
  * Guarda el último valor pendiente y programa la escritura a localStorage.
  * Las llamadas sucesivas reemplazan el temporizador (debounce).
  */
@@ -44,7 +59,7 @@ function setItem(key: string, value: string): void {
   pendingTimer = setTimeout(() => {
     pendingTimer = null;
     if (isStale() || pendingValue === null || pendingKey === null) return;
-    localStorage.setItem(pendingKey, pendingValue);
+    writeNow(pendingKey, pendingValue);
     pendingValue = null;
     pendingKey = null;
   }, DEBOUNCE_MS);
@@ -64,7 +79,7 @@ export function flush(): void {
   const key = pendingKey;
   cancel();
   if (value !== null && key !== null && !isStale()) {
-    localStorage.setItem(key, value);
+    writeNow(key, value);
   }
 }
 

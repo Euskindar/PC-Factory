@@ -3,6 +3,7 @@
 // guardados y recargar, o simplemente recargar).
 import React from "react";
 import { useBuildStore } from "../store/useBuildStore";
+import { debouncedStorage } from "../store/debouncedStorage";
 
 interface Props {
   children: React.ReactNode;
@@ -42,15 +43,18 @@ export class ErrorBoundary extends React.Component<Props, State> {
     // recarga nada.
     if (!window.confirm("Se borrarán la build y las piezas guardadas. ¿Continuar?")) return;
     try {
-      // `clearUserData` escribe en localStorage vía el `persist` de
-      // zustand: en modo privado, con la cuota agotada o con el storage
-      // deshabilitado puede lanzar una excepción.
+      // `clearUserData` limpia el estado y encola la escritura persistida
+      // (debouncedStorage): el volcado ocurre ~200 ms después, así que un
+      // error de cuota no emerge de forma síncrona aquí.
       useBuildStore.getState().clearUserData();
     } catch {
-      // clearUserData falló (storage deshabilitado, cuota, etc.):
-      // intentamos borrar la clave de persistencia a mano.
+      // Falló algo de forma síncrona (storage deshabilitado, etc.): se
+      // borra la clave a mano. Pasa por debouncedStorage.removeItem y no
+      // por localStorage directo: cancela además la escritura pendiente de
+      // esa clave, que si no resucitaría los datos borrados al volcar
+      // (timer o flush del pagehide al recargar) y repetiría el fallo.
       try {
-        localStorage.removeItem("pc-factory-build");
+        debouncedStorage.removeItem("pc-factory-build");
       } catch {
         // No se pudo borrar nada: los datos que provocaron el error siguen
         // ahí, así que recargar repetiría el fallo en bucle.
