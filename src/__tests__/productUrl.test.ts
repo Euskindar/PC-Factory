@@ -151,6 +151,18 @@ describe("extractProduct", () => {
     expect(extractProduct(html, "https://www.pccomponentes.com/x")).toBeNull();
   });
 
+  it("rechaza una página de mantenimiento aunque la heurística encuentre un importe con pinta de precio", () => {
+    const html = `<!doctype html><html><head><title>503 Service Unavailable</title></head>
+      <body><p>Inténtelo de nuevo más tarde</p><span>19,99 €</span></body></html>`;
+    expect(extractProduct(html, "https://www.tiendax.com/x")).toBeNull();
+  });
+
+  it("rechaza el challenge de Cloudflare aunque la heurística encuentre un precio", () => {
+    const html = `<!doctype html><html><head><title>Just a moment...</title></head>
+      <body>Checking your browser… 9,99 €</body></html>`;
+    expect(extractProduct(html, "https://www.pccomponentes.com/x")).toBeNull();
+  });
+
   it("rechaza URLs que no son http(s)", () => {
     expect(extractProduct("<html></html>", "javascript:alert(1)")).toBeNull();
     expect(extractProduct("<html></html>", "no es una url")).toBeNull();

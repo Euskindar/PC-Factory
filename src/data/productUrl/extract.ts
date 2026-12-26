@@ -76,7 +76,10 @@ export function extractProduct(html: string, rawUrl: string): ProductDraft | nul
   const best = ranked[0];
 
   if (!title && !best) return null;
-  if (!best && CHALLENGE.test(title)) return null;
+  // Muro anti-bot o página de mantenimiento/error servida como "normal":
+  // se rechaza aunque la heurística haya cogido un número con pinta de
+  // precio (la ruta Jina ya hace lo mismo con ambos patrones).
+  if (CHALLENGE.test(title) || STORE_ERROR_TITLE.test(title)) return null;
 
   return {
     url: url.href,
