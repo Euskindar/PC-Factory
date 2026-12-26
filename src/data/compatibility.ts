@@ -337,7 +337,17 @@ export function getCompatibilityChecks(build: BuildSelection): CompatibilityChec
       status: "pending",
       detail: "Elige refrigeración y chasis",
     });
-  } else if (cooler.coolerType !== "air") {
+  } else if (!cooler.coolerType) {
+    // Tipo desconocido no puede darse por líquido: se informa pending,
+    // igual que el resto de checks cuando faltan datos, en vez de afirmar
+    // "Líquida" sin haberlo verificado.
+    checks.push({
+      id: "coolerHeight",
+      label: "Altura del disipador",
+      status: "pending",
+      detail: "Sin datos de tipo",
+    });
+  } else if (cooler.coolerType === "aio") {
     checks.push({
       id: "coolerHeight",
       label: "Altura del disipador",
