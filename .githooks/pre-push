@@ -136,6 +136,22 @@ run_ocr_review() {
     Linux*)
       # cmd.exe no hereda de forma fiable el entorno WSL: si el gate exporto
       # OCR_HOME (config aislada del modelo activo), se pasa explicitamente.
+      #
+      # Comillar cada argumento NO neutraliza los metacaracteres de cmd: una
+      # `"` dentro del valor termina la cita y permite encadenar `&`/`|`/`<`/
+      # `>`; `%` expande variables incluso entre comillas; un salto de línea
+      # parte la cadena. Los valores legítimos del gate (SHAs, rutas, CSV de
+      # exclude, id de sesión, modelo) nunca los contienen, así que se validan
+      # antes de construir la cadena y se aborta de forma segura (ambas ramas).
+      _ocr_nl='
+'
+      for _ocr_a in "$@"; do
+        case "$_ocr_a" in
+          *\"*|*\&*|*\|*|*\<*|*\>*|*\^*|*\%*|*"$_ocr_nl"*)
+            abort "argumento con metacaracteres no seguros para cmd.exe (\" & | < > ^ % o salto de línea): $_ocr_a"
+            ;;
+        esac
+      done
       if [ -n "${OCR_HOME:-}" ] && command -v cygpath >/dev/null 2>&1; then
         # Cada argumento se cita por separado: `$*` se re-divide con IFS (pierde
         # límites de argumento) y un `&`/`|` suelto rompería la cadena de cmd.
