@@ -54,8 +54,8 @@ export class ErrorBoundary extends React.Component<Props, State> {
       try {
         localStorage.removeItem("pc-factory-build");
       } catch {
-        // localStorage también bloqueado: no recargamos para evitar un
-        // bucle infinito (payload corrupto → recarga → mismo error).
+        // No se pudo borrar nada: los datos que provocaron el error siguen
+        // ahí, así que recargar repetiría el fallo en bucle.
         return;
       }
     }
