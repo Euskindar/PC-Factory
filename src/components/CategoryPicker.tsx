@@ -307,13 +307,14 @@ function CategoryPickerPanel({ category }: { category: PartCategory }) {
                 category={category}
                 image={selected.image}
                 accent={selected.accent}
+                size={44}
                 imageUrl={selected.imageUrl}
                 brand={selected.brand}
                 store={selected.source?.store}
               />
             ) : (
               <span className="pf-picker-thumb-empty">
-                <PartThumb category={category} image="" accent="#4a505a" />
+                <PartThumb category={category} image="" accent="#4a505a" size={44} />
               </span>
             )}
           </span>

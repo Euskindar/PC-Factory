@@ -72,13 +72,14 @@ export function CategoryRail({ build }: CategoryRailProps) {
                       category={category}
                       image={part.image}
                       accent={part.accent}
+                      size={40}
                       imageUrl={part.imageUrl}
                       brand={part.brand}
                       store={part.source?.store}
                     />
                   ) : (
                     <span className="pf-rail-thumb-empty">
-                      <PartThumb category={category} image="" accent="#4a505a" />
+                      <PartThumb category={category} image="" accent="#4a505a" size={40} />
                     </span>
                   )}
                 </span>

@@ -6,6 +6,7 @@ interface PartThumbProps {
   category: PartCategory;
   image: string;
   accent: string;
+  /** Lado en px del recuadro; fíjalo al contenedor para evitar recortes. */
   size?: number;
   /** Foto remota de una pieza traída por enlace. Si falla, se usa el logo. */
   imageUrl?: string;
@@ -51,7 +52,6 @@ export function PartThumb({
         loading="lazy"
         decoding="async"
         referrerPolicy="no-referrer"
-        className="part-thumb part-thumb-img"
         onError={() => setFailedPhoto(imageUrl)}
         onLoad={(event) => {
           // Un píxel de seguimiento (1×1) carga bien pero no es una foto:
@@ -68,6 +68,10 @@ export function PartThumb({
   }
 
   if (logo && failedLogo !== logo) {
+    // object-fit/padding/background replican la antigua regla CSS
+    // .part-thumb-logo: el logo se contiene con su propio fondo en vez de
+    // recortarse contra el panel. Van inline porque el componente ya no
+    // depende de clases globales.
     return (
       <img
         src={logo}
@@ -78,8 +82,13 @@ export function PartThumb({
         loading="lazy"
         decoding="async"
         referrerPolicy="no-referrer"
-        className="part-thumb part-thumb-logo"
         onError={() => setFailedLogo(logo)}
+        style={{
+          objectFit: "contain",
+          padding: "18%",
+          background: "var(--edge)",
+          borderRadius: "var(--r-md)",
+        }}
       />
     );
   }
@@ -93,7 +102,6 @@ export function PartThumb({
       height={size}
       role="img"
       aria-hidden="true"
-      className="part-thumb"
       style={{ background: "radial-gradient(120% 120% at 30% 20%, #1a1e24 0%, #0c0e12 70%)" }}
     >
       {renderShape(category, accent)}
