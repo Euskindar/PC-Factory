@@ -90,10 +90,15 @@ export function extractProduct(html: string, rawUrl: string): ProductDraft | nul
   const best = ranked[0];
 
   if (!title && !best) return null;
-  // Muro anti-bot o página de mantenimiento/error servida como "normal":
-  // se rechaza aunque la heurística haya cogido un número con pinta de
-  // precio (la ruta Jina ya hace lo mismo con ambos patrones).
-  if (CHALLENGE.test(title) || STORE_ERROR_TITLE.test(title)) return null;
+  // Muro anti-bot o página de mantenimiento servida como "normal": se
+  // rechaza aunque la heurística haya cogido un número con pinta de
+  // precio (la ruta Jina ya hace lo mismo). STORE_ERROR_TITLE solo se
+  // aplica cuando no hay ningún nodo JSON-LD Product fiable: sus
+  // alternativas genéricas ("not found", "sorry") pueden aparecer en
+  // títulos reales de producto, y una página que publica
+  // schema.org/Product no es una página de error.
+  if (CHALLENGE.test(title)) return null;
+  if (nodes.length === 0 && STORE_ERROR_TITLE.test(title)) return null;
 
   return {
     url: url.href,
