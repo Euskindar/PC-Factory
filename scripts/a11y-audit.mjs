@@ -23,6 +23,10 @@ const DIST = join(ROOT, "dist");
 const REPORT = join(ROOT, "audit.json");
 const AXE_BIN = join(ROOT, "node_modules", "@axe-core", "cli", "dist", "src", "bin", "cli.js");
 const LOAD_DELAY_MS = 2500;
+// Deadline del proceso axe: si el driver se cuelga (p. ej. Selenium
+// Manager sin red para descargar el driver), el gate no puede bloquearse
+// para siempre (OCR p07).
+const AXE_TIMEOUT_MS = 10 * 60 * 1000;
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -107,14 +111,38 @@ function runAxe(url) {
   const args = [AXE_BIN, url, "--save", "audit.json", "--load-delay", String(LOAD_DELAY_MS), ...browserArgs()];
   return new Promise((resolvePromise) => {
     const child = spawn(process.execPath, args, { cwd: ROOT, stdio: "inherit" });
+    let settled = false;
+    let timer;
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolvePromise(result);
+    };
     child.once("error", (error) => {
       // Un fallo de spawn (node_modules corrupto, intérprete inválido)
       // antes se resolvía sin imprimir nada: el gate salía con 1 y cero
       // diagnóstico, muy difícil de depurar (OCR p07).
       console.error(`audit:a11y: no pude ejecutar axe-core: ${error.message}`);
-      resolvePromise({ code: 1, error: true });
+      finish({ code: 1, error: true });
     });
-    child.once("exit", (code) => resolvePromise({ code: code ?? 1, error: false }));
+    child.once("exit", (code) => finish({ code: code ?? 1, error: false }));
+    // Deadline: si el driver se cuelga (Selenium Manager sin red, p. ej.),
+    // sin esto el gate se bloquea para siempre. En win32 `child.kill()`
+    // solo mata node y deja vivos al navegador y al driver (hijos), así
+    // que se mata el árbol completo con taskkill /T /F (OCR p07).
+    timer = setTimeout(() => {
+      console.error(`audit:a11y: axe-core superó el límite de ${AXE_TIMEOUT_MS / 60000} min; terminando el proceso`);
+      if (process.platform === "win32" && child.pid !== undefined) {
+        const killer = spawn("taskkill", ["/T", "/F", "/PID", String(child.pid)]);
+        killer.once("error", (error) => {
+          console.error(`audit:a11y: no pude terminar el árbol de procesos: ${error.message}`);
+        });
+      } else {
+        child.kill();
+      }
+      finish({ code: 124, error: false });
+    }, AXE_TIMEOUT_MS);
   });
 }
 
