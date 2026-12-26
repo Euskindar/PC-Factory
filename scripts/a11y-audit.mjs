@@ -13,7 +13,7 @@
  * informe para revisar y limpiar después.
  */
 import { createServer } from "node:http";
-import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
+import { createReadStream, existsSync, readFileSync, rmSync, statSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -136,17 +136,22 @@ function summarizeReport() {
 const { server, url } = await startStaticServer();
 let exitCode = 0;
 try {
+  // Se borra el informe de la corrida anterior: si axe no llega a escribir
+  // uno nuevo (fallo de spawn, timeout), el resumen no debe reportar como
+  // violaciones datos de otra ejecución (OCR p07).
+  rmSync(REPORT, { force: true });
   const result = await runAxe(url);
-  if (result.code !== 0) {
-    exitCode = result.code;
-    if (!result.error) {
-      console.error(`audit:a11y: axe falló (código ${result.code}); revisa la salida anterior`);
-    }
-  } else {
-    exitCode = summarizeReport() > 0 ? 1 : 0;
-    if (exitCode === 0) {
-      console.log("audit:a11y: 0 violaciones de accesibilidad (informe en audit.json)");
-    }
+  if (result.code !== 0 && !result.error) {
+    console.error(`audit:a11y: axe falló (código ${result.code}); revisa la salida anterior`);
+  }
+  // El resumen se emite SIEMPRE que exista informe, sea cual sea el código
+  // de axe: muchas versiones del CLI salen con ≠0 al encontrar violaciones
+  // y, antes, el fallo se quedaba solo con la salida cruda del CLI, sin
+  // recuento ni reglas afectadas (OCR p07).
+  const violationCount = existsSync(REPORT) ? summarizeReport() : 0;
+  exitCode = result.code !== 0 ? result.code : violationCount > 0 ? 1 : 0;
+  if (exitCode === 0) {
+    console.log("audit:a11y: 0 violaciones de accesibilidad (informe en audit.json)");
   }
 } finally {
   server.close();
