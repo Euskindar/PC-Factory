@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, LazyMotion, domAnimation, m } from "framer-motion";
 import { useRegisterSW } from "virtual:pwa-register/react";
 import { CATEGORY_ORDER } from "./types";
@@ -38,43 +38,52 @@ export default function App() {
     })),
   );
 
+  // Pausa compartida: puntero o foco dentro de la pila de toasts suspenden
+  // el autocierre; al salir se reanuda. Trade-off: al reanudar el intervalo
+  // se reinicia completo (no se arrastra el tiempo restante) para no rastrear
+  // deltas; la lectura ya tuvo su oportunidad. `onFocus`/`onBlur` de React
+  // burbujean (focusin/focusout), así que bastan con el contenedor.
+  const [paused, setPaused] = useState(false);
+
   // Auto-descarta el aviso de incompatibilidades pasados unos segundos.
+  // El cleanup corre siempre: con `paused` en true el timer se limpia y no
+  // se repone; con `paused` en false el intervalo arranca de nuevo.
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
-    if (clearedParts.length > 0) {
-      if (timer.current) clearTimeout(timer.current);
+    if (clearedParts.length > 0 && !paused) {
       timer.current = setTimeout(() => dismissCleared(), 6000);
-      return () => {
-        if (timer.current) clearTimeout(timer.current);
-      };
     }
-  }, [clearedParts, dismissCleared]);
+    return () => {
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = null;
+    };
+  }, [clearedParts, dismissCleared, paused]);
 
   // La opción de deshacer un «Vaciar» caduca sola: no es un dato que el
   // técnico quiera arrastrar de una consulta a la siguiente.
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
-    if (lastCleared) {
-      if (undoTimer.current) clearTimeout(undoTimer.current);
+    if (lastCleared && !paused) {
       undoTimer.current = setTimeout(() => dismissUndo(), 8000);
-      return () => {
-        if (undoTimer.current) clearTimeout(undoTimer.current);
-      };
     }
-  }, [lastCleared, dismissUndo]);
+    return () => {
+      if (undoTimer.current) clearTimeout(undoTimer.current);
+      undoTimer.current = null;
+    };
+  }, [lastCleared, dismissUndo, paused]);
 
   // El toast informativo (p. ej. build incompleta al exportar) se
   // autocierra; el de compatibilidad tiene su propio temporizador.
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
-    if (toast) {
-      if (toastTimer.current) clearTimeout(toastTimer.current);
+    if (toast && !paused) {
       toastTimer.current = setTimeout(() => setToast(null), 4000);
-      return () => {
-        if (toastTimer.current) clearTimeout(toastTimer.current);
-      };
     }
-  }, [toast, setToast]);
+    return () => {
+      if (toastTimer.current) clearTimeout(toastTimer.current);
+      toastTimer.current = null;
+    };
+  }, [toast, setToast, paused]);
 
   // Actualización del service worker: el plugin va en "prompt" y sin UI
   // propia, así que el aviso vive en la pila de toasts y la recarga la
@@ -156,7 +165,13 @@ export default function App() {
 
       {/* Aviso de piezas eliminadas por incompatibilidad */}
       <LazyMotion features={domAnimation}>
-        <div className="pf-toast-stack">
+        <div
+          className="pf-toast-stack"
+          onMouseEnter={() => setPaused(true)}
+          onMouseLeave={() => setPaused(false)}
+          onFocus={() => setPaused(true)}
+          onBlur={() => setPaused(false)}
+        >
           <AnimatePresence>
             {clearedParts.length > 0 && (
               <m.div
