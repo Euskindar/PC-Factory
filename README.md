@@ -5,7 +5,7 @@
 ![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.0-3178C6?style=for-the-badge&logo=typescript)
 ![Vite](https://img.shields.io/badge/Vite-8.0-646CFF?style=for-the-badge&logo=vite)
-![Status](https://img.shields.io/badge/Status-v0.9--Beta-8A2BE2?style=for-the-badge)
+![Status](https://img.shields.io/badge/Status-v0.9.5--Beta-8A2BE2?style=for-the-badge)
 ![PRs](https://img.shields.io/badge/PRs-Welcome-8A2BE2?style=for-the-badge)
 
 PC Factory es una experiencia web de alta gama diseñada para entusiastas del hardware. Inspirada en herramientas como **PCPartPicker** y **BuildCores**, permite configurar builds equilibradas con un motor de compatibilidad en tiempo real y estimaciones de rendimiento basadas en datos reales.
@@ -20,6 +20,7 @@ PC Factory es una experiencia web de alta gama diseñada para entusiastas del ha
 - **Compatibilidad en Vivo** ✅: El sistema bloquea automáticamente piezas incompatibles y muestra el motivo exacto (Socket, dimensiones, vatios, etc.).
 - **Priorización Visual**: Las piezas compatibles aparecen siempre primero; las incompatibles se desplazan al final del selector y se bloquean con el motivo visible.
 - **Piezas por enlace**: pega la URL de un producto (Amazon, Coolmod, PcComponentes…) y se extraen nombre, precio y ficha para confirmarlos antes de añadirlos. Todos los precios son editables a mano, también los del catálogo. Editar un precio no convierte moneda: la pieza conserva la suya y el PDF la pinta tal cual (los totales se agrupan por moneda, no se suman).
+- **Precios multi-tienda**: cada pieza parte de un precio de referencia (la oferta más barata verificada de una tienda, o el precio base del catálogo). Cuando no hay oferta directa aparecen botones de búsqueda por tienda, y la procedencia del precio queda visible; el override manual tiene prioridad sobre todo.
 
 ### 🖥️ Experiencia Visual y Técnica
 
@@ -66,11 +67,12 @@ La aplicación utiliza un enfoque híbrido para los datos:
 ```text
 src/
 ├── main.tsx                 # Punto de entrada: render inmediato + hidratación TPU
-├── App.tsx                  # Layout general y sistema de notificaciones (toasts)
+├── App.tsx                  # Composición general: layout, paneles y toasts
 ├── index.css                # Sistema de diseño: grafito industrial + ámbar y tipografía
 ├── types.ts                 # Definiciones de tipos globales
 ├── data/
 │   ├── catalog.ts           # Repositorio de componentes locales
+│   ├── storeOffers.ts       # Precio de referencia, ofertas por tienda y procedencia
 │   ├── tpu.ts               # Integración con API MCP de TechPowerUp
 │   ├── repository.ts        # Capa de abstracción de datos (PartRepository)
 │   ├── compatibility.ts     # Motor de reglas de compatibilidad
@@ -78,21 +80,26 @@ src/
 │   ├── pricing.ts           # Lógica de presupuestos y servicios
 │   ├── money.ts             # Formato de dinero multi-moneda
 │   ├── pdf.ts               # Lógica de exportación vectorial
+│   ├── pdfTokens.ts         # Tokens visuales del PDF sincronizados con index.css
 │   └── productUrl/          # Extracción de piezas desde enlaces de tienda
 ├── store/
+│   ├── debouncedStorage.ts  # Escritura debounced de localStorage tolerante a cuota
 │   └── useBuildStore.ts     # Store global con Zustand y persistencia
 └── components/
     ├── CategoryRail.tsx     # Rail izquierdo: categorías, precios, quitar y vaciar
     ├── CategoryPicker.tsx   # Selector central de la categoría activa
     ├── PartUrlInput.tsx     # Alta manual por enlace dentro del selector
     ├── PartPrice.tsx        # Precio editable por fila
+    ├── StoreLinks.tsx       # Ofertas directas y botones de búsqueda por tienda
     ├── AssemblyBox.tsx      # Servicio de montaje en el rail
     ├── PartThumb.tsx        # Miniaturas SVG de componentes
     ├── BuildRender.tsx      # Visualizador SVG de la torre (render compacto del resumen)
     ├── HeaderStatus.tsx     # Barra de compatibilidad y potencia de la fuente en la cabecera
     ├── AnimatedHills.tsx    # Fondo animado de colinas
     ├── PerformancePanel.tsx # Dashboard de rendimiento
-    └── SummarySidebar.tsx   # Resumen de solo lectura: render, total y PDF
+    ├── ErrorBoundary.tsx    # Frontera de error con recuperación segura del store
+    ├── SummarySidebar.tsx   # Resumen de solo lectura: render, total y PDF
+    └── ToastStack.tsx       # Sistema de notificaciones (toasts)
 ```
 
 ### Documentación del rediseño

@@ -54,7 +54,7 @@ export default function App() {
 
         <div className="pf-header-actions">
           <HeaderStatus build={build} />
-          <span className="pf-version">v0.9 · hacia 1.0</span>
+          <span className="pf-version">v0.9.5 · hacia 1.0</span>
         </div>
       </header>
 

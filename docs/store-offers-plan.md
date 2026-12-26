@@ -1,19 +1,16 @@
 # Plan - Precios multi-tienda y enlaces de búsqueda por componente
 
-> Estado: **plan completo** — fases A–D implementadas en `feature/store-offers`
-> (commits `5c8c583`, `2d82c93`, `eff78bd`, `4f01cb1`, además del fix de
-> accesibilidad `e7248a9` y el refactor de `StoreLinks` `804b2ab`): tipos y
-> utilidades puras en `src/data/storeOffers.ts`, precedencia única en store y
-> selector; catálogo con `query` curadas y lote inicial de ofertas verificadas
-> más test de integridad; UI con `StoreLinks.tsx`, procedencia de precio
-> visible y bloque responsive táctil en la pieza seleccionada; PDF con la
-> mejor oferta directa enlazada en la columna TIENDA. La antigua fase E
-> (API/sync de ofertas, afiliados, configurador automático) queda fuera del
-> plan y se documenta en [§10 Mejoras futuras](#10-mejoras-futuras). Este
-> documento queda como registro del diseño y de sus decisiones. Ideas basadas
-> en el análisis de `tukarambuilds.com/configurador` (diciembre de 2026).
-> Rama: `feature/store-offers` desde `develop`; el gate OCR solo aplica en
-> push a `develop`/`main`.
+> Estado: **fases A–D implementadas y fusionadas en `develop`** — release
+> v0.9.5 (2026-12-26). Tipos y utilidades puras en `src/data/storeOffers.ts`,
+> precedencia única en store y selector; catálogo con `query` curadas y lote
+> inicial de ofertas verificadas más test de integridad; UI con
+> `StoreLinks.tsx`, procedencia de precio visible y bloque responsive táctil
+> en la pieza seleccionada; PDF con la mejor oferta directa enlazada en la
+> columna TIENDA. La antigua fase E (API/sync de ofertas, afiliados,
+> configurador automático) queda fuera del plan y se documenta en
+> [§10 Mejoras futuras](#10-mejoras-futuras). Este documento queda como
+> registro del diseño y de sus decisiones. Ideas basadas en el análisis de
+> `tukarambuilds.com/configurador` (diciembre de 2026).
 >
 > **Nota post-merge (`46c8e2f`):** este documento conserva el nombre histórico
 > del componente. Tras integrar `feature/layout-fase1`, el selector es
