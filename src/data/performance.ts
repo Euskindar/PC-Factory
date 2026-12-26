@@ -24,8 +24,6 @@ export interface GameDef {
 export interface GameEstimate {
   game: GameDef;
   fps: Record<Resolution, number>;
-  /** "gpu" | "cpu" — componente limitante. */
-  bottleneck: "GPU" | "CPU";
 }
 
 export interface ToolDef {
@@ -43,14 +41,78 @@ export interface ToolEstimate {
 }
 
 export const GAMES: GameDef[] = [
-  { id: "valorant", name: "Valorant", tag: "Esports", base: 140, gpuGain: 180, cpuGain: 160, settings: "Competitivo · Alto" },
-  { id: "cs2", name: "Counter-Strike 2", tag: "Esports", base: 110, gpuGain: 170, cpuGain: 130, settings: "Competitivo · Alto" },
-  { id: "fortnite", name: "Fortnite", tag: "Gaming", base: 60, gpuGain: 140, cpuGain: 60, settings: "Epic · 1080p" },
-  { id: "warzone", name: "Call of Duty: Warzone", tag: "Gaming", base: 35, gpuGain: 115, cpuGain: 50, settings: "Alto · 1080p" },
-  { id: "cyberpunk", name: "Cyberpunk 2077", tag: "AAA", base: 15, gpuGain: 75, cpuGain: 30, settings: "Ultra + Ray Tracing" },
-  { id: "eldenring", name: "Elden Ring", tag: "AAA", base: 25, gpuGain: 50, cpuGain: 20, settings: "Máximo · 1080p" },
-  { id: "rdr2", name: "Red Dead Redemption 2", tag: "AAA", base: 20, gpuGain: 90, cpuGain: 30, settings: "Ultra · 1080p" },
-  { id: "gtav", name: "GTA V Enhanced", tag: "AAA", base: 30, gpuGain: 110, cpuGain: 40, settings: "Ultra · 1080p" },
+  {
+    id: "valorant",
+    name: "Valorant",
+    tag: "Esports",
+    base: 140,
+    gpuGain: 180,
+    cpuGain: 160,
+    settings: "Competitivo · Alto",
+  },
+  {
+    id: "cs2",
+    name: "Counter-Strike 2",
+    tag: "Esports",
+    base: 110,
+    gpuGain: 170,
+    cpuGain: 130,
+    settings: "Competitivo · Alto",
+  },
+  {
+    id: "fortnite",
+    name: "Fortnite",
+    tag: "Gaming",
+    base: 60,
+    gpuGain: 140,
+    cpuGain: 60,
+    settings: "Epic · 1080p",
+  },
+  {
+    id: "warzone",
+    name: "Call of Duty: Warzone",
+    tag: "Gaming",
+    base: 35,
+    gpuGain: 115,
+    cpuGain: 50,
+    settings: "Alto · 1080p",
+  },
+  {
+    id: "cyberpunk",
+    name: "Cyberpunk 2077",
+    tag: "AAA",
+    base: 15,
+    gpuGain: 75,
+    cpuGain: 30,
+    settings: "Ultra + Ray Tracing",
+  },
+  {
+    id: "eldenring",
+    name: "Elden Ring",
+    tag: "AAA",
+    base: 25,
+    gpuGain: 50,
+    cpuGain: 20,
+    settings: "Máximo · 1080p",
+  },
+  {
+    id: "rdr2",
+    name: "Red Dead Redemption 2",
+    tag: "AAA",
+    base: 20,
+    gpuGain: 90,
+    cpuGain: 30,
+    settings: "Ultra · 1080p",
+  },
+  {
+    id: "gtav",
+    name: "GTA V Enhanced",
+    tag: "AAA",
+    base: 30,
+    gpuGain: 110,
+    cpuGain: 40,
+    settings: "Ultra · 1080p",
+  },
 ];
 
 /** Escalas de resolución aplicadas a la parte GPU de los FPS. */
@@ -85,13 +147,7 @@ export function estimateGames(build: BuildSelection): GameEstimate[] | null {
       "4K": Math.round(gpuPart * RES_SCALE["4K"] + cpuPart),
     };
 
-    // Cuello de botella: el componente con más margen de mejora respecto
-    // a una CPU/GPU de referencia (índice 100).
-    const gpuHeadroom = (1 - gpuIndex / 100) * game.gpuGain;
-    const cpuHeadroom = (1 - cpuGameIndex / 100) * game.cpuGain;
-    const bottleneck: "GPU" | "CPU" = gpuHeadroom >= cpuHeadroom ? "GPU" : "CPU";
-
-    return { game, fps, bottleneck };
+    return { game, fps };
   });
 }
 

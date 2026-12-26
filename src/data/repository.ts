@@ -5,7 +5,7 @@ import { getPartById, getPartsByCategory } from "./catalog";
  * Capa de acceso a datos de componentes.
  *
  * La aplicación solo lee componentes a través de esta interfaz:
- * - `PartBox` consulta las opciones por categoría.
+ * - `CategoryPicker` consulta las opciones por categoría.
  * - El store resuelve los ids persistidos al rehidratar.
  *
  * Hoy la implementa el catálogo estático local (`catalog.ts`). Cuando
@@ -19,13 +19,12 @@ import { getPartById, getPartsByCategory } from "./catalog";
  * límite (carga inicial), no en cada consulta de la UI.
  */
 export interface PartRepository {
-  /** Opciones disponibles para una categoría. */
-  getPartsByCategory(category: PartCategory): Part[];
-  /** Pieza concreta por id (rehidratación desde almacenamiento). */
+  /** Opciones disponibles para una categoría. Lista de solo lectura:
+   *  las implementaciones pueden compartirla entre llamadas. */
+  getPartsByCategory(category: PartCategory): readonly Part[];
   getPartById(id: string): Part | undefined;
 }
 
-/** Implementación por defecto: catálogo estático embebido. */
 export const localCatalogRepository: PartRepository = {
   getPartsByCategory,
   getPartById,
@@ -33,12 +32,10 @@ export const localCatalogRepository: PartRepository = {
 
 let repository: PartRepository = localCatalogRepository;
 
-/** Registra un repositorio alternativo (p. ej. respaldado por la API futura). */
 export function setPartRepository(next: PartRepository): void {
   repository = next;
 }
 
-/** Repositorio activo. */
 export function getPartRepository(): PartRepository {
   return repository;
 }

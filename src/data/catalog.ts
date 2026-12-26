@@ -1,4 +1,5 @@
 import type { Part, PartCategory } from "../types";
+import { CATEGORY_ORDER } from "../types";
 
 /**
  * Catálogo de componentes.
@@ -15,6 +16,7 @@ export const CATALOG: Part[] = [
     price: 589,
     image: "intel",
     accent: "#2e7df6",
+    released: "2023-10-16",
     highlights: ["24 núcleos · 32 hilos", "LGA1700 · 125W"],
     socket: "LGA1700",
     cores: 24,
@@ -31,6 +33,7 @@ export const CATALOG: Part[] = [
     price: 429,
     image: "intel",
     accent: "#2e7df6",
+    released: "2023-10-16",
     highlights: ["20 núcleos · 28 hilos", "LGA1700 · 125W"],
     socket: "LGA1700",
     cores: 20,
@@ -47,6 +50,7 @@ export const CATALOG: Part[] = [
     price: 319,
     image: "intel",
     accent: "#2e7df6",
+    released: "2023-10-16",
     highlights: ["14 núcleos · 20 hilos", "LGA1700 · 125W"],
     socket: "LGA1700",
     cores: 14,
@@ -63,6 +67,7 @@ export const CATALOG: Part[] = [
     price: 649,
     image: "amd",
     accent: "#ff5c35",
+    released: "2024-08-15",
     highlights: ["16 núcleos · 32 hilos", "AM5 · 170W"],
     socket: "AM5",
     cores: 16,
@@ -77,8 +82,17 @@ export const CATALOG: Part[] = [
     category: "cpu",
     brand: "AMD",
     price: 479,
+    offers: {
+      pccomponentes: {
+        price: 419.99,
+        url: "https://www.pccomponentes.com/procesador-amd-ryzen-7-9800x3d-4-7-5-2ghz",
+        checkedAt: "2026-12-19",
+        source: "manual",
+      },
+    },
     image: "amd",
     accent: "#ff5c35",
+    released: "2024-11-07",
     highlights: ["8 núcleos · 16 hilos · 3D V-Cache", "AM5 · 120W"],
     socket: "AM5",
     cores: 8,
@@ -95,6 +109,7 @@ export const CATALOG: Part[] = [
     price: 229,
     image: "amd",
     accent: "#ff5c35",
+    released: "2023-01-10",
     highlights: ["6 núcleos · 12 hilos", "AM5 · 65W"],
     socket: "AM5",
     cores: 6,
@@ -108,11 +123,13 @@ export const CATALOG: Part[] = [
   {
     id: "mb-rog-b650e",
     name: "ASUS ROG STRIX B650E-F",
+    query: "ASUS ROG STRIX B650E-F Gaming WiFi",
     category: "motherboard",
     brand: "ASUS",
     price: 289,
     image: "asus",
-    accent: "#b0b7ff",
+    accent: "#9fb3c8",
+    released: "2022-10-10",
     highlights: ["Socket AM5 · DDR5", "ATX · Wi-Fi 6E"],
     socket: "AM5",
     chipset: "B650E",
@@ -126,7 +143,8 @@ export const CATALOG: Part[] = [
     brand: "MSI",
     price: 229,
     image: "msi",
-    accent: "#d06bff",
+    accent: "#c9734a",
+    released: "2022-10-10",
     highlights: ["Socket AM5 · DDR5", "ATX · USB4"],
     socket: "AM5",
     chipset: "B650",
@@ -141,6 +159,7 @@ export const CATALOG: Part[] = [
     price: 199,
     image: "gigabyte",
     accent: "#ff3b3b",
+    released: "2022-10-10",
     highlights: ["Socket AM5 · DDR5", "Micro-ATX"],
     socket: "AM5",
     chipset: "B650",
@@ -150,11 +169,13 @@ export const CATALOG: Part[] = [
   {
     id: "mb-rog-z790e",
     name: "ASUS ROG Strix Z790-E",
+    query: "ASUS ROG Strix Z790-E Gaming WiFi",
     category: "motherboard",
     brand: "ASUS",
     price: 399,
     image: "asus",
-    accent: "#b0b7ff",
+    accent: "#9fb3c8",
+    released: "2022-10-20",
     highlights: ["Socket LGA1700 · DDR5", "ATX · Wi-Fi 6E"],
     socket: "LGA1700",
     chipset: "Z790",
@@ -168,7 +189,8 @@ export const CATALOG: Part[] = [
     brand: "MSI",
     price: 219,
     image: "msi",
-    accent: "#d06bff",
+    accent: "#c9734a",
+    released: "2022-10-20",
     highlights: ["Socket LGA1700 · DDR4", "ATX · PCIe 5.0"],
     socket: "LGA1700",
     chipset: "Z790",
@@ -183,6 +205,7 @@ export const CATALOG: Part[] = [
     price: 149,
     image: "asrock",
     accent: "#c9a86a",
+    released: "2023-01-03",
     highlights: ["Socket LGA1700 · DDR4", "Micro-ATX"],
     socket: "LGA1700",
     chipset: "B760",
@@ -199,6 +222,7 @@ export const CATALOG: Part[] = [
     price: 1599,
     image: "nvidia",
     accent: "#76b900",
+    released: "2022-10-12",
     highlights: ["24 GB GDDR6X · 357 mm", "450W · DLSS 3"],
     vram: 24,
     length: 357,
@@ -213,6 +237,7 @@ export const CATALOG: Part[] = [
     price: 999,
     image: "nvidia",
     accent: "#76b900",
+    released: "2024-01-08",
     highlights: ["16 GB GDDR6X · 336 mm", "320W · DLSS 3"],
     vram: 16,
     length: 336,
@@ -227,6 +252,7 @@ export const CATALOG: Part[] = [
     price: 599,
     image: "nvidia",
     accent: "#76b900",
+    released: "2024-01-17",
     highlights: ["12 GB GDDR6X · 301 mm", "220W · DLSS 3"],
     vram: 12,
     length: 301,
@@ -241,7 +267,8 @@ export const CATALOG: Part[] = [
     price: 949,
     image: "amd",
     accent: "#ff5c35",
-    highlights: ["24 GB GDDR6 · 344 mm", "355W · FSRR"],
+    released: "2022-12-13",
+    highlights: ["24 GB GDDR6 · 344 mm", "355W · FSR"],
     vram: 24,
     length: 344,
     tdp: 355,
@@ -255,7 +282,8 @@ export const CATALOG: Part[] = [
     price: 499,
     image: "amd",
     accent: "#ff5c35",
-    highlights: ["16 GB GDDR6 · 320 mm", "263W · FSRR"],
+    released: "2023-09-06",
+    highlights: ["16 GB GDDR6 · 320 mm", "263W · FSR"],
     vram: 16,
     length: 320,
     tdp: 263,
@@ -264,11 +292,13 @@ export const CATALOG: Part[] = [
   {
     id: "gpu-arca770",
     name: "Intel Arc A770 LE",
+    query: "Intel Arc A770 16GB",
     category: "gpu",
     brand: "Intel",
     price: 329,
     image: "intel",
     accent: "#2e7df6",
+    released: "2022-10-10",
     highlights: ["16 GB GDDR6 · 267 mm", "225W · XeSS"],
     vram: 16,
     length: 267,
@@ -280,11 +310,13 @@ export const CATALOG: Part[] = [
   {
     id: "ram-trident-32-6000",
     name: "G.Skill Trident Z5 RGB 32GB",
+    query: "G.Skill Trident Z5 RGB 32GB DDR5 6000",
     category: "ram",
     brand: "G.Skill",
     price: 169,
     image: "gskill",
     accent: "#4cc9f0",
+    released: "2021-11-01",
     highlights: ["32 GB · DDR5-6000", "2×16 GB · CL30"],
     ramType: "DDR5",
     ramSpeed: "DDR5-6000",
@@ -293,11 +325,21 @@ export const CATALOG: Part[] = [
   {
     id: "ram-vengeance-32-5600",
     name: "Corsair Vengeance 32GB",
+    query: "Corsair Vengeance 32GB DDR5 5600 CL36",
     category: "ram",
     brand: "Corsair",
     price: 159,
+    offers: {
+      pccomponentes: {
+        price: 149.94,
+        url: "https://www.pccomponentes.com/corsair-vengeance-ddr5-5600mhz-32gb-2x16gb-cl36-memoria-dual-amd-expo-e-intel-xmp",
+        checkedAt: "2026-12-19",
+        source: "manual",
+      },
+    },
     image: "corsair",
     accent: "#38bdf8",
+    released: "2021-11-01",
     highlights: ["32 GB · DDR5-5600", "2×16 GB · CL36"],
     ramType: "DDR5",
     ramSpeed: "DDR5-5600",
@@ -306,11 +348,13 @@ export const CATALOG: Part[] = [
   {
     id: "ram-vengeance-16-5600",
     name: "Corsair Vengeance 16GB",
+    query: "Corsair Vengeance 16GB DDR5 5600 CL36",
     category: "ram",
     brand: "Corsair",
     price: 79,
     image: "corsair",
     accent: "#38bdf8",
+    released: "2021-11-01",
     highlights: ["16 GB · DDR5-5600", "2×8 GB · CL36"],
     ramType: "DDR5",
     ramSpeed: "DDR5-5600",
@@ -319,11 +363,13 @@ export const CATALOG: Part[] = [
   {
     id: "ram-fury-32-3600",
     name: "Kingston Fury Beast 32GB",
+    query: "Kingston Fury Beast 32GB DDR4 3600",
     category: "ram",
     brand: "Kingston",
     price: 89,
     image: "kingston",
     accent: "#f4a261",
+    released: "2020-06-01",
     highlights: ["32 GB · DDR4-3600", "2×16 GB · CL18"],
     ramType: "DDR4",
     ramSpeed: "DDR4-3600",
@@ -332,11 +378,13 @@ export const CATALOG: Part[] = [
   {
     id: "ram-fury-16-3200",
     name: "Kingston Fury Beast 16GB",
+    query: "Kingston Fury Beast 16GB DDR4 3200",
     category: "ram",
     brand: "Kingston",
     price: 49,
     image: "kingston",
     accent: "#f4a261",
+    released: "2019-08-01",
     highlights: ["16 GB · DDR4-3200", "2×8 GB · CL16"],
     ramType: "DDR4",
     ramSpeed: "DDR4-3200",
@@ -347,11 +395,21 @@ export const CATALOG: Part[] = [
   {
     id: "ssd-990pro-2tb",
     name: "Samsung 990 Pro 2TB",
+    query: "Samsung 990 Pro 2TB NVMe",
     category: "storage",
     brand: "Samsung",
-    price: 229,
+    price: 468.31,
+    offers: {
+      pccomponentes: {
+        price: 468.31,
+        url: "https://www.pccomponentes.com/disco-duro-samsung-990-pro-2tb-disco-ssd-7450mb-s-nvme-pcie-4-0-m-2-gen4",
+        checkedAt: "2026-12-19",
+        source: "manual",
+      },
+    },
     image: "samsung",
     accent: "#5ea8ff",
+    released: "2022-08-26",
     highlights: ["2 TB · NVMe Gen4", "7450 MB/s lectura"],
     storageCapacity: "2 TB",
     storageInterface: "NVMe",
@@ -359,11 +417,13 @@ export const CATALOG: Part[] = [
   {
     id: "ssd-990pro-1tb",
     name: "Samsung 990 Pro 1TB",
+    query: "Samsung 990 Pro 1TB NVMe",
     category: "storage",
     brand: "Samsung",
     price: 139,
     image: "samsung",
     accent: "#5ea8ff",
+    released: "2022-08-26",
     highlights: ["1 TB · NVMe Gen4", "7450 MB/s lectura"],
     storageCapacity: "1 TB",
     storageInterface: "NVMe",
@@ -376,6 +436,7 @@ export const CATALOG: Part[] = [
     price: 119,
     image: "wd",
     accent: "#ffd23f",
+    released: "2022-08-01",
     highlights: ["1 TB · NVMe Gen4", "7300 MB/s lectura"],
     storageCapacity: "1 TB",
     storageInterface: "NVMe",
@@ -388,6 +449,7 @@ export const CATALOG: Part[] = [
     price: 49,
     image: "crucial",
     accent: "#e0c04a",
+    released: "2022-03-01",
     highlights: ["500 GB · NVMe Gen3", "5000 MB/s lectura"],
     storageCapacity: "500 GB",
     storageInterface: "NVMe",
@@ -400,6 +462,7 @@ export const CATALOG: Part[] = [
     price: 179,
     image: "samsung",
     accent: "#5ea8ff",
+    released: "2021-01-19",
     highlights: ["2 TB · SATA III", "560 MB/s lectura"],
     storageCapacity: "2 TB",
     storageInterface: "SATA",
@@ -414,6 +477,7 @@ export const CATALOG: Part[] = [
     price: 189,
     image: "corsair",
     accent: "#38bdf8",
+    released: "2017-01-01",
     highlights: ["1000W · 80+ Gold", "Modular · 10 años"],
     wattage: 1000,
   },
@@ -425,6 +489,7 @@ export const CATALOG: Part[] = [
     price: 149,
     image: "corsair",
     accent: "#38bdf8",
+    released: "2017-01-01",
     highlights: ["850W · 80+ Gold", "Modular · 10 años"],
     wattage: 850,
   },
@@ -436,6 +501,7 @@ export const CATALOG: Part[] = [
     price: 119,
     image: "seasonic",
     accent: "#7dd3fc",
+    released: "2019-01-01",
     highlights: ["750W · 80+ Gold", "Modular · ATX 3.0"],
     wattage: 750,
   },
@@ -447,6 +513,7 @@ export const CATALOG: Part[] = [
     price: 79,
     image: "evga",
     accent: "#a3e635",
+    released: "2020-06-01",
     highlights: ["650W · 80+ Gold", "Semimodular"],
     wattage: 650,
   },
@@ -458,7 +525,8 @@ export const CATALOG: Part[] = [
     price: 139,
     image: "bequiet",
     accent: "#cbd5e1",
-    highlights: ["850W · 80+ Gold", "Ultrarruidosa · PCIe 5.0"],
+    released: "2022-09-01",
+    highlights: ["850W · 80+ Gold", "Ultra silenciosa · PCIe 5.0"],
     wattage: 850,
   },
 
@@ -471,6 +539,7 @@ export const CATALOG: Part[] = [
     price: 129,
     image: "fractal",
     accent: "#c0c6d4",
+    released: "2020-11-01",
     highlights: ["ATX · GPU hasta 450 mm", "Disipador 185 mm"],
     caseFormFactors: ["ATX", "mATX", "ITX"],
     maxGpuLength: 450,
@@ -481,9 +550,18 @@ export const CATALOG: Part[] = [
     name: "Corsair 4000D Airflow",
     category: "case",
     brand: "Corsair",
-    price: 99,
+    price: 105.9,
+    offers: {
+      pccomponentes: {
+        price: 105.9,
+        url: "https://www.pccomponentes.com/corsair-4000d-airflow-cristal-templado-usb-31-negra",
+        checkedAt: "2026-12-19",
+        source: "manual",
+      },
+    },
     image: "corsair",
     accent: "#38bdf8",
+    released: "2020-11-01",
     highlights: ["ATX · GPU hasta 360 mm", "Disipador 170 mm"],
     caseFormFactors: ["ATX", "mATX", "ITX"],
     maxGpuLength: 360,
@@ -497,6 +575,7 @@ export const CATALOG: Part[] = [
     price: 94,
     image: "nzxt",
     accent: "#60a5fa",
+    released: "2022-03-01",
     highlights: ["ATX · GPU hasta 365 mm", "Disipador 165 mm"],
     caseFormFactors: ["ATX", "mATX", "ITX"],
     maxGpuLength: 365,
@@ -510,6 +589,7 @@ export const CATALOG: Part[] = [
     price: 169,
     image: "lianli",
     accent: "#e2e8f0",
+    released: "2022-01-01",
     highlights: ["ATX · GPU hasta 427 mm", "Panel doble vidrio"],
     caseFormFactors: ["ATX", "mATX", "ITX"],
     maxGpuLength: 427,
@@ -523,6 +603,7 @@ export const CATALOG: Part[] = [
     price: 109,
     image: "cm",
     accent: "#94a3b8",
+    released: "2020-11-01",
     highlights: ["ITX · GPU hasta 330 mm", "Disipador 155 mm"],
     caseFormFactors: ["ITX"],
     maxGpuLength: 330,
@@ -538,6 +619,7 @@ export const CATALOG: Part[] = [
     price: 99,
     image: "noctua",
     accent: "#f59e0b",
+    released: "2014-01-01",
     highlights: ["Torre dual · 220W", "Altura 165 mm"],
     coolerType: "air",
     supportedSockets: ["LGA1700", "AM5", "AM4"],
@@ -552,6 +634,7 @@ export const CATALOG: Part[] = [
     price: 55,
     image: "noctua",
     accent: "#f59e0b",
+    released: "2019-01-01",
     highlights: ["Torre simple · 150W", "Altura 158 mm"],
     coolerType: "air",
     supportedSockets: ["LGA1700", "AM5", "AM4"],
@@ -566,6 +649,7 @@ export const CATALOG: Part[] = [
     price: 39,
     image: "cm",
     accent: "#94a3b8",
+    released: "2019-01-01",
     highlights: ["Torre simple · 150W", "Altura 159 mm"],
     coolerType: "air",
     supportedSockets: ["LGA1700", "AM5", "AM4"],
@@ -580,6 +664,7 @@ export const CATALOG: Part[] = [
     price: 199,
     image: "corsair",
     accent: "#38bdf8",
+    released: "2019-01-01",
     highlights: ["AIO 360 mm · 280W", "RGB iCUE"],
     coolerType: "aio",
     supportedSockets: ["LGA1700", "AM5"],
@@ -593,6 +678,7 @@ export const CATALOG: Part[] = [
     price: 119,
     image: "arctic",
     accent: "#34d399",
+    released: "2023-02-01",
     highlights: ["AIO 280 mm · 290W", "Bomba a 1920 rpm"],
     coolerType: "aio",
     supportedSockets: ["LGA1700", "AM5", "AM4"],
@@ -602,10 +688,29 @@ export const CATALOG: Part[] = [
 
 const PARTS_BY_ID = new Map<string, Part>(CATALOG.map((p) => [p.id, p]));
 
-export function getPartsByCategory(category: PartCategory): Part[] {
-  return CATALOG.filter((p) => p.category === category);
+// Precálculo O(1): filtrar CATALOG por categoría en cada llamada de
+// getPartsByCategory era O(n) por consulta; las listas se resuelven una vez
+// y se congelan: todos los llamadores comparten la misma instancia y
+// ninguno puede mutar la caché.
+const PARTS_BY_CATEGORY = new Map<PartCategory, readonly Part[]>(
+  CATEGORY_ORDER.map((c) => [c, Object.freeze(CATALOG.filter((p) => p.category === c))]),
+);
+
+/**
+ * Categorías servidas por TPU (CPU/GPU/SSD). Se excluyen del catálogo
+ * estático: TPU es la fuente para ellas. El catálogo local solo aporta
+ * el resto (placa, RAM, fuente, chasis, refrigeración).
+ */
+const TPU_CATEGORIES: ReadonlySet<PartCategory> = new Set(["cpu", "gpu", "storage"]);
+
+export function getPartsByCategory(category: PartCategory): readonly Part[] {
+  if (TPU_CATEGORIES.has(category)) return [];
+  // Congeladas al construir el Map (Object.freeze): se devuelven sin
+  // clonar; `readonly` bloquea la mutación también en compilación.
+  return PARTS_BY_CATEGORY.get(category) ?? [];
 }
 
 export function getPartById(id: string): Part | undefined {
+  if (id.startsWith("tpu-")) return undefined;
   return PARTS_BY_ID.get(id);
 }

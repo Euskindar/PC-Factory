@@ -1,72 +1,40 @@
-import { useEffect, useRef } from "react";
-import { AnimatePresence, motion } from "framer-motion";
 import { CATEGORY_ORDER } from "./types";
-import { budgetTotal } from "./data/pricing";
+import { formatMoney, totalsByCurrency } from "./data/money";
 import { useBuildStore } from "./store/useBuildStore";
-import { PartBox } from "./components/PartBox";
-import { AssemblyBox } from "./components/AssemblyBox";
-import { BuildRender } from "./components/BuildRender";
+import { useShallow } from "zustand/react/shallow";
+import { CategoryRail } from "./components/CategoryRail";
+import { CategoryPicker } from "./components/CategoryPicker";
+import { HeaderStatus } from "./components/HeaderStatus";
+import { AnimatedHills } from "./components/AnimatedHills";
 import { PerformancePanel } from "./components/PerformancePanel";
 import { SummarySidebar } from "./components/SummarySidebar";
+import { ToastStack } from "./components/ToastStack";
 import heroLogo from "./assets/hero.png";
 
 export default function App() {
-  const {
-    build,
-    assemblyService,
-    clearedParts,
-    toast,
-    dismissCleared,
-    clearBuild,
-    setToast,
-  } = useBuildStore();
-
-  // Auto-descarta el aviso de incompatibilidades pasados unos segundos.
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => {
-    if (clearedParts.length > 0) {
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(() => dismissCleared(), 6000);
-      return () => {
-        if (timer.current) clearTimeout(timer.current);
-      };
-    }
-  }, [clearedParts, dismissCleared]);
-
-  // El toast informativo (p. ej. build incompleta al exportar) se
-  // autocierra; el de compatibilidad tiene su propio temporizador.
-  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => {
-    if (toast) {
-      if (toastTimer.current) clearTimeout(toastTimer.current);
-      toastTimer.current = setTimeout(() => setToast(null), 4000);
-      return () => {
-        if (toastTimer.current) clearTimeout(toastTimer.current);
-      };
-    }
-  }, [toast, setToast]);
+  const { build, assemblyService } = useBuildStore(
+    useShallow((s) => ({
+      build: s.build,
+      assemblyService: s.assemblyService,
+    })),
+  );
 
   const filled = CATEGORY_ORDER.filter((c) => build[c]).length;
-  const totalPrice = budgetTotal(build, assemblyService);
+  // Agrupado por moneda: una build con piezas en € y en $ no se suma.
+  const totals = totalsByCurrency(build, assemblyService);
 
   return (
     <div className="pf-app">
+      <AnimatedHills />
       <header className="pf-header">
         <div className="pf-header-inner">
           <div className="pf-logo">
-            <img
-              className="pf-logo-mark"
-              src={heroLogo}
-              alt=""
-              aria-hidden="true"
-            />
+            <img className="pf-logo-mark" src={heroLogo} alt="" aria-hidden="true" />
             <div>
               <h1>
                 PC<span>Factory</span>
               </h1>
-              <p className="pf-tagline">
-                Construye tu PC pieza a pieza — todo compatible
-              </p>
+              <p className="pf-tagline">Construye tu PC pieza a pieza — todo compatible</p>
             </div>
           </div>
 
@@ -78,144 +46,47 @@ export default function App() {
             <div className="pf-stat pf-stat-total">
               <span className="pf-stat-label">Total</span>
               <span className="pf-stat-num pf-stat-price">
-                ${totalPrice.toLocaleString("en-US")}
+                {totals.map((t) => formatMoney(t.total, t.currency)).join(" + ")}
               </span>
             </div>
           </div>
         </div>
 
         <div className="pf-header-actions">
-          <span className="pf-version">v0.5 · hacia 1.0</span>
+          <HeaderStatus build={build} />
+          <span className="pf-version">v0.9.5 · hacia 1.0</span>
         </div>
       </header>
 
       <main className="pf-main">
         <div className="pf-layout">
-          {/* Render de la build (columna izquierda) */}
-          <BuildRender build={build} />
+          <CategoryRail build={build} />
 
-          {/* Columna de cajas desplegables */}
-          <section className="pf-picker" aria-label="Selector de componentes">
-            <div className="pf-picker-head">
-              <div>
-                <h2>Tus componentes</h2>
-                <p>
-                  Abre una caja para elegir. Las opciones incompatibles con tu
-                  build actual se bloquean automáticamente.
-                </p>
-              </div>
-              {filled > 0 && (
-                <button
-                  type="button"
-                  className="pf-picker-clear"
-                  onClick={clearBuild}
-                >
-                  Limpiar todo
-                </button>
-              )}
-            </div>
-
-            <div className="pf-boxes">
-              {CATEGORY_ORDER.map((cat) => (
-                <PartBox key={cat} category={cat} />
-              ))}
-              <AssemblyBox />
-            </div>
+          <section className="pf-center" aria-label="Selector de componentes">
+            <CategoryPicker />
           </section>
 
-          {/* Columna derecha: resumen */}
           <div className="pf-side">
             <SummarySidebar build={build} />
           </div>
-        </div>
 
-        <PerformancePanel build={build} />
+          <PerformancePanel build={build} />
+        </div>
       </main>
 
       <footer className="pf-footer">
-        <p>
-          PC Factory · Proyecto de demostración — los precios y rendimientos
-          son orientativos.
-        </p>
+        <p>PC Factory · Proyecto de demostración — los precios y rendimientos son orientativos.</p>
         <p className="pf-footer-attr">
           Datos de CPU, GPU y SSD proporcionados por{" "}
-          <a
-            href="https://www.techpowerup.com/"
-            target="_blank"
-            rel="noreferrer noopener"
-          >
+          <a href="https://www.techpowerup.com/" target="_blank" rel="noreferrer noopener">
             TechPowerUp
           </a>{" "}
           (subconjunto gratuito con fines académicos/demostración).
         </p>
       </footer>
 
-      {/* Aviso de piezas eliminadas por incompatibilidad */}
-      <AnimatePresence>
-        {clearedParts.length > 0 && (
-          <motion.div
-            key="cleared-toast"
-            className="pf-toast"
-            role="status"
-            initial={{ opacity: 0, y: 24 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 24 }}
-            transition={{ duration: 0.3 }}
-          >
-            <span className="pf-toast-icon" aria-hidden="true">
-              ⚠
-            </span>
-            <div className="pf-toast-body">
-              <strong>Compatibilidad aplicada</strong>
-              <span>
-                {clearedParts.length > 1
-                  ? "Se eliminaron piezas incompatibles"
-                  : "Se eliminó una pieza incompatible"}
-                : {clearedParts.map((p) => p.name).join(", ")}
-              </span>
-            </div>
-            <button
-              type="button"
-              className="pf-toast-close"
-              aria-label="Cerrar aviso"
-              onClick={dismissCleared}
-            >
-              ×
-            </button>
-          </motion.div>
-        )}
-
-        {/* Toast genérico (info) */}
-        {toast && (
-          <motion.div
-            key="toast-info"
-            className={`pf-toast pf-toast-info ${toast.kind}`}
-            role="status"
-            initial={{ opacity: 0, y: 24 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 24 }}
-            transition={{ duration: 0.3 }}
-          >
-            <span className="pf-toast-icon" aria-hidden="true">
-              {toast.kind === "error" ? "⚠" : "ℹ"}
-            </span>
-            <div className="pf-toast-body">
-              <strong>
-                {toast.kind === "error" ? "No se puede exportar" : "Aviso"}
-              </strong>
-              <span>{toast.message}</span>
-            </div>
-            <button
-              type="button"
-              className="pf-toast-close"
-              aria-label="Cerrar aviso"
-              onClick={() => setToast(null)}
-            >
-              ×
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* Pila de avisos: incompatibilidades, deshacer, info y service worker */}
+      <ToastStack />
     </div>
   );
 }

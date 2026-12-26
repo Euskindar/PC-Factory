@@ -1,0 +1,37 @@
+{
+            "@context": "https://schema.org/",
+            "@type": "Product",
+            "name": "Tarjeta Gráfica MSI GeForce RTX 5070 Ti VENTUS 3X OC 16GB GDDR7 DLSS4 ",
+                "image": "https://www.coolmod.com/images/product/large/PROD-037764_1.jpg",
+                "description": "",
+                "sku": "PROD-037764",
+                "mpn": "912-V531-083",
+                "productID": "912-V531-083",
+                "url" : "https://www.coolmod.com/msi-geforce-rtx-5070-ti-ventus-3x-oc-16gb-gddr7-dlss4",
+                "category": "Tarjetas Gráficas",
+                "brand": {
+                    "@type": "Brand",
+                    "name": "MSI"
+                },
+                "offers": {
+                    "@type": "Offer",
+                    "url" : "https://www.coolmod.com/msi-geforce-rtx-5070-ti-ventus-3x-oc-16gb-gddr7-dlss4",
+                    "priceCurrency": "EUR",
+                    "price": "1699.95",
+                    "availability": "https://schema.org/InStock",
+                    "priceValidUntil": "2040-12-31",
+                    "priceSpecification": [
+                        {
+                            "@type": "UnitPriceSpecification",
+                            "price": "1999.95",
+                            "priceCurrency": "EUR",
+                            "priceType": "https://schema.org/StrikethroughPrice"
+                        },
+                        {
+                            "@type": "UnitPriceSpecification",
+                            "price": "1699.95",
+                            "priceCurrency": "EUR",
+                            "priceType": "https://schema.org/SalePrice"
+                        }
+                    ]                }
+            }

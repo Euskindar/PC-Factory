@@ -1,9 +1,5 @@
 import type { BuildSelection } from "../types";
-import {
-  estimateGames,
-  estimateTools,
-  scoreColor,
-} from "../data/performance";
+import { estimateGames, estimateTools, scoreColor } from "../data/performance";
 import type { GameEstimate } from "../data/performance";
 
 interface PerformancePanelProps {
@@ -19,16 +15,7 @@ export function PerformancePanel({ build }: PerformancePanelProps) {
       <header className="pf-perf-head">
         <div>
           <h2>Rendimiento esperado</h2>
-          <p className="pf-perf-sub">
-            Estimación con la CPU y GPU seleccionadas — valores orientativos
-            a 1080p con ajustes altos, sin upscaling.
-          </p>
         </div>
-        {games && (
-          <div className="pf-perf-summary">
-            <BottleneckChip games={games} />
-          </div>
-        )}
       </header>
 
       {!games || !tools ? (
@@ -37,14 +24,12 @@ export function PerformancePanel({ build }: PerformancePanelProps) {
             ⚡
           </span>
           <p>
-            Selecciona al menos una <strong>CPU</strong> y una{" "}
-            <strong>tarjeta gráfica</strong> para ver el rendimiento esperado
-            en juegos y herramientas.
+            Selecciona al menos una <strong>CPU</strong> y una <strong>tarjeta gráfica</strong> para
+            ver el rendimiento esperado en juegos y herramientas.
           </p>
         </div>
       ) : (
         <div className="pf-perf-grid">
-          {/* ── Juegos ── */}
           <div className="pf-perf-col">
             <h3 className="pf-perf-col-title">🎮 Juegos actuales</h3>
             <div className="pf-games">
@@ -60,7 +45,6 @@ export function PerformancePanel({ build }: PerformancePanelProps) {
             </div>
           </div>
 
-          {/* ── Herramientas ── */}
           <div className="pf-perf-col">
             <h3 className="pf-perf-col-title">🛠 Herramientas de trabajo</h3>
             <ul className="pf-tools">
@@ -100,36 +84,18 @@ export function PerformancePanel({ build }: PerformancePanelProps) {
 }
 
 function GameRow({ estimate }: { estimate: GameEstimate }) {
-  const { game, fps, bottleneck } = estimate;
+  const { game, fps } = estimate;
+  // "Gaming" se muestra como "FPS": etiqueta corta para la columna lateral.
+  const tagLabel = game.tag === "Gaming" ? "FPS" : (game.tag ?? "");
   return (
     <div className="pf-games-row">
       <div className="pf-games-name">
         <span className="pf-games-title">{game.name}</span>
-        <span className="pf-games-tag">{game.tag}</span>
+        <span className="pf-games-tag">{tagLabel}</span>
       </div>
       <span className="pf-g-num">{fps["1080p"]}</span>
       <span className="pf-g-num">{fps["1440p"]}</span>
       <span className="pf-g-num">{fps["4K"]}</span>
-      <span className={`pf-bottleneck pf-bottleneck-${bottleneck.toLowerCase()}`}>
-        {bottleneck}
-      </span>
-    </div>
-  );
-}
-
-function BottleneckChip({ games }: { games: GameEstimate[] }) {
-  const cpuLimited = games.filter((g) => g.bottleneck === "CPU").length;
-  const gpuLimited = games.length - cpuLimited;
-  return (
-    <div className="pf-bn-chip" title="Componente limitante según juego">
-      <span className="pf-bn-item">
-        <b className="pf-bn-val pf-bn-cpu">{cpuLimited}</b> juegos limitados
-        por CPU
-      </span>
-      <span className="pf-bn-sep" aria-hidden="true">·</span>
-      <span className="pf-bn-item">
-        <b className="pf-bn-val pf-bn-gpu">{gpuLimited}</b> por GPU
-      </span>
     </div>
   );
 }
