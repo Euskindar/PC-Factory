@@ -12,8 +12,20 @@ set -u
 
 zero=0000000000000000000000000000000000000000
 
-# Decodifica base64 de forma portable: GNU usa -d, BSD/macOS usa -D.
-b64_decode() { base64 -d 2>/dev/null || base64 -D 2>/dev/null; }
+# Decodifica base64 de forma portable: GNU usa -d, BSD/macOS usa -D. El
+# flag se sondea una vez con entrada vacía (sin efectos) y se usa uno
+# solo por llamada: reintentar con el segundo flag tras un fallo parcial
+# volvería a emitir el prefijo válido (doble salida) y los llamadores
+# enmascaran el error con `|| true`.
+b64_decode() {
+  if printf '' | base64 -d >/dev/null 2>&1; then
+    base64 -d 2>/dev/null
+  elif printf '' | base64 -D >/dev/null 2>&1; then
+    base64 -D 2>/dev/null
+  else
+    return 1
+  fi
+}
 
 # Modelo/endpoint en uso: el activo de OpenCode en el momento de la llamada,
 # resuelto tras situarse en la raiz del repo con scripts/ocr-review.mjs (ver
