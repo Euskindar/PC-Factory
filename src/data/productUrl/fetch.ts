@@ -262,6 +262,14 @@ export async function fetchProductDraft(
     failure = "not-a-product";
   }
 
+  // La cancelación no es un fallo de la tienda: si el usuario abortó entre
+  // candidatos, caer en las ramas genéricas reportaría "bloqueada" o "el
+  // precio no aparece en el texto" (con borrador parcial) de una lectura
+  // que él mismo detuvo. Mismo mensaje que el chequeo previo de arriba.
+  if (signal?.aborted) {
+    return { status: "error", reason: "network", message: "Lectura cancelada." };
+  }
+
   if (partial) {
     return failure === "region"
       ? {
