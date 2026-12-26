@@ -1545,13 +1545,17 @@ html {
   justify-content: center;
 }
 
-/* Render compacto dentro del resumen: altura adaptativa menor para que
-   resumen (render + total + PDF) y selector central quepan sin scroll. */
+/* Render compacto dentro del resumen: el tope de altura conserva la
+   compactación para que resumen (render + total + PDF) y selector
+   central quepan sin scroll. `width: 100%` + `height: auto` permiten
+   que el SVG escale de forma proporcional (sin letterboxeo) cuando el
+   contenedor es más estrecho que el tope; cuando el tope manda, el
+   viewBox vertical (340×380) se centra dentro del stage. */
 .pf-render-svg {
   display: block;
-  width: auto;
-  height: clamp(150px, 21vh, 210px);
-  max-width: 100%;
+  width: 100%;
+  height: auto;
+  max-height: clamp(150px, 21vh, 210px);
 }
 
 /* ────────────────────────── Resumen ────────────────────────── */
