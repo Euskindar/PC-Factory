@@ -1,5 +1,4 @@
 import { render, screen } from "@testing-library/react";
-import "@testing-library/jest-dom";
 import { test, expect, vi } from "vitest";
 import type { ComponentType } from "react";
 import { CATALOG, getPartById } from "../data/catalog";

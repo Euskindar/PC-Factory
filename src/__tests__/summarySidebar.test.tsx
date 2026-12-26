@@ -1,5 +1,4 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import "@testing-library/jest-dom/vitest";
 import { afterEach, beforeEach, test, expect, vi } from "vitest";
 import { SummarySidebar } from "../components/SummarySidebar";
 import type { BuildSelection } from "../types";

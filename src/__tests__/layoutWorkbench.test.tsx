@@ -39,6 +39,9 @@ const CPU_FAST: Part = {
   released: "2024-08-15",
 };
 
+// Fixture sintética: lleva el id real de la RTX 4090, pero se aparta del
+// catálogo vivo (320 mm / 300 W frente a sus 357 mm / 450 W) para que
+// estos casos de layout no cambien si el catálogo evoluciona.
 const GPU: Part = {
   id: "tpu-gpu-rtx4090",
   name: "NVIDIA GeForce RTX 4090",
@@ -47,7 +50,7 @@ const GPU: Part = {
   price: 1599,
   image: "nvidia",
   accent: "#76b900",
-  highlights: ["24 GB GDDR6X · 357 mm"],
+  highlights: ["24 GB GDDR6X · 320 mm"],
   vram: 24,
   length: 320,
   tdp: 300,

@@ -1,5 +1,4 @@
 import { render, screen, within, fireEvent, act } from "@testing-library/react";
-import "@testing-library/jest-dom/vitest";
 import { test, expect, beforeEach, vi } from "vitest";
 import App from "../App";
 import { useBuildStore } from "../store/useBuildStore";
