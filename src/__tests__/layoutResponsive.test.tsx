@@ -1,6 +1,5 @@
 /// <reference types="node" />
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import "@testing-library/jest-dom/vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";

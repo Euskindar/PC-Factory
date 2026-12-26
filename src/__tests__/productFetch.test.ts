@@ -2,8 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { fetchProductDraft } from "../data/productUrl/fetch";
 import coolmodLd from "./fixtures/coolmod-product.jsonld?raw";
 
-await Promise.resolve();
-
 const URL_ = "https://www.coolmod.com/msi-geforce-rtx-5070-ti-ventus-3x-oc-16gb-gddr7-dlss4/";
 
 const PAGE = `<!doctype html><html><head><script type="application/ld+json">${coolmodLd}</script></head><body></body></html>`;

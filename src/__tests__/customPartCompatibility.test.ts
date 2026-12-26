@@ -105,8 +105,12 @@ describe("getCompatibilityIssues — reglas de compatibilidad", () => {
     const build: BuildSelection = { gpu, psu };
 
     const issues = getCompatibilityIssues(gpu, build);
-    expect(issues.length).toBeGreaterThan(0);
-    expect(issues[0]).toContain("W");
+    // El caso gpu emite su propio aviso con los vatios concretos (el mensaje
+    // «Potencia insuficiente» es del caso psu): se comprueba su contenido en
+    // vez de un "length > 0" que pasaría con cualquier cadena.
+    expect(
+      issues.some((i) => i.includes("Requiere ~") && i.includes("la fuente actual da 450W")),
+    ).toBe(true);
   });
 
   it("detecta disipador sin soporte para socket de la CPU", () => {
@@ -234,7 +238,7 @@ describe("cleanseSelection — limpieza iterativa", () => {
     expect(cleaned.cpu).toBeUndefined();
     expect(cleaned.motherboard).toBe(mb);
     expect(cleared).toHaveLength(1);
-    expect(cleared[0].id).toBe("custom:test");
+    expect(cleared).toContainEqual(cpu);
   });
 
   it("mantiene build compatible sin cambios", () => {
@@ -414,6 +418,33 @@ describe("addCustomPart / deleteCustomPart — comportamiento del store", () => 
 
 // ─── Store: urlCache 24h ────────────────────────────────────────────────────
 
+/** Entrada reutilizada por las pruebas de urlCache (fetchedAt lo añade cacheUrl). */
+const ENTRY: Omit<UrlCacheEntry, "fetchedAt"> = {
+  title: "Test Product",
+  price: 1699.95,
+  currency: "EUR",
+  store: "coolmod.com",
+  category: "gpu",
+  raw: "1.699,95 €",
+};
+
+/**
+ * Rebobina `ms` el fetchedAt de una URL ya cacheada. Falla si la URL no
+ * está en la caché: sin esa comprobación, un cacheUrl que no guardara nada
+ * dejaría el test en verde sin haber probado la expiración.
+ */
+function backdateUrl(url: string, ms: number): void {
+  const { urlCache } = useBuildStore.getState();
+  const entry = urlCache[url];
+  expect(entry).toBeDefined();
+  useBuildStore.setState({
+    urlCache: {
+      ...urlCache,
+      [url]: { ...entry, fetchedAt: new Date(Date.now() - ms).toISOString() },
+    },
+  });
+}
+
 describe("urlCache — TTL 24h", () => {
   beforeEach(() => {
     useBuildStore.setState({
@@ -428,16 +459,7 @@ describe("urlCache — TTL 24h", () => {
   });
 
   it("guarda y recupera entrada cacheada", () => {
-    const entry: Omit<UrlCacheEntry, "fetchedAt"> = {
-      title: "Test Product",
-      price: 1699.95,
-      currency: "EUR",
-      store: "coolmod.com",
-      category: "gpu",
-      raw: "1.699,95 €",
-    };
-
-    useBuildStore.getState().cacheUrl("https://example.com/product", entry);
+    useBuildStore.getState().cacheUrl("https://example.com/product", ENTRY);
 
     const cached = useBuildStore.getState().getCachedUrl("https://example.com/product");
     expect(cached).not.toBeNull();
@@ -472,251 +494,34 @@ describe("urlCache — TTL 24h", () => {
   });
 
   it("expira entrada tras 24h", () => {
-    const entry: Omit<UrlCacheEntry, "fetchedAt"> = {
-      title: "Test Product",
-      price: 1699.95,
-      currency: "EUR",
-      store: "coolmod.com",
-      category: "gpu",
-      raw: "1.699,95 €",
-    };
+    useBuildStore.getState().cacheUrl("https://example.com/product", ENTRY);
 
-    useBuildStore.getState().cacheUrl("https://example.com/product", entry);
+    // 25 h: una hora de margen por encima del TTL de 24 h.
+    backdateUrl("https://example.com/product", 25 * 60 * 60 * 1000);
 
-    // Simular paso de 25h
-    const url = "https://example.com/product";
-    const state = useBuildStore.getState();
-    const cache = { ...state.urlCache };
-    const cachedEntry = cache[url];
-    if (cachedEntry) {
-      cache[url] = {
-        ...cachedEntry,
-        fetchedAt: new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString(),
-      };
-    }
-    useBuildStore.setState({ urlCache: cache });
-
-    expect(useBuildStore.getState().getCachedUrl(url)).toBeNull();
+    expect(useBuildStore.getState().getCachedUrl("https://example.com/product")).toBeNull();
   });
 
   it("no expira dentro de las 24h", () => {
-    const entry: Omit<UrlCacheEntry, "fetchedAt"> = {
-      title: "Test Product",
-      price: 1699.95,
-      currency: "EUR",
-      store: "coolmod.com",
-      category: "gpu",
-      raw: "1.699,95 €",
-    };
+    useBuildStore.getState().cacheUrl("https://example.com/product", ENTRY);
 
-    useBuildStore.getState().cacheUrl("https://example.com/product", entry);
+    // 23 h 59 min: todavía dentro del TTL.
+    backdateUrl("https://example.com/product", 23 * 60 * 60 * 1000 + 59 * 60 * 1000);
 
-    // Simular 23h 59min
-    const url = "https://example.com/product";
-    const state = useBuildStore.getState();
-    const cache = { ...state.urlCache };
-    const cachedEntry = cache[url];
-    if (cachedEntry) {
-      cache[url] = {
-        ...cachedEntry,
-        fetchedAt: new Date(Date.now() - 23 * 60 * 60 * 1000 - 59 * 60 * 1000).toISOString(),
-      };
-    }
-    useBuildStore.setState({ urlCache: cache });
-
-    expect(useBuildStore.getState().getCachedUrl(url)).not.toBeNull();
+    expect(useBuildStore.getState().getCachedUrl("https://example.com/product")).not.toBeNull();
   });
 
   it("al cachear una URL nueva purga las entradas expiradas", () => {
-    const entry: Omit<UrlCacheEntry, "fetchedAt"> = {
-      title: "Test Product",
-      price: 1699.95,
-      currency: "EUR",
-      store: "coolmod.com",
-      category: "gpu",
-      raw: "1.699,95 €",
-    };
-
-    useBuildStore.getState().cacheUrl("https://example.com/vieja", entry);
+    useBuildStore.getState().cacheUrl("https://example.com/vieja", ENTRY);
 
     // Se atrasa la entrada 25 h y se cachea una URL nueva: la purga debe
     // tirar la expirada y conservar la vigente.
-    const state = useBuildStore.getState();
-    const cache = { ...state.urlCache };
-    const vieja = cache["https://example.com/vieja"];
-    if (vieja) {
-      cache["https://example.com/vieja"] = {
-        ...vieja,
-        fetchedAt: new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString(),
-      };
-    }
-    useBuildStore.setState({ urlCache: cache });
+    backdateUrl("https://example.com/vieja", 25 * 60 * 60 * 1000);
 
-    useBuildStore.getState().cacheUrl("https://example.com/nueva", entry);
+    useBuildStore.getState().cacheUrl("https://example.com/nueva", ENTRY);
 
     const { urlCache } = useBuildStore.getState();
     expect(Object.keys(urlCache)).toEqual(["https://example.com/nueva"]);
     expect(urlCache["https://example.com/vieja"]).toBeUndefined();
-  });
-});
-
-// ─── Integración: custom part + compatibilidad con build existente ──────────
-
-describe("custom part + compatibilidad con build existente", () => {
-  it("CPU custom AM5 + placa base catálogo AM5 → compatible", () => {
-    const mb: Part = {
-      id: "cat:asus-b650e",
-      name: "ASUS ROG STRIX B650E-F",
-      category: "motherboard",
-      brand: "ASUS",
-      price: 329,
-      image: "generic",
-      accent: "#2c3e50",
-      highlights: ["DDR5"],
-      socket: "AM5",
-      ramType: "DDR5",
-      formFactor: "ATX",
-    };
-    const cpu = makePart({ category: "cpu", socket: "AM5", tdp: 170 });
-    const build: BuildSelection = { cpu, motherboard: mb };
-    expect(getCompatibilityIssues(cpu, build)).toEqual([]);
-    expect(getCompatibilityIssues(mb, build)).toEqual([]);
-  });
-
-  it("CPU custom AM5 + placa base catálogo AM4 → incompatible", () => {
-    const mb: Part = {
-      id: "cat:msi-b450",
-      name: "MSI B450 TOMAHAWK",
-      category: "motherboard",
-      brand: "MSI",
-      price: 89,
-      image: "generic",
-      accent: "#2c3e50",
-      highlights: ["DDR4"],
-      socket: "AM4",
-      ramType: "DDR4",
-      formFactor: "ATX",
-    };
-    const cpu = makePart({ category: "cpu", socket: "AM5", tdp: 170 });
-    const build: BuildSelection = { cpu, motherboard: mb };
-    const issues = getCompatibilityIssues(cpu, build);
-    expect(issues).toContain("Socket AM5 no coincide con el AM4 de la placa base");
-  });
-
-  it("Placa base custom AM5 + RAM catálogo DDR4 → incompatible", () => {
-    const mb = makePart({
-      category: "motherboard",
-      socket: "AM5",
-      ramType: "DDR5",
-      formFactor: "ATX",
-    });
-    const ram: Part = {
-      id: "cat:ddr4-ram",
-      name: "Corsair Vengeance DDR4",
-      category: "ram",
-      brand: "Corsair",
-      price: 89,
-      image: "generic",
-      accent: "#2c3e50",
-      highlights: ["DDR4"],
-      ramType: "DDR4",
-    };
-    const build: BuildSelection = { motherboard: mb, ram };
-    const issues = getCompatibilityIssues(ram, build);
-    expect(issues).toContain("Es DDR4 y la placa base solo admite DDR5");
-  });
-
-  it("GPU custom larga + chasis catálogo corto → incompatible", () => {
-    const gpu = makePart({ category: "gpu", length: 380, tdp: 575 });
-    const cs: Part = {
-      id: "cat:fractal-ridge",
-      name: "Fractal Design Ridge",
-      category: "case",
-      brand: "Fractal",
-      price: 149,
-      image: "generic",
-      accent: "#2c3e50",
-      highlights: ["ITX"],
-      maxGpuLength: 300,
-      maxCoolerHeight: 150,
-      caseFormFactors: ["ITX"],
-    };
-    const build: BuildSelection = { gpu, case: cs };
-    const issues = getCompatibilityIssues(gpu, build);
-    expect(issues).toContain("Mide 380 mm y la caja admite GPUs hasta 300 mm");
-  });
-
-  it("Fuente custom insuficiente + GPU custom → incompatible", () => {
-    const gpu = makePart({ category: "gpu", tdp: 575 });
-    const psu = makePart({ category: "psu", wattage: 450 });
-    const build: BuildSelection = { gpu, psu };
-    const issues = getCompatibilityIssues(gpu, build);
-    expect(issues.length).toBeGreaterThan(0);
-    expect(issues[0]).toContain("W");
-  });
-
-  it("Disipador custom sin soporte AM5 + CPU AM5 → incompatible", () => {
-    const cpu = makePart({ category: "cpu", socket: "AM5", tdp: 170 });
-    const cooler = makePart({
-      category: "cooler",
-      supportedSockets: ["AM4", "LGA1700"],
-      tdpRating: 200,
-      coolerType: "air",
-      height: 158,
-    });
-    const build: BuildSelection = { cpu, cooler };
-    const issues = getCompatibilityIssues(cooler, build);
-    expect(issues).toContain("No soporta el socket AM5");
-  });
-
-  it("Disipador custom con TDP bajo + CPU AM5 alta TDP → incompatible", () => {
-    const cpu = makePart({ category: "cpu", socket: "AM5", tdp: 170 });
-    const cooler = makePart({
-      category: "cooler",
-      supportedSockets: ["AM5", "LGA1700"],
-      tdpRating: 150,
-      coolerType: "air",
-      height: 155,
-    });
-    const build: BuildSelection = { cpu, cooler };
-    const issues = getCompatibilityIssues(cooler, build);
-    expect(issues).toContain("Solo rinde hasta 150W y la CPU disipa 170W");
-  });
-
-  it("Chasis custom ITX + placa base ATX → incompatible", () => {
-    const mb = makePart({
-      category: "motherboard",
-      socket: "AM5",
-      ramType: "DDR5",
-      formFactor: "ATX",
-    });
-    const cs = makePart({
-      category: "case",
-      caseFormFactors: ["ITX"],
-      maxGpuLength: 300,
-      maxCoolerHeight: 150,
-    });
-    const build: BuildSelection = { motherboard: mb, case: cs };
-    const issues = getCompatibilityIssues(mb, build);
-    expect(issues).toContain("Formato ATX no cabe en el chasis");
-  });
-
-  it("Disipador custom alto + chasis custom bajo → incompatible", () => {
-    const cs = makePart({
-      category: "case",
-      caseFormFactors: ["ITX"],
-      maxGpuLength: 300,
-      maxCoolerHeight: 150,
-    });
-    const cooler = makePart({
-      category: "cooler",
-      supportedSockets: ["AM5", "LGA1700"],
-      tdpRating: 250,
-      coolerType: "air",
-      height: 165,
-    });
-    const build: BuildSelection = { cooler, case: cs };
-    const issues = getCompatibilityIssues(cooler, build);
-    expect(issues).toContain("Altura de 165 mm: la caja permite 150 mm");
   });
 });

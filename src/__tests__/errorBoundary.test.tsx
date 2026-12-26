@@ -1,5 +1,4 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import "@testing-library/jest-dom";
 import { afterEach, beforeEach, test, expect, vi } from "vitest";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { useBuildStore } from "../store/useBuildStore";

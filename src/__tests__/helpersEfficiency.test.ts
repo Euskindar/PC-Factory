@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { detectCurrency } from "../data/productUrl/price";
 import { formatMoney } from "../data/money";
 import { getPartsByCategory } from "../data/catalog";
@@ -25,11 +25,20 @@ describe("formatMoney (formateadores memoizados)", () => {
     expect(formatMoney(1234.5, "EUR")).toBe("1.234,5 €");
   });
 
-  it("devuelve el mismo string para USD sin lanzar", () => {
-    const a = formatMoney(1234.5, "USD");
-    const b = formatMoney(1234.5, "USD");
-    expect(a).toBe(b);
-    expect(a.length).toBeGreaterThan(0);
+  it("memoiza el formateador de USD: Intl.NumberFormat se construye una sola vez", () => {
+    // Comparar dos llamadas (`a === b`) no prueba nada: los strings serían
+    // iguales con o sin caché. La memoización se observa en que el
+    // constructor de Intl solo se invoque una vez por moneda.
+    const spy = vi.spyOn(Intl, "NumberFormat");
+    try {
+      formatMoney(1234.5, "USD");
+      formatMoney(6789.01, "USD");
+      // La aserción va dentro del try: mockRestore() también limpia el
+      // historial de llamadas y un expect fuera vería 0.
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it("XXX es un código ISO válido (\"no currency\") y no lanza: se pinta con ¤", () => {
