@@ -23,4 +23,6 @@ design-system/
 
 # Scratch: diagnóstico generado por react-doctor
 react-doctor-final/
+
+# Salida de la herramienta "impeccable" (local, no compartida)
 .impeccable/
