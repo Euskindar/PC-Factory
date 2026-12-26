@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { BuildSelection, Part, PartCategory, StoreId } from "../types";
 import { CATEGORY_LABELS, CATEGORY_ORDER } from "../types";
 import { getPartRepository } from "../data/repository";
@@ -155,6 +156,7 @@ function CategoryPickerPanel({ category }: { category: PartCategory }) {
     build,
     selectPart,
     removePart,
+    setOpenCategory,
     priceOverrides,
     setPartPrice,
     customParts,
@@ -164,6 +166,7 @@ function CategoryPickerPanel({ category }: { category: PartCategory }) {
       build: s.build,
       selectPart: s.selectPart,
       removePart: s.removePart,
+      setOpenCategory: s.setOpenCategory,
       priceOverrides: s.priceOverrides,
       setPartPrice: s.setPartPrice,
       customParts: s.customParts,
@@ -194,6 +197,23 @@ function CategoryPickerPanel({ category }: { category: PartCategory }) {
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, []);
+
+  // Escape cierra el panel. Se ignora si el foco está en un campo editable:
+  // PartPrice cancela su borrador con Escape sin stopPropagation y los
+  // navegadores limpian input/textarea con la misma tecla, así que cerrar
+  // ahí robaría la edición. Con <select> sí se cierra: el navegador no
+  // consume Escape en un select cerrado.
+  const handlePickerKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
+    if (event.key !== "Escape") return;
+    const target = event.target;
+    if (target instanceof Element && target.closest("input, textarea, [contenteditable]")) {
+      return;
+    }
+    setOpenCategory(null);
+    // Al cerrarse el panel se desmonta: el foco vuelve al botón del rail que
+    // lo abrió para no perder la posición de teclado.
+    document.getElementById(`rail-cat-${category}`)?.focus();
+  };
 
   const selected = build[category];
 
@@ -298,7 +318,12 @@ function CategoryPickerPanel({ category }: { category: PartCategory }) {
   );
 
   return (
-    <section className="pf-picker" aria-label={CATEGORY_LABELS[category]}>
+    <section
+      id="pf-picker-panel"
+      className="pf-picker"
+      aria-label={CATEGORY_LABELS[category]}
+      onKeyDown={handlePickerKeyDown}
+    >
       <header className="pf-picker-head">
         <div className="pf-picker-current">
           <span className="pf-picker-thumb" aria-hidden="true">

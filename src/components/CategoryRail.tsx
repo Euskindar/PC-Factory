@@ -64,6 +64,8 @@ export function CategoryRail({ build }: CategoryRailProps) {
                 id={`rail-cat-${category}`}
                 className="pf-rail-item"
                 aria-current={active ? "true" : undefined}
+                aria-expanded={active}
+                aria-controls="pf-picker-panel"
                 onClick={() => setOpenCategory(active ? null : category)}
               >
                 <span className="pf-rail-thumb" aria-hidden="true">
