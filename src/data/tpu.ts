@@ -498,7 +498,6 @@ function groupAndCount(parts: Part[]): {
  * mapeadas y no se toca la red.
  */
 export async function initTpuRepository(): Promise<TpuLoadResult> {
-  // Las mismas claves que MCP_ENDPOINTS (TPU_CATEGORIES), sin duplicarlas.
   const categories = TPU_CATEGORIES as ReadonlyArray<"cpu" | "gpu" | "storage">;
 
   // Caché de sesión: si hay piezas recientes, se evitan los 3 fetch.

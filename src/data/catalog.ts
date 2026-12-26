@@ -705,10 +705,8 @@ const TPU_CATEGORIES: ReadonlySet<PartCategory> = new Set(["cpu", "gpu", "storag
 
 export function getPartsByCategory(category: PartCategory): readonly Part[] {
   if (TPU_CATEGORIES.has(category)) return [];
-  // La lista cacheada está congelada (Object.freeze al construirla), así
-  // que la instancia compartida es inmutable. El tipo declarado es
-  // `readonly` para que un llamador futuro que intente mutarla
-  // (sort/reverse/push) falle en compilación en vez de reventar en runtime.
+  // Congeladas al construir el Map (Object.freeze): se devuelven sin
+  // clonar; `readonly` bloquea la mutación también en compilación.
   return PARTS_BY_CATEGORY.get(category) ?? [];
 }
 

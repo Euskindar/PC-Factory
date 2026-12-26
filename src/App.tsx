@@ -134,20 +134,16 @@ export default function App() {
 
       <main className="pf-main">
         <div className="pf-layout">
-          {/* Rail izquierdo: categorías y servicios */}
           <CategoryRail build={build} />
 
-          {/* Centro: solo selector de la categoría activa */}
           <section className="pf-center" aria-label="Selector de componentes">
             <CategoryPicker />
           </section>
 
-          {/* Columna derecha: render compacto, total y PDF */}
           <div className="pf-side">
             <SummarySidebar build={build} />
           </div>
 
-          {/* Rendimiento: bajo selector y resumen, a la derecha del rail sticky */}
           <PerformancePanel build={build} />
         </div>
       </main>
@@ -163,7 +159,7 @@ export default function App() {
         </p>
       </footer>
 
-      {/* Aviso de piezas eliminadas por incompatibilidad */}
+      {/* Pila de avisos: incompatibilidades, deshacer, info y service worker */}
       <LazyMotion features={domAnimation}>
         <div
           className="pf-toast-stack"
