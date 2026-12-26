@@ -70,6 +70,9 @@ export default function App() {
   const stackRef = useRef<HTMLDivElement | null>(null);
   // Firma de la pila: cualquier aparición/desaparición de un toast
   // reejecuta los tres efectos, que re-comprueban la pausa en vivo.
+  // Trade-off asumido: también reinicia el temporizador de los toasts que
+  // ya estaban contando, así que su vida se alarga cuando otro toast
+  // aparece o desaparece mientras tanto.
   const stackSig = `${clearedParts.length}|${lastCleared ? 1 : 0}|${toast ? 1 : 0}|${swUpdate ? 1 : 0}`;
 
   // Auto-descarta el aviso de incompatibilidades pasados unos segundos.
