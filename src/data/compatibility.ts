@@ -173,7 +173,13 @@ export function cleanseSelection(build: BuildSelection): {
       delete rest[cat];
       if (getCompatibilityIssues(part, rest).length > 0) {
         // La placa base es la base de la build: nunca se autoelimina.
-        // En un choque con CPU/RAM/disipador, se elimina la otra pieza.
+        // El choque no se resuelve desde esta rama: las ramas de cpu, ram
+        // y case comprueban también contra la placa (socket, ramType,
+        // formFactor), así que la contraria se elimina a sí misma en la
+        // misma pasada (cae antes si CATEGORY_ORDER la procesa primero;
+        // después si no). Este «continue» solo evita que la placa caiga
+        // por un choque que su contraria resolverá.
+        // Fijado por customPartCompatibility.test.ts y persistence.test.tsx.
         if (cat === "motherboard") continue;
         delete cleaned[cat];
         cleared.push(part);
