@@ -33,18 +33,22 @@ const FALLBACK_TIMEOUT_MS = 12000;
 const READER_PROXY = "https://r.jina.ai/";
 
 /**
- * Tope del cuerpo leído (tiendas que devuelven un bundle de 20 MB). Se
- * aplica durante la lectura, no después: `readBodyCapped` corta y cancela
- * la conexión en cuanto se alcanza, sin materializar el payload entero.
+ * Tope del cuerpo leído en unidades de código UTF-16 (tiendas que
+ * devuelven un bundle de 20 MB). No son bytes: con HTML multibyte el
+ * tope real en memoria puede llegar a ~3× este valor, aceptable para un
+ * límite cuya intención es no materializar bundles enormes. Se aplica
+ * durante la lectura, no después: `readBodyCapped` corta y cancela la
+ * conexión en cuanto se alcanza, sin materializar el payload entero.
  */
-const MAX_BODY = 6_000_000;
+const MAX_BODY_CHARS = 6_000_000;
 
 /**
- * Lee el cuerpo con streaming recortándolo a MAX_BODY: un payload enorme
- * nunca se bufferiza entero en memoria y, al superar el límite, se corta
- * la lectura y se cancela el resto de la descarga (`reader.cancel()`).
- * El decoder va en modo `stream: true` para no partir caracteres
- * multibyte entre trozos; el `decode()` final vuelca lo pendiente.
+ * Lee el cuerpo con streaming recortándolo a MAX_BODY_CHARS: un payload
+ * enorme nunca se bufferiza entero en memoria y, al superar el límite,
+ * se corta la lectura y se cancela el resto de la descarga
+ * (`reader.cancel()`). El decoder va en modo `stream: true` para no
+ * partir caracteres multibyte entre trozos; el `decode()` final vuelca
+ * lo pendiente.
  */
 async function readBodyCapped(response: Response): Promise<string> {
   if (!response.body) return "";
@@ -55,13 +59,13 @@ async function readBodyCapped(response: Response): Promise<string> {
     const { done, value } = await reader.read();
     if (done) break;
     text += decoder.decode(value, { stream: true });
-    if (text.length >= MAX_BODY) {
+    if (text.length >= MAX_BODY_CHARS) {
       // Límite alcanzado: cancel() libera el lock y detiene la descarga.
       await reader.cancel();
       break;
     }
   }
-  return (text + decoder.decode()).slice(0, MAX_BODY);
+  return (text + decoder.decode()).slice(0, MAX_BODY_CHARS);
 }
 
 function withTimeout(timeoutMs: number, external?: AbortSignal) {

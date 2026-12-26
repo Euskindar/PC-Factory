@@ -243,8 +243,8 @@ describe("fetchProductDraft", () => {
 
   it("corta un payload enorme al límite y cancela el resto de la descarga", async () => {
     // Cuerpo infinito (1 MB por trozo): sin tope, la lectura bufferizaría
-    // el payload entero; con tope, muere al superar MAX_BODY y cancela la
-    // conexión en vez de agotar el stream.
+    // el payload entero; con tope, muere al superar MAX_BODY_CHARS y
+    // cancela la conexión en vez de agotar el stream.
     const encoder = new TextEncoder();
     let pulls = 0;
     let cancelled = false;
@@ -267,8 +267,8 @@ describe("fetchProductDraft", () => {
 
     expect(outcome.status).toBe("error");
     expect(cancelled).toBe(true);
-    // 6 trozos de 1 MB alcanzan MAX_BODY (6.000.000 caracteres); el stream
-    // infinito nunca se agota, así que la cota es la prueba del corte.
+    // 6 trozos de 1 MB alcanzan MAX_BODY_CHARS (6.000.000 caracteres); el
+    // stream infinito nunca se agota, así que la cota es la prueba del corte.
     expect(pulls).toBeLessThan(10);
   });
 
