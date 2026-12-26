@@ -458,9 +458,7 @@ function CategoryPickerPanel({ category }: { category: PartCategory }) {
             return (
               <Fragment key={part.id}>
                 {i > 0 && issues.length > 0 && visibleOptions[i - 1].issues.length === 0 && (
-                  <li className="pf-option-divider" role="separator">
-                    Incompatibles con tu build
-                  </li>
+                  <li className="pf-option-divider">Incompatibles con tu build</li>
                 )}
                 <OptionRow
                   part={part}

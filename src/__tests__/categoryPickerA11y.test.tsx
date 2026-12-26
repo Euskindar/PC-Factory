@@ -1,9 +1,9 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { CategoryPicker } from "../components/CategoryPicker";
 import { useBuildStore } from "../store/useBuildStore";
 import type { Part, PartCategory } from "../types";
-import { setPartRepository } from "../data/repository";
+import { localCatalogRepository, setPartRepository } from "../data/repository";
 
 const PART_A: Part = {
   id: "cpu-a",
@@ -83,6 +83,10 @@ beforeEach(() => {
   });
 });
 
+afterEach(() => {
+  setPartRepository(localCatalogRepository);
+});
+
 describe("CategoryPicker — accesibilidad", () => {
   it("la opción seleccionada tiene aria-pressed='true'", () => {
     render(<CategoryPicker />);
@@ -107,11 +111,12 @@ describe("CategoryPicker — accesibilidad", () => {
     expect(btn).toHaveAccessibleName(/Seleccionar CPU Gamma 300, incompatible/);
   });
 
-  it("el separador de incompatibles no es aria-hidden", () => {
+  it("el separador de incompatibles se expone como texto (sin role='separator' que lo oculte)", () => {
     render(<CategoryPicker />);
 
     const divider = screen.getByText("Incompatibles con tu build");
     expect(divider).not.toHaveAttribute("aria-hidden");
+    expect(divider).not.toHaveAttribute("role");
   });
 
   it("al seleccionar otra opción se actualiza aria-pressed", () => {
