@@ -517,15 +517,27 @@ export const useBuildStore = create<BuildState>()(
         }),
 
       undoClearBuild: () =>
-        set((state) =>
-          state.lastCleared
-            ? {
-                build: state.lastCleared.build,
-                assemblyService: state.lastCleared.assemblyService,
-                lastCleared: null,
-              }
-            : {},
-        ),
+        set((state) => {
+          if (!state.lastCleared) return {};
+          // El snapshot se re-deriva desde sus ids con el catálogo, las
+          // custom y los overrides vigentes (mismo patrón que
+          // `refreshFromRepository`): si la TPU se rehidrató dentro de la
+          // ventana de deshacer, restaurar los `Part` crudos dejaría precios
+          // obsoletos o piezas retiradas del catálogo (OCR p03).
+          const ids = idsFromBuild(state.lastCleared.build);
+          const { build, clearedParts } = buildFromIds(
+            ids,
+            state.customParts,
+            state.clearedParts,
+            state.priceOverrides,
+          );
+          return {
+            build,
+            clearedParts,
+            assemblyService: state.lastCleared.assemblyService,
+            lastCleared: null,
+          };
+        }),
 
       dismissUndo: () => set({ lastCleared: null }),
 
