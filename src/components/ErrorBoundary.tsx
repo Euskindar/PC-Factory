@@ -2,7 +2,7 @@
 // componentes hijos y ofrece un fallback con recuperación (borrar los datos
 // guardados y recargar, o simplemente recargar).
 import React from "react";
-import { useBuildStore } from "../store/useBuildStore";
+import { PERSIST_KEY, useBuildStore } from "../store/useBuildStore";
 import { debouncedStorage } from "../store/debouncedStorage";
 
 interface Props {
@@ -57,7 +57,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
     // `clearUserData` acaba de encolar, que si no se volcaría después de
     // borrar la clave.
     try {
-      debouncedStorage.removeItem("pc-factory-build");
+      debouncedStorage.removeItem(PERSIST_KEY);
     } catch {
       // No se pudo borrar: los datos que provocaron el error siguen ahí,
       // así que recargar repetiría el fallo en bucle.

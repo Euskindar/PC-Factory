@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, test, expect, vi } from "vitest";
 import { ErrorBoundary } from "../components/ErrorBoundary";
-import { useBuildStore } from "../store/useBuildStore";
+import { PERSIST_KEY, useBuildStore } from "../store/useBuildStore";
 
 /** `localStorage` real de jsdom, para restaurarlo tras cada test que lo sustituye. */
 const realLocalStorage = globalThis.localStorage;
@@ -89,7 +89,7 @@ test("camino normal: borra la clave, cancela la escritura pendiente y recarga", 
     vi.stubGlobal("confirm", () => true);
 
     localStorage.setItem(
-      "pc-factory-build",
+      PERSIST_KEY,
       '{"state":{"buildIds":{"cpu":"cpu-ryzen7-9800x3d"}},"version":3}',
     );
 
@@ -103,14 +103,14 @@ test("camino normal: borra la clave, cancela la escritura pendiente y recarga", 
     );
 
     expect(reloadSpy).toHaveBeenCalled();
-    expect(localStorage.getItem("pc-factory-build")).toBeNull();
+    expect(localStorage.getItem(PERSIST_KEY)).toBeNull();
     // `clearUserData` encola la escritura vacía en debouncedStorage; el
     // removeItem del boundary la cancela, así que pasados los 200 ms del
     // debounce la clave no reaparece.
     act(() => {
       vi.advanceTimersByTime(500);
     });
-    expect(localStorage.getItem("pc-factory-build")).toBeNull();
+    expect(localStorage.getItem(PERSIST_KEY)).toBeNull();
   } finally {
     vi.clearAllTimers();
     vi.useRealTimers();

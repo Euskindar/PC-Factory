@@ -469,6 +469,9 @@ function sanitizePriceOverrides(raw: unknown): PriceOverrides {
   return overrides;
 }
 
+/** Clave de localStorage donde `persist` guarda el estado (también la usa ErrorBoundary). */
+export const PERSIST_KEY = "pc-factory-build";
+
 export const useBuildStore = create<BuildState>()(
   persist(
     (set, get) => ({
@@ -632,7 +635,7 @@ export const useBuildStore = create<BuildState>()(
       },
     }),
     {
-      name: "pc-factory-build",
+      name: PERSIST_KEY,
       version: 3,
       // Escritura diferida: los cambios se acumulan y se vuelcan ~200 ms
       // después (arrastres, ediciones de precio seguidas). La lectura
