@@ -715,7 +715,10 @@ html {
   font-family: var(--font-mono);
   font-size: 0.68rem;
   text-decoration: none;
-  white-space: nowrap;
+  /* Sin nowrap: cuando la píldora no cabe (nombre de tienda largo + precio
+     + etiqueta), los tramos pasan a otra línea en vez de desbordar el
+     max-width y forzar scroll horizontal en la sección. */
+  flex-wrap: wrap;
   transition:
     color 0.2s,
     border-color 0.2s,
