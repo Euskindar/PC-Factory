@@ -19,7 +19,12 @@ test("pagehide tras resetModules vuelca la escritura pendiente de la instancia v
     await import("../store/debouncedStorage");
 
     vi.resetModules();
+    const addListenerSpy = vi.spyOn(document, "addEventListener");
     const current = await import("../store/debouncedStorage");
+    // El guard en globalThis evita registrar listeners duplicados: el
+    // documento sobrevive a vi.resetModules y el registro es único.
+    expect(addListenerSpy).not.toHaveBeenCalled();
+    addListenerSpy.mockRestore();
     current.debouncedStorage.setItem("pc-factory-test", "v1");
 
     // Sin esperar el timer: el listener registrado por la primera copia
