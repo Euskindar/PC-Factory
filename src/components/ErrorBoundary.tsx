@@ -44,22 +44,24 @@ export class ErrorBoundary extends React.Component<Props, State> {
     if (!window.confirm("Se borrarán la build y las piezas guardadas. ¿Continuar?")) return;
     try {
       // `clearUserData` limpia el estado y encola la escritura persistida
-      // (debouncedStorage): el volcado ocurre ~200 ms después, así que un
-      // error de cuota no emerge de forma síncrona aquí.
+      // (debouncedStorage): no toca localStorage de forma síncrona.
       useBuildStore.getState().clearUserData();
     } catch {
-      // Falló algo de forma síncrona (storage deshabilitado, etc.): se
-      // borra la clave a mano. Pasa por debouncedStorage.removeItem y no
-      // por localStorage directo: cancela además la escritura pendiente de
-      // esa clave, que si no resucitaría los datos borrados al volcar
-      // (timer o flush del pagehide al recargar) y repetiría el fallo.
-      try {
-        debouncedStorage.removeItem("pc-factory-build");
-      } catch {
-        // No se pudo borrar nada: los datos que provocaron el error siguen
-        // ahí, así que recargar repetiría el fallo en bucle.
-        return;
-      }
+      // Fallo inesperado del store (no del storage): no impide intentar el
+      // borrado directo de la clave, que es lo que decide la recarga.
+    }
+    // El borrado no depende del flush de pagehide al recargar: un fallo de
+    // cuota ahí se descarta en silencio y el payload viejo sobreviviría a
+    // la recarga (volvería al error en bucle). `removeItem` de
+    // debouncedStorage cancela además la escritura pendiente que
+    // `clearUserData` acaba de encolar, que si no se volcaría después de
+    // borrar la clave.
+    try {
+      debouncedStorage.removeItem("pc-factory-build");
+    } catch {
+      // No se pudo borrar: los datos que provocaron el error siguen ahí,
+      // así que recargar repetiría el fallo en bucle.
+      return;
     }
     window.location.reload();
   };

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, test, expect, vi } from "vitest";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { useBuildStore } from "../store/useBuildStore";
@@ -13,9 +13,10 @@ const realLocalStorage = globalThis.localStorage;
  * - Un valor lanzado falsy (`throw ""`) también activa el fallback: la
  *   decisión se toma con el flag `hasError`, no con la veracidad del
  *   valor (un `if (error)` no lo habría capturado).
- * - El botón «Borrar build y piezas guardadas y recargar»: si clearUserData
- *   lanza pero `localStorage.removeItem` funciona → reload; si ambos fallan
- *   → sin reload (evita bucle infinito).
+ * - El botón «Borrar build y piezas guardadas y recargar»: siempre borra la
+ *   clave vía `debouncedStorage.removeItem` (cancela la escritura pendiente
+ *   que encola `clearUserData`) y solo recarga si el borrado tuvo éxito;
+ *   si falla, sin reload (evita el bucle infinito).
  */
 
 beforeEach(() => {
@@ -75,9 +76,46 @@ test("un hijo que lanza un valor falsy también muestra el fallback", () => {
 
 /**
  * Pruebas del botón «Borrar build y piezas guardadas y recargar»:
- * - clearUserData lanza + removeItem funciona → reload.
- * - ambos fallan → sin reload (evita bucle infinito).
+ * - camino normal: borra la clave, cancela la escritura pendiente y recarga.
+ * - clearUserData lanza pero removeItem funciona → reload.
+ * - removeItem falla → sin reload (evita bucle infinito).
  */
+
+test("camino normal: borra la clave, cancela la escritura pendiente y recarga", () => {
+  vi.useFakeTimers();
+  try {
+    const reloadSpy = vi.fn();
+    vi.stubGlobal("location", { reload: reloadSpy });
+    vi.stubGlobal("confirm", () => true);
+
+    localStorage.setItem(
+      "pc-factory-build",
+      '{"state":{"buildIds":{"cpu":"cpu-ryzen7-9800x3d"}},"version":3}',
+    );
+
+    render(
+      <ErrorBoundary>
+        <ThrowingChild throwValue={new Error("boom")} />
+      </ErrorBoundary>,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: /Borrar build y piezas guardadas y recargar/ }),
+    );
+
+    expect(reloadSpy).toHaveBeenCalled();
+    expect(localStorage.getItem("pc-factory-build")).toBeNull();
+    // `clearUserData` encola la escritura vacía en debouncedStorage; el
+    // removeItem del boundary la cancela, así que pasados los 200 ms del
+    // debounce la clave no reaparece.
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(localStorage.getItem("pc-factory-build")).toBeNull();
+  } finally {
+    vi.clearAllTimers();
+    vi.useRealTimers();
+  }
+});
 
 test("clearUserData lanza pero localStorage.removeItem funciona → recarga", () => {
   // `window.location.reload` es no configurable en jsdom; lo sustituimos
