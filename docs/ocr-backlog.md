@@ -98,6 +98,7 @@ No re-corregir hallazgos que ya figuran en «Resueltos» ni re-discutir
 | `a11y-audit.mjs`: `createReadStream(file).pipe(res)` sin listener de `error` | `stream.once("error", …)` destruye la respuesta y `res.once("close", …)` destruye el stream si el cliente corta (verificado 2026-12-28). |
 | `pre-push`: `OCR_HOME` sin validar metacaracteres | El `case` de metacaracteres del loop de argumentos se aplica también a `OCR_HOME` antes de construir `_ocr_cmd`; aborta con mensaje fijo (verificado 2026-12-28). |
 | `pre-push`: validación de `OCR_HOME` solo dentro de la rama con `cygpath` | Validada siempre que no esté vacía en la rama `Linux*` mediante `_ocr_has_cmd_meta()`, también sin `cygpath` (`2d5f236`). |
+| `HeaderStatus`: dejar solo el `title` como canal del `psuHint` era una regresión a11y (el `title` no se anuncia de forma fiable en un `role="group"` no enfocable) | Canal único restaurado al `sr-only` (contenido garantizado) y `title` retirado del chip; asserts de `layoutWorkbench.test.tsx` revierten al texto y niegan el atributo `title`. Registrado desde el gate `b9ad05e..d7a52f0` (2026-12-28, medium), corrección aprobada por el usuario el 2026-12-28 (`5a7ff87`). |
 
 ### Low (representativa; el resto de lows del informe fueron absorbidos por los fixes anteriores)
 
@@ -110,7 +111,7 @@ No re-corregir hallazgos que ya figuran en «Resueltos» ni re-discutir
 | `pre-push`: patrón de metacaracteres duplicado | Extraído a `_ocr_has_cmd_meta()`, compartido por la validación de argumentos y de `OCR_HOME` (`2d5f236`). |
 | `a11y-audit.mjs`: `resolveAxeBin()` colapsaba cualquier fallo en `null` | Devuelve `{ bin, error }` y `fail()` distingue el paquete/manifiesto no resoluble del binario declarado ausente, mostrando la causa real (`2d5f236`). |
 | `PartPrice`: redondeo duplicado; `onCommit(parsed)` emitía el valor sin redondear frente al redondeo del formateador | Helper único `roundCents()` en `money.ts`; `PartPrice` emite el valor redondeado y `setPartPrice` lo comparte (misma fuente de verdad); test de 3 decimales en `moneyRounding.test.ts`. Registrado en el gate `ee89167..e75b68d`, corrección aprobada por el usuario el 2026-12-28 (`b462f38`). |
-| `HeaderStatus`: `psuHint` se anunciaba dos veces (`title` del chip y texto `sr-only` duplicado); ternarios anidados de `loadTone`/`psuHint` | Canal único: se conserva el `title` del chip (único acceso visible para ratón, mismo patrón que `PartPrice`) y se retira el `sr-only` duplicado; ternarios aplanados a los helpers `loadToneFor`/`psuHintFor`; asserts de `layoutWorkbench.test.tsx` actualizados al atributo `title`. Registrado en el gate `ee89167..e75b68d`, corrección aprobada por el usuario el 2026-12-28 (`1812560`). |
+| `HeaderStatus`: `psuHint` se anunciaba dos veces (`title` del chip y texto `sr-only` duplicado); ternarios anidados de `loadTone`/`psuHint` | Canal único `sr-only` (el `title` quedó retirado tras el hallazgo medium del gate `b9ad05e..d7a52f0`, ver tabla Medium); ternarios aplanados a los helpers `loadToneFor`/`psuHintFor`; asserts de `layoutWorkbench.test.tsx` alineados con el canal definitivo. Registrado en el gate `ee89167..e75b68d`; primera corrección `1812560`, estado final `5a7ff87`, ambos con visto bueno del usuario el 2026-12-28. |
 | `StoreLinks.tsx:19-20`: atributos fijos `width="14" height="14"` de la lupa redundantes con el CSS `1em` (el CSS gana; nunca se renderizaba a 14 px) | Atributos fijados a `width="1em" height="1em"` (fuente de verdad única con el CSS y degradado razonable sin hoja de estilos), con assert en `storeLinks.test.tsx`; registrado en el gate `ee89167..e75b68d`, corrección aprobada por el usuario el 2026-12-28 (`794193d`). |
 
 ## Advisories documentados (sin cambio, decisión consciente)
@@ -141,24 +142,18 @@ el HEAD actual antes de tocar; si resulta irrelevante, mover a «Advisories».
 Última verificación cruzada: 2026-12-28 (DeepSeek free de OpenCode) contra
 `develop` `4c77e24`.
 
-### Clúster E — HeaderStatus (medium)
+### Clúster E — HeaderStatus (medium) — cerrado
 
-- `HeaderStatus.tsx` (chip `pf-psu-chip`): la retirada del `sr-only` del
-  `psuHint` — que deja solo el `title` como canal — es una regresión de
-  accesibilidad: en un `role="group"` no enfocable el `title` no se anuncia
-  de forma fiable (el `aria-label` gobierna el nombre accesible y el `title`
-  queda como descripción dependiente del lector), mientras que el texto
-  `sr-only` es contenido garantizado. Registrado desde el gate
-  `b9ad05e..d7a52f0` (2026-12-28, medium; el texto completo quedó truncado
-  en `review-state.json` tras la limpieza, contenido recuperado de ahí).
-  Contrasta con la resolución `1812560`, que eligió `title` como canal
-  único. Pendiente de veredicto del usuario: restaurar el `sr-only` y
-  retirar el `title` (corrección recomendada) o documentar como advisory.
+- Corregido: el canal único del `psuHint` es el `sr-only` del chip (el
+  `title` se retiró por poco fiable en un `role="group"` no enfocable).
+  Registrado desde el gate `b9ad05e..d7a52f0` (2026-12-28, medium);
+  corrección aprobada por el usuario el 2026-12-28 (`5a7ff87`, ver
+  «Resueltos», medium).
 
-Nota: el clúster A se completó el 2026-12-28 con visto bueno del usuario
-(`PartPrice` → «Resueltos», low, `b462f38`; `HeaderStatus` → «Resueltos»,
-low, `1812560`), al igual que el clúster D (`794193d`); esta entrada nueva
-reabre la discusión solo para el canal del hint de la fuente.
+Sin entradas abiertas. Los clústeres A y D se completaron el 2026-12-28 con
+visto bueno del usuario (`PartPrice` → «Resueltos», low, `b462f38`;
+`HeaderStatus` → «Resueltos», low, `1812560` → canal definitivo `5a7ff87`;
+clúster D → `794193d`).
 
 ---
 
