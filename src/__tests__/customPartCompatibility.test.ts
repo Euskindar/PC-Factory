@@ -219,6 +219,25 @@ describe("getCompatibilityIssues — reglas de compatibilidad", () => {
     const cpu = makePart({ category: "cpu", socket: "AM5", tdp: 170 });
     expect(getCompatibilityIssues(cpu, emptyBuild())).toEqual([]);
   });
+
+  it("no marca incompatible lo que no tiene tipo de RAM ni formato que comparar", () => {
+    // Piezas custom sin ramType/caseFormFactors: el dato falta, no es un
+    // choque. Ambas direcciones (placa→pieza y pieza→placa) deben coincidir
+    // para que cleanseSelection no deje un par que una rama ve incompatible
+    // y la otra no.
+    const mb = makePart({
+      category: "motherboard",
+      socket: "AM5",
+      ramType: "DDR5",
+      formFactor: "ATX",
+    });
+    const ram = makePart({ category: "ram" });
+    const cs = makePart({ category: "case" });
+
+    expect(getCompatibilityIssues(mb, { ram, case: cs })).toEqual([]);
+    expect(getCompatibilityIssues(ram, { motherboard: mb })).toEqual([]);
+    expect(getCompatibilityIssues(cs, { motherboard: mb })).toEqual([]);
+  });
 });
 
 // ─── cleanseSelection: limpieza iterativa ───────────────────────────────────
@@ -271,6 +290,38 @@ describe("cleanseSelection — limpieza iterativa", () => {
     expect(cleaned.ram).toBeUndefined();
     expect(cleared).toContainEqual(ram);
     expect(cleaned.motherboard).toBe(mb);
+  });
+
+  it("mantiene la placa base y elimina el chasis incompatible", () => {
+    const mb = makePart({
+      category: "motherboard",
+      socket: "AM5",
+      ramType: "DDR5",
+      formFactor: "ATX",
+    });
+    const cs = makePart({ category: "case", caseFormFactors: ["ITX"], maxGpuLength: 300 });
+    const { cleaned, cleared } = cleanseSelection({ motherboard: mb, case: cs });
+
+    expect(cleaned.motherboard).toBe(mb);
+    expect(cleaned.case).toBeUndefined();
+    expect(cleared).toContainEqual(cs);
+  });
+
+  it("mantiene placa y piezas sin datos que comparar (custom)", () => {
+    const mb = makePart({
+      category: "motherboard",
+      socket: "AM5",
+      ramType: "DDR5",
+      formFactor: "ATX",
+    });
+    const ram = makePart({ category: "ram" });
+    const cs = makePart({ category: "case" });
+    const { cleaned, cleared } = cleanseSelection({ motherboard: mb, ram, case: cs });
+
+    expect(cleaned.motherboard).toBe(mb);
+    expect(cleaned.ram).toBe(ram);
+    expect(cleaned.case).toBe(cs);
+    expect(cleared).toEqual([]);
   });
 
   it("build vacía → sin cambios", () => {

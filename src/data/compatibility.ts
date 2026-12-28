@@ -53,11 +53,21 @@ export function getCompatibilityIssues(part: Part, build: BuildSelection): strin
         issues.push(`Socket ${part.socket} no coincide con el ${cpu.socket} de la CPU`);
       }
       const ram = build.ram;
-      if (ram && part.ramType && ram.ramType !== part.ramType) {
+      // Como en la rama "ram", solo hay choque con ambos tipos presentes:
+      // sin `ram.ramType` falta el dato (getCompatibilityChecks lo da por
+      // pending) y no se afirma incompatibilidad.
+      if (ram && part.ramType && ram.ramType && ram.ramType !== part.ramType) {
         issues.push(`La placa admite ${part.ramType} y la RAM seleccionada es ${ram.ramType}`);
       }
       const cs = build["case"];
-      if (cs && part.formFactor && !cs.caseFormFactors?.includes(part.formFactor)) {
+      // Como en la rama "case", sin `caseFormFactors` no se puede afirmar
+      // que la placa no quepa; la rama contraria exige el mismo dato.
+      if (
+        cs &&
+        part.formFactor &&
+        cs.caseFormFactors &&
+        !cs.caseFormFactors.includes(part.formFactor)
+      ) {
         issues.push(`Formato ${part.formFactor} no cabe en el chasis`);
       }
       break;
