@@ -18,9 +18,9 @@ matriz de pruebas, en [`docs/test-plan.md`](./test-plan.md).
 
 Flujo de ramas: `feature/*` → `develop` → `main`. Los push a `develop` y `main`
 pasan el gate OCR pre-push; nunca se usa `--no-verify` ni `OCR_PUSH_CONFIRM=1`
-sin confirmación explícita. Mientras el modelo OCR activo no resuelva por
-infraestructura (proveedor sin `baseURL`), la integración en `develop` queda
-pendiente.
+sin confirmación explícita. Si el gateway local no responde, el gate usa el
+modelo free activo de OpenCode; solo queda bloqueado si ninguno de los dos
+responde (sin endpoint o límite de uso agotado).
 
 ---
 
@@ -235,7 +235,10 @@ F3).
   lo resuelve con su endpoint oficial (`https://opencode.ai/inference/openai/v1`)
   y su clave pública (o `OPENCODE_API_KEY`). El resolver prueba primero el
   default de `opencode.json` y, si su endpoint no responde, cae al modelo free
-  activo de OpenCode.
+  activo de OpenCode. Timeouts por defecto calibrados con los OCR exitosos
+  locales (1-5 ficheros 10s-3m; 12-24 ficheros 5-10m): `OCR_REVIEW_TIMEOUT=15`
+  min, `OCR_LLM_TIMEOUT=300` s por petición y `OCR_TIMEOUT` shell =
+  presupuesto × rondas del effort + petición + 60 s (1260 s con `low`).
 - **`npm run audit:a11y`**: operativo con Edge (Chromium) mediante
   `scripts/a11y-audit.mjs` (sirve `dist/` en `127.0.0.1` y lanza axe-core);
   antes estaba bloqueado por falta de Chrome y por auditar `dist/index.html`
