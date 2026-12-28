@@ -96,6 +96,10 @@ describe("StoreLinks", () => {
     expect(icon).not.toBeNull();
     expect(icon).toHaveAttribute("aria-hidden", "true");
     expect(icon).toHaveAttribute("focusable", "false");
+    // Una sola fuente de verdad con el CSS (1em): los atributos de
+    // presentación no deben contradecir el tamaño efectivo del icono.
+    expect(icon).toHaveAttribute("width", "1em");
+    expect(icon).toHaveAttribute("height", "1em");
 
     // Búsqueda sin precio: la lupa es el único valor visual del enlace.
     const plainSearch = screen.getByRole("link", {
