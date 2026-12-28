@@ -109,6 +109,7 @@ No re-corregir hallazgos que ya figuran en «Resueltos» ni re-discutir
 | Newlines finales faltantes | `vitest.config.ts`, `SummarySidebar.tsx`, `compatibility.ts` y `debouncedStorage.ts` ya los tenían; los 5 restantes (`ToastStack.tsx`, `App.tsx`, `AssemblyBox.tsx`, `CategoryPicker.tsx`, `CategoryRail.tsx`) llevan `\r\n` final desde 2026-12-28. |
 | `pre-push`: patrón de metacaracteres duplicado | Extraído a `_ocr_has_cmd_meta()`, compartido por la validación de argumentos y de `OCR_HOME` (`2d5f236`). |
 | `a11y-audit.mjs`: `resolveAxeBin()` colapsaba cualquier fallo en `null` | Devuelve `{ bin, error }` y `fail()` distingue el paquete/manifiesto no resoluble del binario declarado ausente, mostrando la causa real (`2d5f236`). |
+| `StoreLinks.tsx:19-20`: atributos fijos `width="14" height="14"` de la lupa redundantes con el CSS `1em` (el CSS gana; nunca se renderizaba a 14 px) | Atributos fijados a `width="1em" height="1em"` (fuente de verdad única con el CSS y degradado razonable sin hoja de estilos), con assert en `storeLinks.test.tsx`; registrado en el gate `ee89167..e75b68d`, corrección aprobada por el usuario el 2026-12-28 (`794193d`). |
 
 ## Advisories documentados (sin cambio, decisión consciente)
 
@@ -152,20 +153,10 @@ el HEAD actual antes de tocar; si resulta irrelevante, mover a «Advisories».
   implementar** (S) — helper único de redondeo a céntimos, emitir el valor
   redondeado y test de 3 decimales.
 
-### Clúster D — StoreLinks (low)
-
-- `StoreLinks.tsx:19-20`: los atributos fijos `width="14" height="14"` del
-  SVG de la lupa son redundantes con el CSS
-  `.pf-store-link-search-icon { width: 1em; height: 1em; }` añadido en el
-  mismo cambio: el CSS gana a los atributos de presentación, así que el
-  icono nunca se renderiza a 14 px. Fuente de verdad única: retirar los
-  atributos (el CSS manda) o fijarlos a `1em` para un degradado razonable
-  sin hoja de estilos. Registrado desde el gate `ee89167..e75b68d`
-  (2026-12-28).
-
 Nota de verificación del 2026-12-28 (gate `ee89167..e75b68d`): las entradas
 del clúster A siguen vigentes; `4344a77` solo añadió el newline final de
-`CategoryPicker.tsx` (sin desplazamiento de líneas).
+`CategoryPicker.tsx` (sin desplazamiento de líneas). El clúster D se corrigió
+en el mismo día con visto bueno del usuario (ver «Resueltos», low).
 
 ---
 
