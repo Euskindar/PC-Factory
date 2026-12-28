@@ -3,6 +3,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import type { BuildIds, BuildSelection, Part, PartCategory } from "../types";
 import { CATEGORY_ORDER } from "../types";
 import { cleanseSelection } from "../data/compatibility";
+import { roundCents } from "../data/money";
 import { getPartRepository } from "../data/repository";
 import { inferSocket } from "../data/productUrl/specs";
 import {
@@ -590,7 +591,7 @@ export const useBuildStore = create<BuildState>()(
 
       setPartPrice: (part, price) => {
         if (!Number.isFinite(price) || price <= 0) return;
-        const rounded = Math.round(price * 100) / 100;
+        const rounded = roundCents(price);
         set((state) => {
           const build: BuildSelection = { ...state.build };
           const current = build[part.category];

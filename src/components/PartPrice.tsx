@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { formatPriceValue } from "../data/money";
+import { formatPriceValue, roundCents } from "../data/money";
 import { parsePrice } from "../data/productUrl/price";
 
 interface PartPriceProps {
@@ -29,11 +29,13 @@ export function PartPrice({ value, label, title, disabled = false, onCommit }: P
   const commit = () => {
     const parsed = draft === null ? null : parsePrice(draft);
     if (parsed !== null && parsed > 0) {
-      // Si el importe redondeado coincide con el valor actual, evita llamar a
-      // onCommit (y con ello la persistencia y el render del padre).
-      const rounded = Math.round(parsed * 100) / 100;
-      if (rounded !== Math.round(value * 100) / 100) {
-        onCommit(parsed);
+      // Se emite el valor ya redondeado a céntimos (fuente de verdad única
+      // con el store): lo que se escribe con más decimales no entra en el
+      // estado. Si coincide con el valor actual, evita llamar a onCommit
+      // (y con ello la persistencia y el render del padre).
+      const rounded = roundCents(parsed);
+      if (rounded !== roundCents(value)) {
+        onCommit(rounded);
       }
     }
   };

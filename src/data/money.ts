@@ -63,6 +63,16 @@ export function formatPriceValue(amount: number): string {
   return NUMBER_ES.format(amount);
 }
 
+/**
+ * Redondea a céntimos (2 decimales). Fuente de verdad única de los importes:
+ * el campo editable de precio y el store la comparten, así el valor que se
+ * emite, se persiste y se muestra es el mismo (el formateador escondería
+ * decimales de más, pero nunca deben entrar en el estado).
+ */
+export function roundCents(amount: number): number {
+  return Math.round(amount * 100) / 100;
+}
+
 export interface CurrencyTotal {
   currency: string;
   total: number;
