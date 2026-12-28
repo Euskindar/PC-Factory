@@ -1,4 +1,4 @@
-import type { BuildSelection } from "../types";
+import type { BuildSelection, Part } from "../types";
 import {
   estimateTotalDraw,
   getCompatibilityChecks,
@@ -13,6 +13,28 @@ type CheckStatus = "ok" | "fail" | "pending";
 
 function milestoneText(status: CheckStatus): string {
   return status === "ok" ? "correcto" : status === "fail" ? "aviso" : "pendiente";
+}
+
+function loadToneFor(loadPct: number | null, psuOk: boolean): "idle" | "err" | "ok" | "warn" {
+  if (loadPct === null) return "idle";
+  if (loadPct > 100) return "err";
+  return psuOk ? "ok" : "warn";
+}
+
+/**
+ * Texto de ayuda de la fuente. Se anuncia por un único canal — el `title`
+ * del chip, que además es el único acceso visible para ratón — sin un texto
+ * `sr-only` duplicado que lo repitiese a los lectores de pantalla.
+ */
+function psuHintFor(
+  psu: Part | undefined,
+  psuOk: boolean,
+  required: number,
+  draw: number,
+): string {
+  if (!psu) return `Consumo estimado ~${draw} W · elige una fuente para ver el margen`;
+  if (psuOk) return `Recomendada ≥ ${required} W para esta build`;
+  return `Potencia insuficiente: se recomiendan ${required} W`;
 }
 
 /**
@@ -33,12 +55,8 @@ export function HeaderStatus({ build }: HeaderStatusProps) {
   const required = requiredPsuWatts(build);
   const psuOk = !psu || (psu.wattage ?? 0) >= required;
   const loadPct = psu?.wattage ? Math.round((draw / psu.wattage) * 100) : null;
-  const loadTone = loadPct === null ? "idle" : loadPct > 100 ? "err" : psuOk ? "ok" : "warn";
-  const psuHint = psu
-    ? psuOk
-      ? `Recomendada ≥ ${required} W para esta build`
-      : `Potencia insuficiente: se recomiendan ${required} W`
-    : `Consumo estimado ~${draw} W · elige una fuente para ver el margen`;
+  const loadTone = loadToneFor(loadPct, psuOk);
+  const psuHint = psuHintFor(psu, psuOk, required, draw);
 
   return (
     <div className="pf-header-status">
@@ -108,7 +126,6 @@ export function HeaderStatus({ build }: HeaderStatusProps) {
             style={{ width: `${psu?.wattage ? Math.min(100, loadPct ?? 0) : 0}%` }}
           />
         </span>
-        <span className="pf-sr-only">{psuHint}</span>
       </div>
     </div>
   );

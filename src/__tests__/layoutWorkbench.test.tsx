@@ -368,8 +368,8 @@ describe("Fase 2.5 — compatibilidad y potencia en la cabecera, total en el res
     render(<HeaderStatus build={build} />);
 
     expect(screen.getByText("475 W / 750 W · 63%")).toBeInTheDocument();
-    expect(screen.getByText("Recomendada ≥ 594 W para esta build")).toBeInTheDocument();
     const chip = screen.getByRole("group", { name: "Potencia de la fuente" });
+    // Canal único del hint: el `title` del chip (sin sr-only duplicado).
     expect(chip).toHaveAttribute("title", "Recomendada ≥ 594 W para esta build");
     expect(chip).toHaveClass("pf-psu-chip", "ok");
 
@@ -386,10 +386,8 @@ describe("Fase 2.5 — compatibilidad y potencia en la cabecera, total en el res
     render(<HeaderStatus build={build} />);
 
     expect(screen.getByText("475 W / 450 W · 106%")).toBeInTheDocument();
-    expect(
-      screen.getByText("Potencia insuficiente: se recomiendan 594 W"),
-    ).toBeInTheDocument();
     const chip = screen.getByRole("group", { name: "Potencia de la fuente" });
+    expect(chip).toHaveAttribute("title", "Potencia insuficiente: se recomiendan 594 W");
     expect(chip).toHaveClass("pf-psu-chip", "err");
     const bar = screen.getByRole("progressbar", { name: "Carga estimada de la fuente" });
     expect(bar).toHaveAttribute("aria-valuenow", "100");
@@ -439,15 +437,14 @@ describe("Fase 2.5 — compatibilidad y potencia en la cabecera, total en el res
     expect(compat.querySelectorAll(".pf-compat-milestone.pending")).toHaveLength(6);
 
     expect(screen.getByText("~195 W")).toBeInTheDocument();
-    expect(
-      screen.getByText("Consumo estimado ~195 W · elige una fuente para ver el margen"),
-    ).toBeInTheDocument();
     const bar = screen.getByRole("progressbar", { name: "Carga estimada de la fuente" });
     expect(bar).toHaveAttribute("aria-valuenow", "0");
     expect(bar).toHaveAttribute("aria-valuetext", "Sin fuente seleccionada");
-    expect(screen.getByRole("group", { name: "Potencia de la fuente" })).toHaveClass(
-      "pf-psu-chip",
-      "idle",
+    const chip = screen.getByRole("group", { name: "Potencia de la fuente" });
+    expect(chip).toHaveAttribute(
+      "title",
+      "Consumo estimado ~195 W · elige una fuente para ver el margen",
     );
+    expect(chip).toHaveClass("pf-psu-chip", "idle");
   });
 });
