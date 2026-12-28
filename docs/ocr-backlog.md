@@ -110,6 +110,7 @@ No re-corregir hallazgos que ya figuran en «Resueltos» ni re-discutir
 | `pre-push`: patrón de metacaracteres duplicado | Extraído a `_ocr_has_cmd_meta()`, compartido por la validación de argumentos y de `OCR_HOME` (`2d5f236`). |
 | `a11y-audit.mjs`: `resolveAxeBin()` colapsaba cualquier fallo en `null` | Devuelve `{ bin, error }` y `fail()` distingue el paquete/manifiesto no resoluble del binario declarado ausente, mostrando la causa real (`2d5f236`). |
 | `PartPrice`: redondeo duplicado; `onCommit(parsed)` emitía el valor sin redondear frente al redondeo del formateador | Helper único `roundCents()` en `money.ts`; `PartPrice` emite el valor redondeado y `setPartPrice` lo comparte (misma fuente de verdad); test de 3 decimales en `moneyRounding.test.ts`. Registrado en el gate `ee89167..e75b68d`, corrección aprobada por el usuario el 2026-12-28 (`b462f38`). |
+| `HeaderStatus`: `psuHint` se anunciaba dos veces (`title` del chip y texto `sr-only` duplicado); ternarios anidados de `loadTone`/`psuHint` | Canal único: se conserva el `title` del chip (único acceso visible para ratón, mismo patrón que `PartPrice`) y se retira el `sr-only` duplicado; ternarios aplanados a los helpers `loadToneFor`/`psuHintFor`; asserts de `layoutWorkbench.test.tsx` actualizados al atributo `title`. Registrado en el gate `ee89167..e75b68d`, corrección aprobada por el usuario el 2026-12-28 (`1812560`). |
 | `StoreLinks.tsx:19-20`: atributos fijos `width="14" height="14"` de la lupa redundantes con el CSS `1em` (el CSS gana; nunca se renderizaba a 14 px) | Atributos fijados a `width="1em" height="1em"` (fuente de verdad única con el CSS y degradado razonable sin hoja de estilos), con assert en `storeLinks.test.tsx`; registrado en el gate `ee89167..e75b68d`, corrección aprobada por el usuario el 2026-12-28 (`794193d`). |
 
 ## Advisories documentados (sin cambio, decisión consciente)
@@ -140,21 +141,9 @@ el HEAD actual antes de tocar; si resulta irrelevante, mover a «Advisories».
 Última verificación cruzada: 2026-12-28 (DeepSeek free de OpenCode) contra
 `develop` `4c77e24`.
 
-### Clúster A — componentes (low)
-
-- `HeaderStatus`: `psuHint` se anuncia dos veces (`title` en :89 y `sr-only`
-  en :111); los ternarios de `loadTone`/`psuHint` están anidados (:36-41).
-  Verificado 2026-12-28: **merece implementar** (S) — elegir un solo canal
-  (p. ej. conservar `title` y retirar el `sr-only`, o `aria-describedby` sin
-  duplicar texto) y actualizar los asserts de `layoutWorkbench.test.tsx`
-  (:371, :373, :390); aplanar los ternarios de paso.
-
-Nota de verificación del 2026-12-28 (gate `ee89167..e75b68d`): las entradas
-del clúster A siguen vigentes; `4344a77` solo añadió el newline final de
-`CategoryPicker.tsx` (sin desplazamiento de líneas). El clúster D se corrigió
-en el mismo día con visto bueno del usuario (ver «Resueltos», low). La entrada
-`PartPrice` (redondeo) se corrigió el mismo día con visto bueno del usuario
-(ver «Resueltos», low, `b462f38`); queda pendiente solo `HeaderStatus`.
+Sin entradas abiertas. El clúster A se completó el 2026-12-28 con visto
+bueno del usuario (`PartPrice` → «Resueltos», low, `b462f38`; `HeaderStatus`
+→ «Resueltos», low, `1812560`), al igual que el clúster D (`794193d`).
 
 ---
 
