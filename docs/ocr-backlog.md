@@ -149,6 +149,26 @@ el HEAD actual antes de tocar; si resulta irrelevante, mover a «Advisories».
   implementar** (S) — helper único de redondeo a céntimos, emitir el valor
   redondeado y test de 3 decimales.
 
+### Clúster C — scripts y hooks (low/medium; gate `4c77e24..72f5f42`, 2026-12-28)
+
+- `pre-push:188-199` (medium/security): la validación de `OCR_HOME` quedó
+  dentro de la rama `[ -n "${OCR_HOME:-}" ] && command -v cygpath`; sin
+  `cygpath` se salta y `OCR_HOME` (exportado en :362) llega heredado a
+  `cmd.exe /C ocr.cmd review "$@"` (rama else). Mover el `case` al inicio
+  de la rama `Linux*` (tras `_ocr_cr`, :180) con solo
+  `[ -n "${OCR_HOME:-}" ]` como guarda. Nota: en la rama else `OCR_HOME`
+  no se interpola en la línea de comandos (viaja como variable de entorno),
+  así que la inyección directa no aplica; validar siempre cierra la
+  asimetría y es coherente.
+- `pre-push` (low/maintainability): el patrón de metacaracteres está
+  duplicado (loop de argumentos y bloque de `OCR_HOME`). Extraer un helper
+  `_ocr_has_cmd_meta()` para que ambos usos no deriven.
+- `a11y-audit.mjs:31-40` (low/maintainability): `resolveAxeBin()` colapsa
+  cualquier fallo en `null` y el gate dice «no está instalado @axe-core/cli»
+  también si el paquete existe pero su `package.json`/`bin` no es
+  resoluble. Propagar/loguear el motivo real (devolver `{ bin, error }` o
+  registrar `console.error` con la causa).
+
 ---
 
 Este documento es la fuente de verdad del triaje OCR del proyecto. Los
