@@ -3,25 +3,47 @@
 Fuente: informe consolidado `a1ad18f..e500194` (129 hallazgos: 4 high,
 34 medium, 91 low) más los gates por tramo de la serie v0.9.5. Los registros
 crudos vivían en temporales efímeros; este fichero es la fuente de verdad
-permanente, verificado contra el HEAD de `develop` (`bcd2394`, release
-v0.9.5; las referencias de línea de `compatibility.ts` se reajustaron
-tras los commits `4cfdd77` y `25c9fc6`).
+permanente. Última verificación cruzada: 2026-12-28 (DeepSeek free de
+OpenCode) contra `develop` (`4c77e24`); las referencias de línea de
+`compatibility.ts` se reajustaron tras `4cfdd77` y `25c9fc6`.
 
 ## Cómo se usa este documento (instrucción standing)
 
-Cuando se pregunte por el punto del proyecto o no haya un paso claro para
-avanzar:
+En cada OCR exitoso —gate de push a `develop`/`main` completado
+(`status === "complete"`) sin hallazgos high/critical que bloqueen el push, o
+revisión manual `npm run review` con informe completo—, **antes** de borrar
+los artefactos transitorios (`review.json`, `last-review.json`,
+`active-config/` y sesiones):
 
-1. Revisar la sección «Backlog abierto» de abajo.
-2. Para cada entrada: corregirla si sigue vigente, o descartarla (moviéndola
-   a «Advisories documentados») si resulta irrelevante o ya no aplica.
-3. Pulir la app poco a poco: secciones cortas, una rama `feature/*` por
-   clúster, verificación completa (`tsc`, `oxlint`, `vitest`, `build`,
-   `audit:a11y` con 0 violaciones) y gate OCR en cada push a
-   `develop`/`main`.
+1. **Registrar los low/medium que quedan atrás**: volcar en «Backlog abierto»
+   solo los hallazgos low/medium nuevos (los ya listados se anotan como
+   «reiterado en `<tramo>`»; no se tocan los «Advisories documentados»),
+   agrupados por clúster, con `archivo:línea` verificado contra el HEAD
+   actual, el tramo revisado (`from..to`, o «working tree» en revisión
+   manual) y la fecha. Los high/critical no se registran: bloquean el push y
+   se corrigen en el ciclo actual. Si el OCR fue parcial o cortado por
+   timeout, registrar lo recolectado marcado como *parcial*.
+2. **Verificar los previos**: contrastar cada entrada del backlog abierto
+   con el código del HEAD actual y el árbol de trabajo de la rama en curso
+   (no solo los últimos commits); las corregidas pasan a «Resueltos» (con
+   commit o `archivo:línea`) y las irrelevantes o ya no aplicables a
+   «Advisories documentados». Si un hallazgo de «Resueltos» reaparece en un
+   OCR: verificar contra el HEAD; si ya no existe, anotar «reiterado en
+   `<tramo>`: falso positivo»; si existe de verdad, reabrir en «Backlog
+   abierto» como regresión con la referencia del commit-resolución.
+3. **Los nuevos son la cola de futuros parches**: cada clúster se ataca en
+   una rama `feature/*` corta, con verificación completa (`npm run lint`,
+   `npm run test`, `npm run build`, `npm run audit:a11y` con 0 violaciones)
+   y gate OCR en cada push a `develop`/`main`.
 
-No re-corregir hallazgos ya resueltos: la sección «Resueltos» lista lo
-verificado contra el HEAD con referencia de commit o de línea.
+Avisar al usuario de forma breve, una vez por OCR, cuando haya cambios:
+clúster, nº de entradas nuevas o reiteradas, cambios de estado y qué se le
+pide (aprobar corrección, descartar o dejar como advisory). El agente puede
+implementar la corrección en `feature/*` sin gate, pero un veredicto solo
+pasa a «Resueltos»/«Advisories» con el visto bueno del usuario.
+
+No re-corregir hallazgos que ya figuran en «Resueltos» ni re-discutir
+«Advisories documentados».
 
 ## Resueltos
 
@@ -71,6 +93,10 @@ verificado contra el HEAD con referencia de commit o de línea.
 | `a11y-audit` mataba solo el proceso hijo en timeout | `taskkill /T /F` del árbol completo + listener de error del killer (`a11y-audit.mjs:133-142`). |
 | `storeOffers` con `hostOfUrl` y parseos de URL duplicados | Eliminados en el refactor `8ce51b4` (lecturas y parseos únicos). |
 | `tpu.ts` no validaba los campos numéricos de la caché | Validación añadida en `bcd2394`; lista de campos y predicados unificados en `1a64d3e`. |
+| `catalog.ts`: aliasing de caché / `CATEGORY_ORDER` (cita obsoleta :651-665) | Caché re-anclada y congelada en `catalog.ts:689-711` (commit `4b8e42c`; test `helpersEfficiency.test.ts:70-79`); las líneas `:651-665` son datos estáticos (verificado 2026-12-28). |
+| `a11y-audit.mjs`: `AXE_BIN` apuntaba a una ruta interna de `node_modules` | `resolveAxeBin()` lee `bin.axe` del `package.json` de `@axe-core/cli` vía `createRequire` y lo une al directorio del paquete (verificado 2026-12-28). |
+| `a11y-audit.mjs`: `createReadStream(file).pipe(res)` sin listener de `error` | `stream.once("error", …)` destruye la respuesta y `res.once("close", …)` destruye el stream si el cliente corta (verificado 2026-12-28). |
+| `pre-push`: `OCR_HOME` sin validar metacaracteres | El `case` de metacaracteres del loop de argumentos se aplica también a `OCR_HOME` antes de construir `_ocr_cmd`; aborta con mensaje fijo (verificado 2026-12-28). |
 
 ### Low (representativa; el resto de lows del informe fueron absorbidos por los fixes anteriores)
 
@@ -79,7 +105,7 @@ verificado contra el HEAD con referencia de commit o de línea.
 | `.pf-rail-item.is-filled` muerto en `index.css` | Retirado; sin referencia en el código actual. |
 | `.pf-picker-origin-estimated` sin uso | Retirado de `index.css`. |
 | `.pf-rail-clear` fuera de su bloque | Resuelto/reubicado en la reorganización CSS de la serie. |
-| Newlines finales faltantes (parcial) | `vitest.config.ts`, `SummarySidebar.tsx`, `compatibility.ts` y `debouncedStorage.ts` ya los tienen; quedan 5 en el backlog. |
+| Newlines finales faltantes | `vitest.config.ts`, `SummarySidebar.tsx`, `compatibility.ts` y `debouncedStorage.ts` ya los tenían; los 5 restantes (`ToastStack.tsx`, `App.tsx`, `AssemblyBox.tsx`, `CategoryPicker.tsx`, `CategoryRail.tsx`) llevan `\r\n` final desde 2026-12-28. |
 
 ## Advisories documentados (sin cambio, decisión consciente)
 
@@ -95,65 +121,33 @@ verificado contra el HEAD con referencia de commit o de línea.
 | `useBuildStore.ts:504-510` | Revisado tras los fixes de whitelists. |
 | `addCustomPart` guarda la parte cruda y el build la con precio resuelto | Intencional: la definición cruda permite re-editar la parte personalizada. |
 | Guard de resultado obsoleto en `PartUrlInput` | Intencional y documentado (`PartUrlInput.tsx:191-193`): cubre la edición durante la lectura. |
-| Coolmod `searchUrl` con la query en el fragmento | Pendiente de verificar si Coolmod usa de verdad hash-routing (ver backlog). |
+| Coolmod `searchUrl` con la query en el fragmento | Falso positivo verificado 2026-12-28 (DeepSeek): Coolmod usa Doofinder con `url_hash: true` (store `01cc0dde-…`, layout Fullscreen) y `storeOffers.ts:42-46` coincide con el hash-routing vigente (tests en `storeOffers.test.ts`). La config del sitio tiene `require_cookies_consent: true`: rechazar cookies puede ocultar la capa de búsqueda (comportamiento del sitio). |
+| `CategoryPicker`: foco al cerrar con Escape | Intencional (verificado 2026-12-28): el botón del quick picker se desmonta al abrir el panel, así que el foco vuelve al botón del rail homólogo, ancla persistente correcta. Único detalle: el comentario de `CategoryPicker.tsx:213-214` dice «el botón del rail que lo abrió» sin ser siempre cierto. |
+| `test-setup.ts`: lista de props «stripped» del mock de framer-motion | Intencional (verificado 2026-12-28): no hay catálogo de props del que derivarla; la lista cubre las usadas (`initial`/`animate`/`exit`/`transition`) y solo afecta a tests. Ampliar si se añade una prop nueva. |
+| `debouncedStorage`: un único slot de pendiente | Supuesto documentado (verificado 2026-12-28): una sola clave persistida (`PERSIST_KEY`); el riesgo A→B es inalcanzable hoy. Revisar si aparece una segunda clave. |
+| `money.ts`: `CURRENCY_FORMATTERS` sin cota | Intencional (verificado 2026-12-28): divisas acotadas por `isValidCurrency` (ISO de 3 letras); una cota defensiva no aporta. |
+| `--border` usado como fondo/scrollbar | Intencional (verificado 2026-12-28): token neutro de línea reutilizado como relleno de pistas/scrollbar; separar un token de superficie no aporta. |
 
 ## Backlog abierto
 
 Grupos cortos para futuras ramas `feature/*`. Cada entrada: verificar contra
-el HEAD antes de tocar; si resulta irrelevante, mover a «Advisories».
+el HEAD actual antes de tocar; si resulta irrelevante, mover a «Advisories».
+Última verificación cruzada: 2026-12-28 (DeepSeek free de OpenCode) contra
+`develop` `4c77e24`.
 
 ### Clúster A — componentes (low)
 
-- `HeaderStatus`: `psuHint` se anuncia dos veces (`title` en :89 y `sr-only` en
-  :111); elegir un solo canal. Los ternarios anidados de `loadTone`/`psuHint`
-  (:36-38) se pueden aplanar por legibilidad.
-- `CategoryPicker`: al cerrar con Escape, el foco vuelve a `rail-cat-${category}`
-  (:215) aunque el panel se hubiera abierto desde el quick picker; rastrear el
-  origen del panel y devolver el foco al elemento que lo abrió.
+- `HeaderStatus`: `psuHint` se anuncia dos veces (`title` en :89 y `sr-only`
+  en :111); los ternarios de `loadTone`/`psuHint` están anidados (:36-41).
+  Verificado 2026-12-28: **merece implementar** (S) — elegir un solo canal
+  (p. ej. conservar `title` y retirar el `sr-only`, o `aria-describedby` sin
+  duplicar texto) y actualizar los asserts de `layoutWorkbench.test.tsx`
+  (:371, :373, :390); aplanar los ternarios de paso.
 - `PartPrice`: redondeo duplicado entre el formateador y la representación
-  numérica; unificar en un solo punto.
-- `test-setup.ts`: la lista de props «stripped» del setup de tests conviene
-  derivarla del catálogo en vez de mantenerla a mano.
-
-### Clúster B — datos y store (low)
-
-- `debouncedStorage`: un único slot de valor pendiente para claves distintas;
-  una escritura rápida de `A` seguida de `B` puede descartar el pendiente de `A`
-  según el orden de volcado. Considerar un pendiente por clave.
-- `money.ts`: `CURRENCY_FORMATTERS` cachea por moneda sin cota; el universo de
-  monedas es finito, pero conviene documentarlo o añadir una cota defensiva.
-- `catalog.ts`: el hallazgo de aliasing de caché / `CATEGORY_ORDER` citaba
-  :651-665, que hoy contiene datos estáticos; re-anclar el hallazgo al código
-  de caché actual antes de cualquier fix.
-- `storeOffers.ts:45`: el `searchUrl` de Coolmod pone la query en el fragmento
-  (`#01cc/fullscreen/m=and&q=`). Verificar contra el sitio real si Coolmod usa
-  hash-routing; si lo usa, descartar el hallazgo; si no, mover la query al
-  parámetro de búsqueda correcto.
-
-### Clúster C — scripts y hooks (low)
-
-- `a11y-audit.mjs:24`: `AXE_BIN` apunta a una ruta interna de `node_modules`
-  (`@axe-core/cli/dist/src/bin/cli.js`); frágil ante actualizaciones de la dependencia.
-  Preferir el binario expuesto por el paquete o `require.resolve`.
-- `a11y-audit.mjs:75`: `createReadStream(file).pipe(res)` sin listener de
-  `error`; un fichero que desaparezca a mitad de respuesta lanza un
-  `ERR_STREAM_DESTROYED` sin capturar. Añadir `.on("error", …)`.
-- `pre-push:168`: `OCR_HOME` se comprueba no vacío y con `cygpath` disponible,
-  pero su contenido no se valida; un valor con metacaracteres que alcance a
-  cmd.exe podría reabrir la superficie que el loop de :161-167 cierra para los
-  argumentos. Validar `OCR_HOME` con el mismo patrón.
-
-### Clúster D — cosmético (low)
-
-- Newlines finales faltantes en: `src/components/ToastStack.tsx`,
-  `src/App.tsx`, `src/components/AssemblyBox.tsx`,
-  `src/components/CategoryPicker.tsx`, `src/components/CategoryRail.tsx`.
-
-### Clúster E — `index.css` (advisory/low)
-
-- `--border` se usa también como color de fondo (:288, :530 scrollbar);
-  confirmar que la semántica del token es la deseada o separar
-  `--border` (bordes) de un token de superficie.
+  numérica; `onCommit(parsed)` emite el valor sin redondear (:34-36) frente al
+  redondeo de `money.ts` (:62-64). Verificado 2026-12-28: **merece
+  implementar** (S) — helper único de redondeo a céntimos, emitir el valor
+  redondeado y test de 3 decimales.
 
 ---
 
