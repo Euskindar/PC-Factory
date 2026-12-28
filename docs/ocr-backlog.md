@@ -152,6 +152,21 @@ el HEAD actual antes de tocar; si resulta irrelevante, mover a «Advisories».
   implementar** (S) — helper único de redondeo a céntimos, emitir el valor
   redondeado y test de 3 decimales.
 
+### Clúster D — StoreLinks (low)
+
+- `StoreLinks.tsx:19-20`: los atributos fijos `width="14" height="14"` del
+  SVG de la lupa son redundantes con el CSS
+  `.pf-store-link-search-icon { width: 1em; height: 1em; }` añadido en el
+  mismo cambio: el CSS gana a los atributos de presentación, así que el
+  icono nunca se renderiza a 14 px. Fuente de verdad única: retirar los
+  atributos (el CSS manda) o fijarlos a `1em` para un degradado razonable
+  sin hoja de estilos. Registrado desde el gate `ee89167..e75b68d`
+  (2026-12-28).
+
+Nota de verificación del 2026-12-28 (gate `ee89167..e75b68d`): las entradas
+del clúster A siguen vigentes; `4344a77` solo añadió el newline final de
+`CategoryPicker.tsx` (sin desplazamiento de líneas).
+
 ---
 
 Este documento es la fuente de verdad del triaje OCR del proyecto. Los
