@@ -72,6 +72,47 @@ describe("StoreLinks", () => {
     );
   });
 
+  it("sustituye el texto «Buscar» por una lupa decorativa en los enlaces de búsqueda", () => {
+    const part = makePart({
+      offers: {
+        pccomponentes: {
+          price: 419.99,
+          url: "https://www.pccomponentes.com/cpu",
+          checkedAt: "2026-12-19",
+        },
+        amazon: { price: 389 },
+      },
+    });
+    render(<StoreLinks part={part} />);
+
+    // Búsqueda con precio de referencia: la lupa sustituye al texto visible
+    // «Buscar», que sigue vivo solo en el nombre accesible (aria-label/title).
+    const search = screen.getByRole("link", {
+      name: "Buscar AMD Ryzen 7 9800X3D en Amazon; precio de referencia 389 € (más barato)",
+    });
+    expect(search).not.toHaveTextContent("Buscar");
+    expect(search).toHaveTextContent("ref. 389 €");
+    const icon = search.querySelector(".pf-store-link-search-icon");
+    expect(icon).not.toBeNull();
+    expect(icon).toHaveAttribute("aria-hidden", "true");
+    expect(icon).toHaveAttribute("focusable", "false");
+
+    // Búsqueda sin precio: la lupa es el único valor visual del enlace.
+    const plainSearch = screen.getByRole("link", {
+      name: "Buscar AMD Ryzen 7 9800X3D en Coolmod",
+    });
+    expect(plainSearch).not.toHaveTextContent("Buscar");
+    expect(plainSearch.querySelector(".pf-store-link-search-icon")).not.toBeNull();
+    expect(plainSearch.querySelector(".pf-store-link-value")?.textContent).toBe("");
+
+    // Ficha directa: sin lupa; su valor visible (precio o «Ver ficha») no cambia.
+    const direct = screen.getByRole("link", {
+      name: "Ver AMD Ryzen 7 9800X3D en PcComponentes por 419,99 €",
+    });
+    expect(direct.querySelector(".pf-store-link-search-icon")).toBeNull();
+    expect(direct).toHaveTextContent("419,99 €");
+  });
+
   it("conserva la ficha directa de una pieza custom de tienda desconocida", () => {
     const part = makePart({
       name: "Memoria TiendaX 32GB",
@@ -180,5 +221,11 @@ describe("CSS de enlaces de tienda", () => {
   it("da 44 px de alto táctil en móvil", () => {
     const mobile = css.slice(css.indexOf("@media (max-width: 760px)"));
     expect(mobile).toMatch(/\.pf-store-link\s*\{[^}]*min-height:\s*44px/);
+  });
+
+  it("dimensiona la lupa de búsqueda en em para seguir el texto del enlace", () => {
+    const block = css.match(/\.pf-store-link-search-icon\s*\{([^}]*)\}/)?.[1] ?? "";
+    expect(block).toMatch(/width:\s*1em/);
+    expect(block).toMatch(/height:\s*1em/);
   });
 });

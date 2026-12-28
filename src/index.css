@@ -743,6 +743,18 @@ html {
 
 .pf-store-link-value {
   color: var(--accent-soft);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Lupa decorativa de las búsquedas: hereda el color del valor
+   (currentColor → --accent-soft) y se dimensiona en em para seguir el
+   tamaño de texto del enlace. */
+.pf-store-link-search-icon {
+  width: 1em;
+  height: 1em;
+  flex-shrink: 0;
 }
 
 .pf-store-link-best {

@@ -7,6 +7,32 @@ interface StoreLinksProps {
 }
 
 /**
+ * Lupa decorativa de los enlaces de búsqueda: no aporta texto al lector de
+ * pantalla (el nombre accesible del enlace vive en su aria-label) y hereda
+ * el color del texto vía currentColor para seguir hover/focus y los temas.
+ */
+function SearchIcon() {
+  return (
+    <svg
+      className="pf-store-link-search-icon"
+      viewBox="0 0 24 24"
+      width="14"
+      height="14"
+      aria-hidden="true"
+      focusable="false"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <circle cx="11" cy="11" r="8" />
+      <path d="m21 21-4.3-4.3" />
+    </svg>
+  );
+}
+
+/**
  * Enlaces de compra y búsqueda de una pieza seleccionada.
  *
  * Cada tienda conocida ocupa un enlace: ficha directa si la oferta (o la
@@ -26,7 +52,10 @@ export function StoreLinks({ part }: StoreLinksProps) {
         if (link.direct) {
           value = priceText ?? "Ver ficha";
         } else {
-          value = priceText ? `Buscar · ref. ${priceText}` : "Buscar";
+          // La búsqueda sustituye el texto «Buscar» por la lupa de SearchIcon;
+          // solo se conserva la referencia de precio, si existe (sin el punto
+          // separador antiguo, que delimitaba «Buscar» y «ref.»).
+          value = priceText ? `ref. ${priceText}` : "";
         }
         const bestSuffix = link.best ? " (más barato)" : "";
         // Cláusula de precio del nombre accesible: «por X» en una ficha
@@ -49,7 +78,10 @@ export function StoreLinks({ part }: StoreLinksProps) {
               title={accessibleName}
             >
               <span className="pf-store-link-name">{link.label}</span>
-              <span className="pf-store-link-value">{value}</span>
+              <span className="pf-store-link-value">
+                {!link.direct && <SearchIcon />}
+                {value}
+              </span>
               {link.best && (
                 <span className="pf-store-link-best-tag" aria-hidden="true">
                   Más barato
