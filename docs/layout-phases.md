@@ -230,10 +230,12 @@ F3).
 
 - **Gate OCR**: el test de accesibilidad `npm run audit:a11y` es parte
   obligatoria del gate (0 violaciones para hacer push a `develop`/`main`). El
-  OCR sigue condicionado por infraestructura: el modelo activo (`providerID:
-  opencode`) no tiene `baseURL` en `~/.config/opencode/opencode.json`, por lo
-  que `node scripts/ocr-review.mjs --resolve` no lo resuelve. No es un fallo
-  del código.
+  provider integrado `opencode` (`providerID: opencode`) no tiene `baseURL` en
+  `~/.config/opencode/opencode.json`; `node scripts/ocr-review.mjs --resolve`
+  lo resuelve con su endpoint oficial (`https://opencode.ai/inference/openai/v1`)
+  y su clave pública (o `OPENCODE_API_KEY`). El resolver prueba primero el
+  default de `opencode.json` y, si su endpoint no responde, cae al modelo free
+  activo de OpenCode.
 - **`npm run audit:a11y`**: operativo con Edge (Chromium) mediante
   `scripts/a11y-audit.mjs` (sirve `dist/` en `127.0.0.1` y lanza axe-core);
   antes estaba bloqueado por falta de Chrome y por auditar `dist/index.html`

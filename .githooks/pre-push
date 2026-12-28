@@ -27,7 +27,8 @@ b64_decode() {
   fi
 }
 
-# Modelo/endpoint en uso: el activo de OpenCode en el momento de la llamada,
+# Modelo/endpoint en uso: el default de opencode.json si su endpoint responde;
+# si no, el modelo free activo de OpenCode en el momento de la llamada,
 # resuelto tras situarse en la raiz del repo con scripts/ocr-review.mjs (ver
 # mas abajo). Override explicito: OCR_LLM_MODEL se aplica con --model (unica
 # via que el CLI respeta por run; con override se usa la config global).
@@ -254,12 +255,15 @@ fi
 
 # ------------------------------------------------------------
 # Resolucion del modelo/endpoint activo en el momento de la llamada
-# (scripts/ocr-review.mjs): (1) sesion OPENCODE_SESSION_ID, (2) ultima
-# sesion de este directorio, (3) default `model` de opencode.json. Emite
-# una config aislada (.opencodereview/active-config/<modelo>) que el CLI
-# consume via OCR_HOME; la config global de OCR queda intacta. Fallback:
-# config global (~/.opencodereview/config.json). Se resuelve despues del
-# gate: los pushes a ramas feature salen antes y no se ven afectados.
+# (scripts/ocr-review.mjs): candidatos por prioridad (1) default `model`
+# de opencode.json, (2) sesion OPENCODE_SESSION_ID, (3) ultima sesion de
+# este directorio; se elige el primero cuyo endpoint responda. Si el
+# default no esta disponible se usa el modelo free activo de OpenCode
+# (provider integrado `opencode`). Emite una config aislada
+# (.opencodereview/active-config/<modelo>) que el CLI consume via
+# OCR_HOME; la config global de OCR queda intacta. Fallback: config
+# global (~/.opencodereview/config.json). Se resuelve despues del gate:
+# los pushes a ramas feature salen antes y no se ven afectados.
 # ------------------------------------------------------------
 ocr_url=""; ocr_model=""; ocr_token=""; ocr_active_src=""
 ocr_home=""
