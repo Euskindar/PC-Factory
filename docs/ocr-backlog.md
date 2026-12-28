@@ -4,7 +4,8 @@ Fuente: informe consolidado `a1ad18f..e500194` (129 hallazgos: 4 high,
 34 medium, 91 low) más los gates por tramo de la serie v0.9.5. Los registros
 crudos vivían en temporales efímeros; este fichero es la fuente de verdad
 permanente, verificado contra el HEAD de `develop` (`bcd2394`, release
-v0.9.5).
+v0.9.5; las referencias de línea de `compatibility.ts` se reajustaron
+tras los commits `4cfdd77` y `25c9fc6`).
 
 ## Cómo se usa este documento (instrucción standing)
 
@@ -14,7 +15,7 @@ avanzar:
 1. Revisar la sección «Backlog abierto» de abajo.
 2. Para cada entrada: corregirla si sigue vigente, o descartarla (moviéndola
    a «Advisories documentados») si resulta irrelevante o ya no aplica.
-3. Pulgar la app poco a poco: secciones cortas, una rama `feature/*` por
+3. Pulir la app poco a poco: secciones cortas, una rama `feature/*` por
    clúster, verificación completa (`tsc`, `oxlint`, `vitest`, `build`,
    `audit:a11y` con 0 violaciones) y gate OCR en cada push a
    `develop`/`main`.
@@ -32,6 +33,7 @@ verificado contra el HEAD con referencia de commit o de línea.
 | `index.css` borraba `.part-thumb`/`.part-thumb-logo` que `PartThumb` usaba (p07) | `PartThumb` pasa a tamaño explícito vía prop `size` (atributos `width`/`height`); sin clases huérfanas. |
 | `AnimatedHills` asignaba `width`/`height` duplicado (p12) | Asignación única en `resize()`; sin líneas muertas. |
 | `debouncedStorage` escribía sin try/catch dentro del timer (p14) | `writeNow()` con try/catch; el fallo de cuota se degrada en silencio documentado. |
+| `cleanseSelection` no eliminaría «la otra pieza» en un choque con la placa base (HIGH del gate de main) | Falso positivo en el caso general: las ramas de cpu/ram/case también comprueban contra la placa (comentario aclarado en `4cfdd77`); placa↔RAM y placa↔chasis simetrizadas en `25c9fc6`. |
 
 ### Medium (verificado contra el HEAD)
 
@@ -53,12 +55,12 @@ verificado contra el HEAD con referencia de commit o de línea.
 | `.pf-store-link` desbordaba con `nowrap` | Se repliega sin overflow (`d9a7dd3`). |
 | `undoClearBuild` re-inlinaba `offer ?? part.price` | El snapshot se re-deriva con `buildFromIds` (`useBuildStore.ts:519-539`). |
 | `a11y-audit` solo resumía si axe salía con 0 | Resumen siempre emitido + exit combinado (`a11y-audit.mjs:181-186`). |
-| `compatibility.ts` marcaba `coolerType` ausente como «ok» | Pasa a `pending` («sin datos de tipo») (`compatibility.ts:340-349`). |
+| `compatibility.ts` marcaba `coolerType` ausente como «ok» | Pasa a `pending` («sin datos de tipo») (`compatibility.ts:356-365`). |
 | `CategoryRail` con id sin referenciar y sin estado aria | `aria-expanded` + `aria-controls` (`9900324`; `CategoryRail.tsx:67-68`). |
 | `.pf-compat.fail` pintaba de rojo hitos completados | Reglas acotadas a `pending`/`fail` (`fa10024`; `index.css:303-311`). |
 | rAF de resize sin rastrear en `AnimatedHills` | `resizeRafId` rastreado y cancelado en el cleanup (`AnimatedHills.tsx:35/:141-145/:156-157`). |
 | `ErrorBoundary` con la persist key hardcodeada | Importa `PERSIST_KEY` del store (`ErrorBoundary.tsx:5/:60`). |
-| `App` con `paused` compartido (sticky, pisados, re-render global) | Estado de pausa aislado; toasts extraídos a `ToastStack` con su propia pila (`f3b2dc5`; `App.tsx`). |`
+| `App` con `paused` compartido (sticky, pisados, re-render global) | Estado de pausa aislado; toasts extraídos a `ToastStack` con su propia pila (`f3b2dc5`; `App.tsx`). |
 | Toasts con `role`/`aria-live` deficientes y catch silencioso del service worker | `ToastStack` extraído con roles correctos y catch documentado (`f3b2dc5`). |
 | El render del resumen se letterboxeaba | El contenedor se rellena sin letterboxeo (`3aa74fe`). |
 | Foco de búsqueda/filtros fuera del anillo compartido | Coincide con el anillo `focus-visible` compartido (`8970c1d`). |
@@ -68,7 +70,7 @@ verificado contra el HEAD con referencia de commit o de línea.
 | `pre-push` reecoaba el argumento problemático al abortar | Mensaje fijo sin eco del argumento (`pre-push:164`). |
 | `a11y-audit` mataba solo el proceso hijo en timeout | `taskkill /T /F` del árbol completo + listener de error del killer (`a11y-audit.mjs:133-142`). |
 | `storeOffers` con `hostOfUrl` y parseos de URL duplicados | Eliminados en el refactor `8ce51b4` (lecturas y parseos únicos). |
-| `tpu.ts` no validaba los campos numéricos de la caché | Validación añadida en `bcd2394`. |
+| `tpu.ts` no validaba los campos numéricos de la caché | Validación añadida en `bcd2394`; lista de campos y predicados unificados en `1a64d3e`. |
 
 ### Low (representativa; el resto de lows del informe fueron absorbidos por los fixes anteriores)
 
@@ -88,7 +90,7 @@ verificado contra el HEAD con referencia de commit o de línea.
 | `.pf-toast-info` con styling muerto | Se conserva como hook de estilo futuro. |
 | Hex duplicados fuera de tokens | Casos puntuales sin ganancia real en tokenizar. |
 | `storeIdForHost` | Abstracción deliberada del mapeo tienda→host. |
-| `compatibility.ts:218-219` | Comportamiento correcto tras el pase de la serie. |
+| `compatibility.ts:234-235` | Comportamiento correcto tras el pase de la serie. |
 | `pdf.ts:73` | Revisado; sin acción necesaria. |
 | `useBuildStore.ts:504-510` | Revisado tras los fixes de whitelists. |
 | `addCustomPart` guarda la parte cruda y el build la con precio resuelto | Intencional: la definición cruda permite re-editar la parte personalizada. |
@@ -131,7 +133,7 @@ el HEAD antes de tocar; si resulta irrelevante, mover a «Advisories».
 ### Clúster C — scripts y hooks (low)
 
 - `a11y-audit.mjs:24`: `AXE_BIN` apunta a una ruta interna de `node_modules`
-  (`@axe-core/cli/dist/src/bin/cli.js`); fraganta con updates de la dependencia.
+  (`@axe-core/cli/dist/src/bin/cli.js`); frágil ante actualizaciones de la dependencia.
   Preferir el binario expuesto por el paquete o `require.resolve`.
 - `a11y-audit.mjs:75`: `createReadStream(file).pipe(res)` sin listener de
   `error`; un fichero que desaparezca a mitad de respuesta lanza un
