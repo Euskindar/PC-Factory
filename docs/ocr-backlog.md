@@ -141,9 +141,24 @@ el HEAD actual antes de tocar; si resulta irrelevante, mover a «Advisories».
 Última verificación cruzada: 2026-12-28 (DeepSeek free de OpenCode) contra
 `develop` `4c77e24`.
 
-Sin entradas abiertas. El clúster A se completó el 2026-12-28 con visto
-bueno del usuario (`PartPrice` → «Resueltos», low, `b462f38`; `HeaderStatus`
-→ «Resueltos», low, `1812560`), al igual que el clúster D (`794193d`).
+### Clúster E — HeaderStatus (medium)
+
+- `HeaderStatus.tsx` (chip `pf-psu-chip`): la retirada del `sr-only` del
+  `psuHint` — que deja solo el `title` como canal — es una regresión de
+  accesibilidad: en un `role="group"` no enfocable el `title` no se anuncia
+  de forma fiable (el `aria-label` gobierna el nombre accesible y el `title`
+  queda como descripción dependiente del lector), mientras que el texto
+  `sr-only` es contenido garantizado. Registrado desde el gate
+  `b9ad05e..d7a52f0` (2026-12-28, medium; el texto completo quedó truncado
+  en `review-state.json` tras la limpieza, contenido recuperado de ahí).
+  Contrasta con la resolución `1812560`, que eligió `title` como canal
+  único. Pendiente de veredicto del usuario: restaurar el `sr-only` y
+  retirar el `title` (corrección recomendada) o documentar como advisory.
+
+Nota: el clúster A se completó el 2026-12-28 con visto bueno del usuario
+(`PartPrice` → «Resueltos», low, `b462f38`; `HeaderStatus` → «Resueltos»,
+low, `1812560`), al igual que el clúster D (`794193d`); esta entrada nueva
+reabre la discusión solo para el canal del hint de la fuente.
 
 ---
 
