@@ -29,17 +29,31 @@ const require = createRequire(import.meta.url);
  * ruta interna de node_modules: sobrevive a cambios de layout del paquete.
  */
 function resolveAxeBin() {
+  let pkgFile;
   try {
-    const pkgFile = require.resolve("@axe-core/cli/package.json");
+    pkgFile = require.resolve("@axe-core/cli/package.json");
+  } catch (error) {
+    return {
+      bin: null,
+      error: `no se pudo resolver @axe-core/cli/package.json: ${error instanceof Error ? error.message : String(error)}`,
+    };
+  }
+  try {
     const pkg = JSON.parse(readFileSync(pkgFile, "utf8"));
     const bin = typeof pkg.bin === "string" ? pkg.bin : pkg.bin?.axe;
-    return bin ? resolve(dirname(pkgFile), bin) : null;
-  } catch {
-    return null;
+    if (!bin) {
+      return { bin: null, error: `${pkgFile} no declara bin.axe` };
+    }
+    return { bin: resolve(dirname(pkgFile), bin), error: null };
+  } catch (error) {
+    return {
+      bin: null,
+      error: `no se pudo leer/parsear ${pkgFile}: ${error instanceof Error ? error.message : String(error)}`,
+    };
   }
 }
 
-const AXE_BIN = resolveAxeBin();
+const { bin: AXE_BIN, error: AXE_BIN_ERROR } = resolveAxeBin();
 const LOAD_DELAY_MS = 2500;
 // Deadline del proceso axe: si el driver se cuelga (p. ej. Selenium
 // Manager sin red para descargar el driver), el gate no puede bloquearse
@@ -68,8 +82,11 @@ function fail(message, code = 1) {
 if (!existsSync(join(DIST, "index.html"))) {
   fail("no existe dist/index.html; ejecuta `npm run build` antes");
 }
-if (!AXE_BIN || !existsSync(AXE_BIN)) {
-  fail("no está instalado @axe-core/cli (o su binario axe no es resoluble)");
+if (!AXE_BIN) {
+  fail(`no se pudo resolver el binario de @axe-core/cli: ${AXE_BIN_ERROR}`);
+}
+if (!existsSync(AXE_BIN)) {
+  fail(`el binario axe declarado por @axe-core/cli no existe: ${AXE_BIN}`);
 }
 
 function startStaticServer() {

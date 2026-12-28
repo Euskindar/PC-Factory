@@ -178,22 +178,31 @@ run_ocr_review() {
       # de comandos igual que un LF, así que se captura igual y se bloquea
       # (OCR p19).
       _ocr_cr="$(printf '\r')"
-      for _ocr_a in "$@"; do
-        case "$_ocr_a" in
+      # Patrón único para todo valor que vaya a cruzar cmd.exe: si se añade
+      # un metacaracter nuevo, basta con tocarlo aquí.
+      _ocr_has_cmd_meta() {
+        case "$1" in
           *\"*|*\&*|*\|*|*\<*|*\>*|*\^*|*\%*|*"$_ocr_nl"*|*"$_ocr_cr"*)
-            abort "argumento con metacaracteres no seguros para cmd.exe (\" & | < > ^ % salto de línea o retorno de carro): $_ocr_a"
+            return 0
             ;;
         esac
+        return 1
+      }
+      for _ocr_a in "$@"; do
+        if _ocr_has_cmd_meta "$_ocr_a"; then
+          abort "argumento con metacaracteres no seguros para cmd.exe (\" & | < > ^ % salto de línea o retorno de carro): $_ocr_a"
+        fi
       done
+      # OCR_HOME también se valida siempre, aunque no haya cygpath: en la
+      # rama sin cygpath viaja como variable de entorno de cmd.exe y la
+      # asimetría invita a que un cambio futuro la interpole sin validar.
+      if [ -n "${OCR_HOME:-}" ] && _ocr_has_cmd_meta "$OCR_HOME"; then
+        abort "OCR_HOME con metacaracteres no seguros para cmd.exe (\" & | < > ^ % salto de línea o retorno de carro)"
+      fi
       if [ -n "${OCR_HOME:-}" ] && command -v cygpath >/dev/null 2>&1; then
         # OCR_HOME se interpola en la cadena de cmd.exe igual que los argumentos
-        # (y puede heredarse del entorno): se valida con el mismo patrón y se
-        # aborta con mensaje fijo, sin eco del valor.
-        case "$OCR_HOME" in
-          *\"*|*\&*|*\|*|*\<*|*\>*|*\^*|*\%*|*"$_ocr_nl"*|*"$_ocr_cr"*)
-            abort "OCR_HOME con metacaracteres no seguros para cmd.exe (\" & | < > ^ % salto de línea o retorno de carro)"
-            ;;
-        esac
+        # (y puede heredarse del entorno): ya validado arriba; se aborta con
+        # mensaje fijo, sin eco del valor.
         # Cada argumento se cita por separado: `$*` se re-divide con IFS (pierde
         # límites de argumento) y un `&`/`|` suelto rompería la cadena de cmd.
         _ocr_cmd="set \"OCR_HOME=$(cygpath -w "$OCR_HOME")\" && ocr.cmd review"
