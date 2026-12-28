@@ -186,6 +186,14 @@ run_ocr_review() {
         esac
       done
       if [ -n "${OCR_HOME:-}" ] && command -v cygpath >/dev/null 2>&1; then
+        # OCR_HOME se interpola en la cadena de cmd.exe igual que los argumentos
+        # (y puede heredarse del entorno): se valida con el mismo patrón y se
+        # aborta con mensaje fijo, sin eco del valor.
+        case "$OCR_HOME" in
+          *\"*|*\&*|*\|*|*\<*|*\>*|*\^*|*\%*|*"$_ocr_nl"*|*"$_ocr_cr"*)
+            abort "OCR_HOME con metacaracteres no seguros para cmd.exe (\" & | < > ^ % salto de línea o retorno de carro)"
+            ;;
+        esac
         # Cada argumento se cita por separado: `$*` se re-divide con IFS (pierde
         # límites de argumento) y un `&`/`|` suelto rompería la cadena de cmd.
         _ocr_cmd="set \"OCR_HOME=$(cygpath -w "$OCR_HOME")\" && ocr.cmd review"

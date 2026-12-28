@@ -14,14 +14,32 @@
  */
 import { createServer } from "node:http";
 import { createReadStream, existsSync, readFileSync, rmSync, statSync } from "node:fs";
+import { createRequire } from "node:module";
 import { spawn } from "node:child_process";
-import { extname, join, resolve, sep } from "node:path";
+import { dirname, extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const DIST = join(ROOT, "dist");
 const REPORT = join(ROOT, "audit.json");
-const AXE_BIN = join(ROOT, "node_modules", "@axe-core", "cli", "dist", "src", "bin", "cli.js");
+const require = createRequire(import.meta.url);
+
+/**
+ * Binario `axe` declarado por `@axe-core/cli` (package.json → bin), no una
+ * ruta interna de node_modules: sobrevive a cambios de layout del paquete.
+ */
+function resolveAxeBin() {
+  try {
+    const pkgFile = require.resolve("@axe-core/cli/package.json");
+    const pkg = JSON.parse(readFileSync(pkgFile, "utf8"));
+    const bin = typeof pkg.bin === "string" ? pkg.bin : pkg.bin?.axe;
+    return bin ? resolve(dirname(pkgFile), bin) : null;
+  } catch {
+    return null;
+  }
+}
+
+const AXE_BIN = resolveAxeBin();
 const LOAD_DELAY_MS = 2500;
 // Deadline del proceso axe: si el driver se cuelga (p. ej. Selenium
 // Manager sin red para descargar el driver), el gate no puede bloquearse
@@ -50,8 +68,8 @@ function fail(message, code = 1) {
 if (!existsSync(join(DIST, "index.html"))) {
   fail("no existe dist/index.html; ejecuta `npm run build` antes");
 }
-if (!existsSync(AXE_BIN)) {
-  fail("no está instalado @axe-core/cli (node_modules/@axe-core/cli)");
+if (!AXE_BIN || !existsSync(AXE_BIN)) {
+  fail("no está instalado @axe-core/cli (o su binario axe no es resoluble)");
 }
 
 function startStaticServer() {
@@ -72,7 +90,15 @@ function startStaticServer() {
       res.writeHead(200, {
         "content-type": MIME[extname(file).toLowerCase()] || "application/octet-stream",
       });
-      createReadStream(file).pipe(res);
+      const stream = createReadStream(file);
+      stream.once("error", () => {
+        if (!res.headersSent) {
+          res.writeHead(500, { "content-type": "text/plain; charset=utf-8" });
+        }
+        res.destroy();
+      });
+      res.once("close", () => stream.destroy());
+      stream.pipe(res);
     } catch {
       res.writeHead(500).end("error");
     }
