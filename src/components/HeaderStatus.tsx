@@ -22,9 +22,10 @@ function loadToneFor(loadPct: number | null, psuOk: boolean): "idle" | "err" | "
 }
 
 /**
- * Texto de ayuda de la fuente. Se anuncia por un único canal — el `title`
- * del chip, que además es el único acceso visible para ratón — sin un texto
- * `sr-only` duplicado que lo repitiese a los lectores de pantalla.
+ * Texto de ayuda de la fuente. Su único canal es el `sr-only` del chip:
+ * contenido garantizado para los lectores de pantalla. El `title` se
+ * retiró porque en un `role="group"` no enfocable no se anuncia de forma
+ * fiable y, junto con el texto `sr-only`, duplicaba el hint.
  */
 function psuHintFor(
   psu: Part | undefined,
@@ -104,7 +105,6 @@ export function HeaderStatus({ build }: HeaderStatusProps) {
         className={`pf-psu-chip ${loadTone}`}
         role="group"
         aria-label="Potencia de la fuente"
-        title={psuHint}
       >
         <span className="pf-psu-chip-head">
           <span className="pf-psu-chip-label">Fuente</span>
@@ -126,6 +126,7 @@ export function HeaderStatus({ build }: HeaderStatusProps) {
             style={{ width: `${psu?.wattage ? Math.min(100, loadPct ?? 0) : 0}%` }}
           />
         </span>
+        <span className="pf-sr-only">{psuHint}</span>
       </div>
     </div>
   );
