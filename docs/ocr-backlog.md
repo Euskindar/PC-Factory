@@ -97,6 +97,7 @@ No re-corregir hallazgos que ya figuran en «Resueltos» ni re-discutir
 | `a11y-audit.mjs`: `AXE_BIN` apuntaba a una ruta interna de `node_modules` | `resolveAxeBin()` lee `bin.axe` del `package.json` de `@axe-core/cli` vía `createRequire` y lo une al directorio del paquete (verificado 2026-12-28). |
 | `a11y-audit.mjs`: `createReadStream(file).pipe(res)` sin listener de `error` | `stream.once("error", …)` destruye la respuesta y `res.once("close", …)` destruye el stream si el cliente corta (verificado 2026-12-28). |
 | `pre-push`: `OCR_HOME` sin validar metacaracteres | El `case` de metacaracteres del loop de argumentos se aplica también a `OCR_HOME` antes de construir `_ocr_cmd`; aborta con mensaje fijo (verificado 2026-12-28). |
+| `pre-push`: validación de `OCR_HOME` solo dentro de la rama con `cygpath` | Validada siempre que no esté vacía en la rama `Linux*` mediante `_ocr_has_cmd_meta()`, también sin `cygpath` (`2d5f236`). |
 
 ### Low (representativa; el resto de lows del informe fueron absorbidos por los fixes anteriores)
 
@@ -106,6 +107,8 @@ No re-corregir hallazgos que ya figuran en «Resueltos» ni re-discutir
 | `.pf-picker-origin-estimated` sin uso | Retirado de `index.css`. |
 | `.pf-rail-clear` fuera de su bloque | Resuelto/reubicado en la reorganización CSS de la serie. |
 | Newlines finales faltantes | `vitest.config.ts`, `SummarySidebar.tsx`, `compatibility.ts` y `debouncedStorage.ts` ya los tenían; los 5 restantes (`ToastStack.tsx`, `App.tsx`, `AssemblyBox.tsx`, `CategoryPicker.tsx`, `CategoryRail.tsx`) llevan `\r\n` final desde 2026-12-28. |
+| `pre-push`: patrón de metacaracteres duplicado | Extraído a `_ocr_has_cmd_meta()`, compartido por la validación de argumentos y de `OCR_HOME` (`2d5f236`). |
+| `a11y-audit.mjs`: `resolveAxeBin()` colapsaba cualquier fallo en `null` | Devuelve `{ bin, error }` y `fail()` distingue el paquete/manifiesto no resoluble del binario declarado ausente, mostrando la causa real (`2d5f236`). |
 
 ## Advisories documentados (sin cambio, decisión consciente)
 
@@ -148,26 +151,6 @@ el HEAD actual antes de tocar; si resulta irrelevante, mover a «Advisories».
   redondeo de `money.ts` (:62-64). Verificado 2026-12-28: **merece
   implementar** (S) — helper único de redondeo a céntimos, emitir el valor
   redondeado y test de 3 decimales.
-
-### Clúster C — scripts y hooks (low/medium; gate `4c77e24..72f5f42`, 2026-12-28)
-
-- `pre-push:188-199` (medium/security): la validación de `OCR_HOME` quedó
-  dentro de la rama `[ -n "${OCR_HOME:-}" ] && command -v cygpath`; sin
-  `cygpath` se salta y `OCR_HOME` (exportado en :362) llega heredado a
-  `cmd.exe /C ocr.cmd review "$@"` (rama else). Mover el `case` al inicio
-  de la rama `Linux*` (tras `_ocr_cr`, :180) con solo
-  `[ -n "${OCR_HOME:-}" ]` como guarda. Nota: en la rama else `OCR_HOME`
-  no se interpola en la línea de comandos (viaja como variable de entorno),
-  así que la inyección directa no aplica; validar siempre cierra la
-  asimetría y es coherente.
-- `pre-push` (low/maintainability): el patrón de metacaracteres está
-  duplicado (loop de argumentos y bloque de `OCR_HOME`). Extraer un helper
-  `_ocr_has_cmd_meta()` para que ambos usos no deriven.
-- `a11y-audit.mjs:31-40` (low/maintainability): `resolveAxeBin()` colapsa
-  cualquier fallo en `null` y el gate dice «no está instalado @axe-core/cli»
-  también si el paquete existe pero su `package.json`/`bin` no es
-  resoluble. Propagar/loguear el motivo real (devolver `{ bin, error }` o
-  registrar `console.error` con la causa).
 
 ---
 
