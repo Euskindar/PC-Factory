@@ -421,6 +421,37 @@ function readTpuCache(): Part[] | null {
   }
 }
 
+/** Cadena no vacía (campo de texto obligatorio o elemento de highlights). */
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0;
+}
+
+/** Número finito o campo ausente (los consumidores tienen defaults). */
+function isFiniteNumberOrAbsent(value: unknown): boolean {
+  return value === undefined || (typeof value === "number" && Number.isFinite(value));
+}
+
+/**
+ * Campos numéricos opcionales que mapCpu/mapGpu producen y que
+ * compatibility.ts consume en comparaciones (`part.tdp > cooler.tdpRating`,
+ * `cpu.tdp ?? 65`…): una entrada manipulada con un string u objeto truthy
+ * pasaría los guards de verdad y desactivaría en silencio las
+ * comprobaciones de disipación/PSU. La ausencia sí es válida: los
+ * consumidores ya tienen defaults (?? 65 / ?? 75). El `satisfies` exige que
+ * cada nombre sea clave real de Part; añadir un campo numérico al mapeo
+ * obliga a incluirlo aquí.
+ */
+const CACHED_NUMERIC_FIELDS = [
+  "cores",
+  "threads",
+  "tdp",
+  "cpuIndex",
+  "cpuGameIndex",
+  "vram",
+  "length",
+  "gpuIndex",
+] as const satisfies readonly (keyof Part)[];
+
 /**
  * Valida la forma de una pieza leída de la caché de sesión: campos
  * obligatorios, precio finito, categoría dentro de las de TPU,
@@ -433,15 +464,6 @@ function readTpuCache(): Part[] | null {
 function isValidCachedPart(value: unknown): value is Part {
   if (typeof value !== "object" || value === null) return false;
   const p = value as Record<string, unknown>;
-  const isNonEmptyString = (v: unknown) => typeof v === "string" && v.length > 0;
-  // mapCpu/mapGpu producen cores/threads/tdp/índices/vram/length y
-  // compatibility.ts los consume en comparaciones (`part.tdp >
-  // cooler.tdpRating`, `cpu.tdp ?? 65`…): una entrada manipulada con un
-  // string u objeto truthy pasaría los guards de verdad y desactivaría en
-  // silencio las comprobaciones de disipación/PSU. La ausencia sí es
-  // válida: los consumidores ya tienen defaults (?? 65 / ?? 75).
-  const isFiniteNumberOrAbsent = (v: unknown) =>
-    v === undefined || (typeof v === "number" && Number.isFinite(v));
   return (
     isNonEmptyString(p.id) &&
     isNonEmptyString(p.name) &&
@@ -457,14 +479,7 @@ function isValidCachedPart(value: unknown): value is Part {
     Array.isArray(p.highlights) &&
     p.highlights.length > 0 &&
     p.highlights.every(isNonEmptyString) &&
-    isFiniteNumberOrAbsent(p.cores) &&
-    isFiniteNumberOrAbsent(p.threads) &&
-    isFiniteNumberOrAbsent(p.tdp) &&
-    isFiniteNumberOrAbsent(p.cpuIndex) &&
-    isFiniteNumberOrAbsent(p.cpuGameIndex) &&
-    isFiniteNumberOrAbsent(p.vram) &&
-    isFiniteNumberOrAbsent(p.length) &&
-    isFiniteNumberOrAbsent(p.gpuIndex) &&
+    CACHED_NUMERIC_FIELDS.every((field) => isFiniteNumberOrAbsent(p[field])) &&
     // `released` se consume en el sort de PartBox con localeCompare: una
     // entrada editada a mano con un no-string (123, {...}) reventaría el
     // memo de ordenación. Se rechaza para que la caché caiga a la red.
