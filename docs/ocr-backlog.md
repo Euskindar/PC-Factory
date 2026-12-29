@@ -170,6 +170,8 @@ No re-corregir hallazgos que ya figuran en «Resueltos» ni re-discutir
 | `debouncedStorage`: un único slot de pendiente | Supuesto documentado (verificado 2026-12-28): una sola clave persistida (`PERSIST_KEY`); el riesgo A→B es inalcanzable hoy. Revisar si aparece una segunda clave. |
 | `money.ts`: `CURRENCY_FORMATTERS` sin cota | Intencional (verificado 2026-12-28): divisas acotadas por `isValidCurrency` (ISO de 3 letras); una cota defensiva no aporta. |
 | `--border` usado como fondo/scrollbar | Intencional (verificado 2026-12-28): token neutro de línea reutilizado como relleno de pistas/scrollbar; separar un token de superficie no aporta. |
+| `pre-push`: guard defensivo contra `_ocr_timeout` vacío en `run_ocr_review` | Inalcanzable (verificado 2026-12-29): el único call-site (`pre-push:769`) exige `OCR_SKIP != 1` y pasó antes por `runner_ok` (`pre-push:530`), que aborta en duro si el limitador sale vacío (`pre-push:147/152/157`); con `OCR_SKIP=1` el hook sale en la 539. El invariante ya está documentado en el sitio (`pre-push:185-191`); el guard solo blindaría un refactoring futuro. Registrado en el gate `d841986..cfa9f26` (clúster O); aprobado por el usuario el 2026-12-29. |
+| `pre-push`: el mensaje MSYS de `runner_ok` cita `/usr/bin/timeout` | Exacto (verificado 2026-12-29): la rama MSYS solo prueba esa ruta (`pre-push:147`); el propio informe lo confirma («No action needed»). Registrado en el gate `d841986..cfa9f26` (clúster O); aprobado por el usuario el 2026-12-29. |
 
 ## Backlog abierto
 
@@ -180,30 +182,9 @@ de la sesión del 2026-12-28) contra `develop` `2db53f5`; tramo revisado
 `4344a77..2db53f5`. Los clústeres A, D y E se cerraron el 2026-12-28 y F, G,
 H, I, J, K, L, M y N el 2026-12-29 con visto bueno del usuario (`dad4961`,
 `3832d42`, `a85e9e0`, `e3881c3`, `c8955f1`, `d6b8062`, `7439bda`, `37bd07c`,
-`07741e7`; constan en «Resueltos»).
-
-### Clúster O — gate `d841986..cfa9f26` (2 low; triage propuesto: advisory, pendiente de visto bueno)
-
-Gate del 2026-12-29 (48 s, sesión `a5e4bb47`) que admitió el push del triaje
-de N: 2 hallazgos low, ambos en `.githooks/pre-push` y ambos sobre el código
-del clúster N (`07741e7`). Verificados contra el HEAD `cfa9f26`.
-
-- **low** `pre-push`: a `run_ocr_review` le falta un guard defensivo contra
-  `_ocr_timeout` vacío; el informe sugiere `[ -n "$_ocr_timeout" ] || abort`
-  tras resolverlo (líneas 188-191). Verificado 2026-12-29: el estado es
-  **inalcanzable** — el único call-site (línea 769) solo se alcanza con
-  `OCR_SKIP != 1`, y con `OCR_SKIP=1` el hook sale en la línea 539 antes de
-  llegar; todo camino que llega a la 769 pasó antes por `runner_ok`
-  (línea 530), que aborta en duro si el limitador sale vacío
-  (líneas 147/152/157). El guard solo blindaría un refactoring futuro y el
-  invariante ya está documentado en el sitio (comentario 185-187).
-  Precedente del backlog: cotas defensivas inalcanzables → advisory.
-  **Propuesto: advisory** (pendiente de visto bueno).
-- **low** `pre-push`: el mensaje de `runner_ok` en la rama MSYS (línea 147)
-  cita `/usr/bin/timeout` mientras Darwin/Linux citan `timeout`/`gtimeout`.
-  El propio informe confirma la consistencia («No action needed»): la rama
-  MSYS solo prueba `/usr/bin/timeout`, así que el mensaje es exacto.
-  **Propuesto: advisory** (pendiente de visto bueno).
+`07741e7`; constan en «Resueltos»), y O el mismo día (2 low, aprobados como
+advisory; constan en «Advisories documentados»). Sin clústeres abiertos: el
+próximo gate OCR que deje hallazgos low/medium abrirá aquí su clúster.
 
 ---
 
