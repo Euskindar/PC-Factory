@@ -235,7 +235,9 @@ F3).
   obligatoria del gate (0 violaciones para hacer push a `develop`; `main` no
   ejecuta gate: un guard barato exige fast-forward a un commit presente en
   la develop del remoto destino (o en la develop del mismo push), sin borrado
-  ni force-push). El
+  ni force-push). La develop del remoto se consulta de forma autoritativa con
+  `git ls-remote` en cada push (con `develop` en el mismo push se usa su SHA
+  destino) y el borrado de `develop` queda bloqueado por el hook. El
   provider integrado `opencode` (`providerID: opencode`) no tiene `baseURL` en
   `~/.config/opencode/opencode.json`; `node scripts/ocr-review.mjs --resolve`
   lo resuelve con su endpoint oficial (`https://opencode.ai/inference/openai/v1`)
