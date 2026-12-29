@@ -3,9 +3,10 @@
 Fuente: informe consolidado `a1ad18f..e500194` (129 hallazgos: 4 high,
 34 medium, 91 low) más los gates por tramo de la serie v0.9.5. Los registros
 crudos vivían en temporales efímeros; este fichero es la fuente de verdad
-permanente. Última verificación cruzada: 2026-12-28 (DeepSeek free de
-OpenCode) contra `develop` (`4c77e24`); las referencias de línea de
-`compatibility.ts` se reajustaron tras `4cfdd77` y `25c9fc6`.
+permanente. Última verificación cruzada: 2026-12-29 (DeepSeek free de
+OpenCode) contra `develop` (`2db53f5`, tramo `4344a77..2db53f5`); las
+referencias de línea de `compatibility.ts` se reajustaron tras `4cfdd77`
+y `25c9fc6`.
 
 ## Cómo se usa este documento (instrucción standing)
 
@@ -89,7 +90,7 @@ No re-corregir hallazgos que ya figuran en «Resueltos» ni re-discutir
 | `.pf-rail-name.is-empty` declarado dos veces | Una sola declaración (`0a9b764`). |
 | `SummarySidebar` con ternarios anidados y `psuOk` duplicado | Ya no existen en el componente (reestructurado durante la serie; sin `psuOk`/`aria-valuenow`). |
 | `ErrorBoundary` mostraba el `raw` en producción y el catch era silencioso | En prod muestra `FALLBACK_MESSAGE` (`ErrorBoundary.tsx:82-84`); el fallo se registra con `console.error` documentado (:37/:80). |
-| `pre-push` reecoaba el argumento problemático al abortar | Mensaje fijo sin eco del argumento (`pre-push:164`). |
+| `pre-push` reecoaba el argumento problemático al abortar | Triage previo erróneo: en `32bff67` la línea `:164` era el propio abort con eco (`: $_ocr_a`). Reabierto el 2026-12-29 (ver «Backlog abierto», clúster H). |
 | `a11y-audit` mataba solo el proceso hijo en timeout | `taskkill /T /F` del árbol completo + listener de error del killer (`a11y-audit.mjs:133-142`). |
 | `storeOffers` con `hostOfUrl` y parseos de URL duplicados | Eliminados en el refactor `8ce51b4` (lecturas y parseos únicos). |
 | `tpu.ts` no validaba los campos numéricos de la caché | Validación añadida en `bcd2394`; lista de campos y predicados unificados en `1a64d3e`. |
@@ -139,21 +140,105 @@ No re-corregir hallazgos que ya figuran en «Resueltos» ni re-discutir
 
 Grupos cortos para futuras ramas `feature/*`. Cada entrada: verificar contra
 el HEAD actual antes de tocar; si resulta irrelevante, mover a «Advisories».
-Última verificación cruzada: 2026-12-28 (DeepSeek free de OpenCode) contra
-`develop` `4c77e24`.
+Última verificación cruzada: 2026-12-29 (DeepSeek free de OpenCode, revisión
+de la sesión del 2026-12-28) contra `develop` `2db53f5`; tramo revisado
+`4344a77..2db53f5`. Sin entradas previas abiertas (clústeres A, D y E en
+«Resueltos»).
 
-### Clúster E — HeaderStatus (medium) — cerrado
+### Clúster F — precios y redondeo (2 medium, 3 low)
 
-- Corregido: el canal único del `psuHint` es el `sr-only` del chip (el
-  `title` se retiró por poco fiable en un `role="group"` no enfocable).
-  Registrado desde el gate `b9ad05e..d7a52f0` (2026-12-28, medium);
-  corrección aprobada por el usuario el 2026-12-28 (`5a7ff87`, ver
-  «Resueltos», medium).
+- `PartPrice`/`useBuildStore` pueden emitir o persistir 0 tras redondear un
+  importe positivo pequeño: `parsePrice("0,004")` → 0.004 > 0 → `roundCents`
+  → 0 → `onCommit(0)` (`PartPrice.tsx:30-39`, contradice el contrato de
+  `:12`), que el store descarta en silencio (`useBuildStore.ts:593`); una
+  llamada directa a `setPartPrice` con 0.004 supera `price <= 0` y persiste
+  `priceOverrides[id] = 0` (`useBuildStore.ts:594,622-623`), que
+  `priceOverrideFor` ignora al recargar (`storeOffers.ts:218`) y diverge
+  estado vivo y persistido. Verificado 2026-12-29: **merece implementar**
+  (medium) — validar `rounded > 0` tras redondear en ambos puntos.
+- `roundCents` falla en fronteras de medio céntimo en binario:
+  `Math.round(amount * 100) / 100` (`money.ts:72-74`) da `1.005 → 1`,
+  `1.015 → 1.01`, `0.145 → 0.14`; el test evita esas fronteras
+  (`moneyRounding.test.ts:12-17`). Verificado 2026-12-29: **merece
+  implementar** (medium) — redondeo decimal seguro (p. ej. trabajar en
+  céntimos enteros o `Math.round((amount + Number.EPSILON) * 100) / 100`
+  para importes positivos) y añadir casos frontera al test.
+- `extract.ts:395` conserva `Math.round(base.value * SPAIN_VAT_RATE * 100) / 100`
+  inline pese a que `money.ts:66-71` define `roundCents` como «fuente de
+  verdad única de los importes». Verificado 2026-12-29: low — usar
+  `roundCents(base.value * SPAIN_VAT_RATE)`.
+- El test «un precio escrito con 3 decimales se emite a céntimos»
+  (`moneyRounding.test.ts:30-36`) y su comentario dicen que «el `onCommit`
+  de PartPrice recibe 400», pero solo llaman a `roundCents(parsePrice(...))`:
+  no renderizan `PartPrice` ni verifican el callback. Verificado 2026-12-29:
+  low — añadir test de componente (change a «399,999» + blur → `onCommit(400)`)
+  o rebajar el comentario y el título a lo realmente probado.
+- `moneyRounding.test.ts` (creado en `b462f38`) no tiene newline final;
+  `layoutWorkbench.test.tsx` y `compatibilityChecks.test.ts` tampoco (la fila
+  de «Resueltos» solo cubría los 5 componentes de la serie). Verificado
+  2026-12-29: low — añadir newline final.
 
-Sin entradas abiertas. Los clústeres A y D se completaron el 2026-12-28 con
-visto bueno del usuario (`PartPrice` → «Resueltos», low, `b462f38`;
-`HeaderStatus` → «Resueltos», low, `1812560` → canal definitivo `5a7ff87`;
-clúster D → `794193d`).
+### Clúster G — a11y-audit (1 medium)
+
+- `scripts/a11y-audit.mjs:228-232` falla en abierto (fail-open) si axe sale
+  con código 0 y no escribe `audit.json`: `existsSync(REPORT)` falso →
+  `violationCount = 0` → exit 0 y mensaje «0 violaciones (informe en
+  audit.json)» sin informe, justo el caso que el borrado previo (`:216-219`)
+  pretendía evitar. Verificado 2026-12-29: **merece implementar** (medium) —
+  si `result.code === 0` y falta el informe, `fail("axe no generó
+  audit.json")`.
+
+### Clúster H — gate `pre-push` y AGENTS.md (2 medium, 5 low)
+
+- `pre-push:193` sigue ecoando el argumento crudo al abortar (`: $_ocr_a`) y
+  `_ocr_has_cmd_meta` (`:183-190`) no rechaza caracteres de control (p. ej.
+  ESC). **Reabierto**: la fila de «Resueltos» «`pre-push` reecoaba el
+  argumento problemático al abortar» lo daba por resuelto con un mensaje
+  fijo, pero en `32bff67` la línea `:164` era el propio abort con eco.
+  Verificado 2026-12-29: **merece implementar** (medium) — retirar el eco
+  (mensaje fijo) y ampliar el patrón a caracteres de control.
+- `AGENTS.md:56` afirma «Hallazgos = push bloqueado, siempre», pero el hook
+  solo bloquea `high`/`critical` y permite explícitamente low/medium
+  (`pre-push:243-268`; `docs/ocr-backlog.md:12-13,84-87` ya parte de eso).
+  Verificado 2026-12-29: medium — reformular como «hallazgos high/critical =
+  push bloqueado; low/medium van al backlog».
+- Comentarios contradictorios en `pre-push:165-166` («cmd.exe no hereda de
+  forma fiable el entorno WSL») frente a `:196-198` (sin `cygpath` «viaja
+  como variable de entorno de cmd.exe»). Verificado 2026-12-29: low — dejar
+  un único motivo coherente con el comportamiento real.
+- `pre-push` rotula como «push a main» en `:2, :284, :288, :427-430, :652,
+  :659` aunque el gate cubre `develop` y `main` (`:276`). Verificado
+  2026-12-29: low — usar «develop/main» en comentarios y mensajes.
+- `AGENTS.md:55` dice que ya no hay router fijo en el puerto 8081, pero
+  `pre-push:362-368` conserva el fallback `OCR_LLM_URL="http://localhost:8081"`
+  (hoy inalcanzable en revisión real: sin modelo se aborta en `:401`; solo
+  asoma en dry-run). Verificado 2026-12-29: low — eliminar el fallback y sus
+  comentarios o documentarlo como resto histórico.
+- Citas de línea obsoletas en «Resueltos»: la fila de `a11y-audit` «solo
+  resumía si axe salía con 0» cita `a11y-audit.mjs:181-186` para el
+  resumen/exit (hoy `:192-211` y `:229`); la fila de `a11y-audit` «mataba
+  solo el proceso hijo en timeout» cita `:133-142` para taskkill (hoy
+  `:177-188`); la fila del eco de `pre-push` citaba `pre-push:164` (hoy
+  `:193`). Verificado 2026-12-29: low — actualizar.
+- La fila de «Resueltos» «`pre-push`: `OCR_HOME` sin validar metacaracteres»
+  describe el fix con «el `case` del loop de argumentos», pero hoy es el
+  helper `_ocr_has_cmd_meta()` (`pre-push:183-190`) y la validación va antes
+  de ambas ramas (`:199-201`). Verificado 2026-12-29: low — ajustar la
+  redacción.
+
+### Clúster I — comentarios y docs (1 low)
+
+- `StoreLinks.tsx:9-13` afirma que `currentColor` sirve para «seguir
+  hover/focus», pero `.pf-store-link-value` fija `color: var(--accent-soft)`
+  (`index.css:744-749`) y el hover del enlace (`:727-732`) no cambia ni el
+  valor ni la lupa. Verificado 2026-12-29: low — quitar la mención a
+  hover/focus o añadir regla de hover para `.pf-store-link-value`.
+
+Nota de triaje (2026-12-29): la revisión cruzada DeepSeek también señaló
+desfases del propio documento (verificación aún «contra `4c77e24`» y bloque
+del clúster E cerrado dentro de «Backlog abierto»); corregidos en el mismo
+commit de triaje (verificación actualizada a `2db53f5`; el clúster E consta
+solo en «Resueltos», tabla Medium).
 
 ---
 
