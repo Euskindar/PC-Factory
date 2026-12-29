@@ -106,6 +106,10 @@ No re-corregir hallazgos que ya figuran en «Resueltos» ni re-discutir
 | `roundCents` fallaba en fronteras de medio céntimo en binario (`1.005→1`, `1.015→1.01`, `0.145→0.14`) | Multiplicación escalada con `1 + Number.EPSILON` antes de `Math.round` (`money.ts:79-82`) y redondeo simétrico en signo (`c8955f1`); casos frontera añadidos en `moneyRounding.test.ts:22-28`. Revisión cruzada DeepSeek del tramo `4344a77..2db53f5`; aprobado por el usuario el 2026-12-29 (`dad4961`). |
 | `AGENTS.md` afirmaba «Hallazgos = push bloqueado, siempre» pese a que el hook solo bloquea `high`/`critical` | Regla reformulada: `high`/`critical` bloquean el push; `low`/`medium` no bloquean y se registran en este backlog (`AGENTS.md`, regla 6; fichero local gitignored). Revisión cruzada DeepSeek del tramo `4344a77..2db53f5`; aprobado el 2026-12-29. |
 | `a11y-audit.mjs` hacía fail-open si axe salía 0 sin escribir `audit.json` | Si `result.code === 0` y falta el informe, `fail()` aborta sin dar el gate por superado (`a11y-audit.mjs:230-234`). Revisión cruzada DeepSeek del tramo `4344a77..2db53f5`; aprobado por el usuario el 2026-12-29 (`3832d42`). |
+| `pre-push`: el guard de `main` validaba contra `refs/remotes/origin/develop` fijo, rompiendo `git push origin develop main` (la ref de tracking aún apuntaba al develop anterior) | Con `develop` en el mismo push se usa su SHA destino `$to_sha` (`c8955f1`; gate `2db53f5..7c8c927`). Aprobado por el usuario el 2026-12-29. |
+| `pre-push`: el guard hardcodeaba `origin` aunque `$1` fuese otro remoto o una URL | El remoto se deriva de `$1` y se rechazan destinos con `:` o `/` (`c8955f1`; gate `2db53f5..7c8c927`). Aprobado por el usuario el 2026-12-29. |
+| `pre-push`: el guard de `main` usaba `refs/remotes/<remoto>/develop`, un ref de seguimiento local no autoritativo (obsoleto bloquea promociones legítimas; tras un force-push en el remoto permitía promover commits ya descartados) | SHA resuelto de forma autoritativa en el momento del push con `git ls-remote "$_main_remote" refs/heads/develop` (fallo del remoto o ref ausente → bloqueo con mensaje claro, sin eco de valores); con `develop` en el mismo push se usa su SHA destino (`d6b8062`; gate `2db53f5..6cce5c4`). Aprobado por el usuario el 2026-12-29. |
+| `pre-push`: el borrado de `develop` se permitía con un aviso y exit 0 | Bloqueado con `_guard_block` (en `OCR_HOOK_DRY_RUN=1` informa y sale 0; si no, aborta citando el escape `--no-verify`) (`d6b8062`; gate `2db53f5..6cce5c4`). Aprobado por el usuario el 2026-12-29. |
 
 ### Low (representativa; el resto de lows del informe fueron absorbidos por los fixes anteriores)
 
@@ -130,6 +134,13 @@ No re-corregir hallazgos que ya figuran en «Resueltos» ni re-discutir
 | La fila de «Resueltos» de `OCR_HOME` describía el fix como «el `case` del loop de argumentos» | Redactada con el helper real `_ocr_has_cmd_meta()`, aplicado a argumentos y a `OCR_HOME` antes de ambas ramas (`pre-push:180-204`). Revisión cruzada DeepSeek 2026-12-29; aprobado (`a85e9e0`). |
 | `StoreLinks.tsx` prometía que la lupa seguía hover/focus vía `currentColor`, pero el CSS fija `--accent-soft` | Comentario corregido para reflejar que hereda el color del contenedor del valor (`StoreLinks.tsx:9-14`; `index.css:744-749`). Revisión cruzada DeepSeek 2026-12-29; aprobado (`e3881c3`). |
 | Backlog: verificación cruzada desfasada (`4c77e24`) y bloque del clúster E cerrado dentro de «Backlog abierto» | Actualizada a `2db53f5` y bloque E eliminado de «Backlog abierto» (solo en tabla Medium) en el commit de triaje `1dd9b40` (2026-12-29). |
+| `pre-push`: `git merge-base --is-ancestor` silenciaba stderr y cualquier error real de git se reportaba como force-push | Exit codes distinguidos (`c8955f1`); estado final en `d6b8062`: la función devuelve el código real (p. ej. 128) guardando stderr en `_main_anc_err` (`pre-push:290-301`). Aprobado el 2026-12-29. |
+| `pre-push`: el guard de `main` corría antes de `OCR_HOOK_DRY_RUN` y sus mensajes no citaban `--no-verify` | En dry-run informa del bloqueo y sale 0; los abortos documentan el escape (`c8955f1`; `_guard_block` en `d6b8062`, `pre-push:303-312`). Aprobado el 2026-12-29. |
+| `a11y-audit.mjs`: `existsSync(REPORT)` se evaluaba repetidamente en el bloque fail-open | Resuelto una vez en `hasReport` (`c8955f1`; `a11y-audit.mjs:230-234`). Aprobado el 2026-12-29. |
+| `money.ts`: `roundCents` era asimétrico con importes negativos (`-1.015 → -1.01`) | Redondeo simétrico en signo (`c8955f1`; `money.ts:79-84`) y test en `moneyRounding.test.ts:30-35`. Aprobado el 2026-12-29. |
+| `money.ts`: `roundCents` podía devolver `-0` con importes negativos pequeños (`roundCents(-0.004)`) | El resultado nulo se normaliza a `+0` (`d6b8062`; `money.ts:80-84`) con assert `Object.is(roundCents(-0.004), 0)` (`moneyRounding.test.ts:35`). Aprobado el 2026-12-29. |
+| `pre-push`: `main` y borrado de `develop` en el mismo push acababa en un abort opaco de `merge-base` (128) sin pasar por el bloqueo | Caso explícito con mensaje claro vía `_guard_block` antes de usar `$to_sha` como develop (`d6b8062`; `pre-push:333-336`). Aprobado el 2026-12-29. |
+| `pre-push`: `_main_check_ancestor` llamaba a `abort` directo ante un error de git, ignorando `OCR_HOOK_DRY_RUN` y sin el pie «escape: --no-verify» | Distingue 0=ancestro / 1=no ancestro / otro código=error real (p. ej. 128) con stderr en `_main_anc_err` (`pre-push:290-301`); `_main_expect_ancestor` aplica `_guard_block` al no-ancestro y aborta con código y diagnóstico para el error real (`pre-push:314-324`) (`d6b8062`). Aprobado el 2026-12-29. |
 
 ## Advisories documentados (sin cambio, decisión consciente)
 
@@ -159,92 +170,35 @@ el HEAD actual antes de tocar; si resulta irrelevante, mover a «Advisories».
 Última verificación cruzada: 2026-12-29 (DeepSeek free de OpenCode, revisión
 de la sesión del 2026-12-28) contra `develop` `2db53f5`; tramo revisado
 `4344a77..2db53f5`. Los clústeres A, D y E se cerraron el 2026-12-28 y F, G,
-H e I el 2026-12-29 con visto bueno del usuario (`dad4961`, `3832d42`,
-`a85e9e0`, `e3881c3`; constan en «Resueltos»).
+H, I, J y K el 2026-12-29 con visto bueno del usuario (`dad4961`, `3832d42`,
+`a85e9e0`, `e3881c3`, `c8955f1`, `d6b8062`; constan en «Resueltos»).
 
-### Clúster J — gate `2db53f5..7c8c927` (2 medium, 4 low; corregidos en `c8955f1`, pendiente de visto bueno)
+### Clúster L — gate `6cce5c4..3916f44` (2 medium, 1 low; pendiente de triaje)
 
-Gate del 2026-12-29 al pushear `develop` (7 hallazgos: 1 high, 2 medium,
-4 low). El high (portabilidad de `[[:cntrl:]]` dentro de `case` en dash, que
-dejaba pasar CR/LF/ESC en la validación anti-inyección de cmd.exe) bloqueó el
-push y se corrigió en el ciclo; los low/medium se corrigieron en la misma
-rama `feature/*` a la espera del visto bueno del usuario.
+Gate del 2026-12-29 que admitió el push de `develop` tras los fixes del
+clúster K: 3 hallazgos low/medium (ningún high), todos en `.githooks/pre-push`.
+Referencias `archivo:línea` verificadas contra el HEAD `3916f44`.
 
-- **medium** `pre-push`: el guard de `main` validaba contra
-  `refs/remotes/origin/develop` fijo, rompiendo `git push origin develop main`
-  (la ref de tracking aún apunta al develop anterior). Corregido: con
-  `develop` en el mismo push se usa `$to_sha` (`pre-push:291-345`).
-- **medium** `pre-push`: el guard hardcodeaba `origin` aunque `$1` fuese otro
-  remoto o una URL. Corregido: el remoto sale de `$1` y se rechazan destinos
-  con `:` o `/` (`pre-push:326-339`).
-- **low** `pre-push`: `git merge-base --is-ancestor` silenciaba stderr y
-  cualquier error real de git se reportaba como force-push. Corregido
-  distinguiendo exit 0/1/otro (`pre-push:291-299`).
-- **low** `pre-push`: el guard de `main` corría antes de
-  `OCR_HOOK_DRY_RUN` y sus mensajes no citaban `--no-verify`. Corregido: en
-  dry-run informa del bloqueo y sale 0; los abortos documentan el escape
-  (`pre-push:304-310`).
-- **low** `scripts/a11y-audit.mjs`: `existsSync(REPORT)` se evaluaba
-  repetidamente en el bloque fail-open; resuelto una vez en `hasReport`
-  (`a11y-audit.mjs:230-234`).
-- **low** `src/data/money.ts`: `roundCents` era asimétrico con importes
-  negativos (`-1.015 → -1.01`); redondeo simétrico en signo
-  (`money.ts:79-82`) y test en `moneyRounding.test.ts:30-35`.
-
-### Clúster K — gate `2db53f5..6cce5c4` (2 medium, 3 low; corregidos en `d6b8062`, pendiente de visto bueno)
-
-Gate del 2026-12-29 que admitió el push de `develop`: 5 hallazgos low/medium
-(ningún high). Los 5 se corrigieron en `d6b8062` (pendiente del visto bueno
-del usuario). Las referencias `archivo:línea` son del HEAD tras el fix.
-
-- **medium** `pre-push`: el guard de `main` usa
-  `refs/remotes/<remoto>/develop`, un ref de seguimiento local no
-  autoritativo: obsoleto bloquea una promoción legítima y, si el remoto
-  descartó commits tras un force-push a `develop`, permite promocionar un
-  commit que ya no está en la develop remota; el mensaje no aclara que falte
-  `fetch`. Verificado 2026-12-29: **merece implementar** — resolver el SHA
-  autoritativamente en el push (`git ls-remote` o `git fetch`) antes de
-  comprobar la ascendencia (`pre-push:332-343`). **Corregido** en
-  `d6b8062`: el SHA de develop se resuelve
-  de forma autoritativa en el momento del push con
-  `git ls-remote "$_main_remote" refs/heads/develop` (fallo del remoto o ref
-  ausente → bloqueo con mensaje claro, sin eco de valores); con `develop` en
-  el mismo push se usa su SHA destino `$to_sha` (`pre-push:333-359`).
-- **medium** `pre-push`: el borrado de `develop` sigue permitido con un aviso
-  y exit 0 (`pre-push:349-352`), aunque `develop` es la base del gate OCR y de
-  la promoción de `main`; `git push origin --delete develop` se salta todo.
-  Verificado 2026-12-29: **merece implementar** — bloquearlo o exigir
-  confirmación/`OCR_PUSH_CONFIRM`. **Corregido** en
-  `d6b8062`: el borrado de `develop` se
-  bloquea con `_guard_block` (en `OCR_HOOK_DRY_RUN=1` informa y sale 0; si
-  no, aborta citando el escape `--no-verify`) (`pre-push:365-369`).
-- **low** `src/data/money.ts`: `roundCents` puede devolver `-0` con importes
-  negativos pequeños (`roundCents(-0.004)`), porque `Math.sign * Math.round`
-  conserva el signo del cero; hoy los llamadores lo filtran, pero un
-  consumidor futuro lo formatearía como «-0». Verificado 2026-12-29: low —
-  normalizar cero a `0` (`money.ts:79-82`). **Corregido** en
-  `d6b8062`: el resultado nulo se
-  normaliza a `+0` (`money.ts:80-84`) y el assert
-  `Object.is(roundCents(-0.004), 0)` cubre el caso
-  (`moneyRounding.test.ts:35`).
-- **low** `pre-push`: `main` y borrado de `develop` en el mismo push deja
-  `_main_develop_sha` en la SHA cero y acaba en un abort opaco («no pude
-  comprobar la ascendencia de main (git merge-base codigo 128)») sin pasar
-  por `_main_block` (no honra dry-run ni cita escape). Verificado 2026-12-29:
-  low — caso explícito con `_main_block` (`pre-push:321-324`). **Corregido**
-  en `d6b8062`: caso explícito con
-  mensaje claro vía `_guard_block` antes de usar `$to_sha` como develop
-  (`pre-push:333-336`).
-- **low** `pre-push`: `_main_check_ancestor` llama a `abort` directo ante un
-  error de git, ignorando `OCR_HOOK_DRY_RUN` y sin el pie «escape:
-  --no-verify» de `_main_block`. Verificado 2026-12-29: low — devolver el
-  código real y que el llamador elija `_main_block` o error real
-  (`pre-push:291-299`). **Corregido** en
-  `d6b8062`: `_main_check_ancestor`
-  distingue 0=ancestro / 1=no ancestro / otro código=error real (p. ej. 128)
-  guardando stderr en `_main_anc_err` (`pre-push:290-301`);
-  `_main_expect_ancestor` aplica `_guard_block` al no-ancestro y aborta con
-  código y diagnóstico para el error real (`pre-push:314-324`).
+- **medium** `pre-push`: el SHA de develop devuelto por `git ls-remote` puede
+  no existir en la base de objetos local (otro desarrollo empujó `develop`
+  tras el último fetch); entonces `_main_expect_ancestor` ejecuta
+  `merge-base --is-ancestor` sobre una revisión desconocida, git sale 128 y el
+  guard bloquea una promoción legítima con un mensaje poco accionable.
+  Verificado 2026-12-29: **vigente** — comprobar la presencia del objeto
+  (`git rev-parse --verify "<sha>^{commit}"`) o hacer `git fetch` previo, con
+  un mensaje que indique `git fetch <remoto> develop` (`pre-push:353`).
+- **medium** `pre-push`: `git ls-remote` es la única llamada de red del hook
+  sin `timeout`: un remoto que no responde puede colgar `git push` sin salida
+  (el resto de llamadas externas del hook están acotadas); además hace que el
+  dry-run dependa de la red y `2>/dev/null` descarta el diagnóstico de git (a
+  diferencia de `_main_anc_err`, que lo conserva). Verificado 2026-12-29:
+  **vigente** — acotar la llamada con `timeout` y capturar stderr en el
+  mensaje de bloqueo (`pre-push:350-351`).
+- **low** `pre-push`: el comentario de `_main_expect_ancestor` dice «Un error
+  real de git (codigo 2)» pero desde `d6b8062` la función devuelve el código
+  real (p. ej. 128); comentario desactualizado que puede despistar a quien
+  depure un abort. Verificado 2026-12-29: **vigente** — actualizar el
+  comentario (`pre-push:314-315`).
 
 ---
 
