@@ -173,11 +173,13 @@ de la sesión del 2026-12-28) contra `develop` `2db53f5`; tramo revisado
 H, I, J y K el 2026-12-29 con visto bueno del usuario (`dad4961`, `3832d42`,
 `a85e9e0`, `e3881c3`, `c8955f1`, `d6b8062`; constan en «Resueltos»).
 
-### Clúster L — gate `6cce5c4..3916f44` (2 medium, 1 low; pendiente de triaje)
+### Clúster L — gate `6cce5c4..3916f44` (2 medium, 1 low; corregidos en `7439bda`, pendiente de visto bueno)
 
 Gate del 2026-12-29 que admitió el push de `develop` tras los fixes del
 clúster K: 3 hallazgos low/medium (ningún high), todos en `.githooks/pre-push`.
-Referencias `archivo:línea` verificadas contra el HEAD `3916f44`.
+Referencias `archivo:línea` verificadas contra el HEAD `3916f44`. Triaje del
+usuario 2026-12-29 («corrige solo si aporta valor real»): los tres superan el
+listón y se corrigieron en `feature/ocr-gate-findings-l` (`7439bda`).
 
 - **medium** `pre-push`: el SHA de develop devuelto por `git ls-remote` puede
   no existir en la base de objetos local (otro desarrollo empujó `develop`
@@ -187,6 +189,10 @@ Referencias `archivo:línea` verificadas contra el HEAD `3916f44`.
   Verificado 2026-12-29: **vigente** — comprobar la presencia del objeto
   (`git rev-parse --verify "<sha>^{commit}"`) o hacer `git fetch` previo, con
   un mensaje que indique `git fetch <remoto> develop` (`pre-push:353`).
+  **Corregido** en `7439bda`: tras resolver el SHA remoto se comprueba su
+  presencia en la base de objetos con `git rev-parse --verify --quiet
+  "<sha>^{commit}"` (rc=1 limpio si falta) y se bloquea con la acción concreta
+  `git fetch <remoto> develop` antes de llegar al `merge-base` (`pre-push:365-366`).
 - **medium** `pre-push`: `git ls-remote` es la única llamada de red del hook
   sin `timeout`: un remoto que no responde puede colgar `git push` sin salida
   (el resto de llamadas externas del hook están acotadas); además hace que el
@@ -194,11 +200,18 @@ Referencias `archivo:línea` verificadas contra el HEAD `3916f44`.
   diferencia de `_main_anc_err`, que lo conserva). Verificado 2026-12-29:
   **vigente** — acotar la llamada con `timeout` y capturar stderr en el
   mensaje de bloqueo (`pre-push:350-351`).
+  **Corregido** en `7439bda`: la consulta va acotada con
+  `timeout 60` (prerrequisito coreutils del hook), stderr se captura en el
+  mismo stream (`2>&1`) y se incluye en el mensaje de bloqueo con el código
+  de git real (`pre-push:353-356`); el parseo exige además
+  `$2 == "refs/heads/develop"` para ignorar ruido del stream combinado.
 - **low** `pre-push`: el comentario de `_main_expect_ancestor` dice «Un error
   real de git (codigo 2)» pero desde `d6b8062` la función devuelve el código
   real (p. ej. 128); comentario desactualizado que puede despistar a quien
   depure un abort. Verificado 2026-12-29: **vigente** — actualizar el
-  comentario (`pre-push:314-315`).
+  comentario (`pre-push:314-315`). **Corregido** en `7439bda`: el comentario
+  dice «se reporta con su codigo y diagnostico», sin código falso
+  (`pre-push:314-315`).
 
 ---
 
