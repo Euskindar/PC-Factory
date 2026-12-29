@@ -312,7 +312,7 @@ _guard_block() {
 }
 
 # Comprueba que $1 es ancestro de $2; si no lo es aplica el bloqueo con el
-# mensaje $3. Un error real de git (codigo 2) se reporta con su diagnostico.
+# mensaje $3. Un error real de git se reporta con su codigo y diagnostico.
 _main_expect_ancestor() {
   _main_check_ancestor "$1" "$2"
   _main_anc_rc=$?
@@ -346,13 +346,24 @@ if [ "$main_gate" -eq 1 ]; then
     esac
     # SHA autoritativo: se consulta la ref actual del remoto en el momento del
     # push (un ref de seguimiento local puede estar obsoleto o contener commits
-    # ya descartados en el remoto).
-    if ! _main_develop_out="$(git ls-remote "$_main_remote" refs/heads/develop 2>/dev/null)"; then
-      _guard_block "no pude consultar la develop del remoto '$_main_remote' (git ls-remote fallo); reintenta cuando el remoto responda"
+    # ya descartados en el remoto). La consulta es de solo lectura y se acota
+    # con timeout (prerrequisito del hook, igual que la llamada a OCR) para que
+    # un remoto mudo no cuelgue el push; stderr viaja en el mismo stream y se
+    # conserva como diagnostico del bloqueo.
+    _main_develop_out="$(timeout 60 git ls-remote "$_main_remote" refs/heads/develop 2>&1)"
+    _main_ls_rc=$?
+    if [ "$_main_ls_rc" -ne 0 ]; then
+      _guard_block "no pude consultar la develop del remoto '$_main_remote' (git ls-remote codigo $_main_ls_rc): ${_main_develop_out:-sin diagnostico}; reintenta cuando el remoto responda"
     fi
-    _main_develop_sha="$(printf '%s\n' "$_main_develop_out" | awk 'NR==1 {print $1}')"
+    _main_develop_sha="$(printf '%s\n' "$_main_develop_out" | awk '$2 == "refs/heads/develop" {print $1; exit}')"
     if [ -z "$_main_develop_sha" ]; then
       _guard_block "el remoto '$_main_remote' no tiene refs/heads/develop; publica develop ya revisado antes de promocionar main"
+    fi
+    # El SHA remoto puede no existir en la base de objetos local (otro push
+    # ajeno despues del ultimo fetch): comprobarlo evita un merge-base 128 con
+    # diagnostico criptico y da una accion concreta a quien bloquea el push.
+    if ! git rev-parse --verify --quiet "${_main_develop_sha}^{commit}" >/dev/null 2>&1; then
+      _guard_block "la develop del remoto ($_main_develop_sha) no esta en este repo; ejecuta git fetch $_main_remote develop antes de promocionar main"
     fi
     _main_develop_ref="la develop de $_main_remote ($_main_develop_sha)"
   fi
