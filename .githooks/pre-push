@@ -1,5 +1,5 @@
 #!/bin/sh
-# Gate pre-push DURO: OCR review obligatorio antes de push a main.
+# Gate pre-push DURO: OCR review obligatorio antes de push a develop o main.
 # - Con TTY: prompt interactivo (S = ejecutar OCR; n u otra respuesta = aborta).
 # - Sin TTY (agentes/CI): exige OCR_PUSH_CONFIRM=1; el agente debe pedir
 #   permiso al usuario antes de fijarlo.
@@ -162,27 +162,26 @@ run_ocr_review() {
     MINGW*|MSYS*|CYGWIN*) /usr/bin/timeout "$OCR_TIMEOUT" ocr review "$@" ;;
     Darwin*) timeout "$OCR_TIMEOUT" ocr review "$@" ;;
     Linux*)
-      # cmd.exe no hereda de forma fiable el entorno WSL: si el gate exporto
-      # OCR_HOME (config aislada del modelo activo), se pasa explicitamente.
+      # En WSL, si hay cygpath, OCR_HOME (config aislada del modelo activo) se
+      # pasa explícitamente a cmd.exe; sin cygpath viaja como variable de
+      # entorno heredada.
       #
       # Comillar cada argumento NO neutraliza los metacaracteres de cmd: una
       # `"` dentro del valor termina la cita y permite encadenar `&`/`|`/`<`/
-      # `>`; `%` expande variables incluso entre comillas; un salto de línea
-      # parte la cadena. Los valores legítimos del gate (SHAs, rutas, CSV de
-      # exclude, id de sesión, modelo) nunca los contienen, así que se validan
-      # antes de construir la cadena y se aborta de forma segura (ambas ramas).
-      _ocr_nl='
-'
-      # El parser de cmd.exe también trata el CR como terminador de línea:
-      # un retorno de carro dentro de un argumento puede partir la cadena
-      # de comandos igual que un LF, así que se captura igual y se bloquea
-      # (OCR p19).
-      _ocr_cr="$(printf '\r')"
+      # `>`; `%` expande variables incluso entre comillas; un salto de línea o
+      # cualquier carácter de control (p. ej. CR o ESC) altera la cadena. Los
+      # valores legítimos del gate (SHAs, rutas, CSV de exclude, id de sesión,
+      # modelo) nunca los contienen, así que se validan antes de construir la
+      # cadena y se aborta con mensaje fijo, sin eco del valor (ambas ramas).
+      # El parser de cmd.exe también trata CR/LF y otros caracteres de
+      # control como terminadores/controles de la cadena de comandos: se
+      # bloquean igual que los metacaracteres (OCR p19).
       # Patrón único para todo valor que vaya a cruzar cmd.exe: si se añade
-      # un metacaracter nuevo, basta con tocarlo aquí.
+      # un metacaracter nuevo, basta con tocarlo aquí. `[[:cntrl:]]` cubre
+      # CR/LF y cualquier otro carácter de control (p. ej. ESC).
       _ocr_has_cmd_meta() {
         case "$1" in
-          *\"*|*\&*|*\|*|*\<*|*\>*|*\^*|*\%*|*"$_ocr_nl"*|*"$_ocr_cr"*)
+          *\"*|*\&*|*\|*|*\<*|*\>*|*\^*|*\%*|*[[:cntrl:]]*)
             return 0
             ;;
         esac
@@ -190,14 +189,14 @@ run_ocr_review() {
       }
       for _ocr_a in "$@"; do
         if _ocr_has_cmd_meta "$_ocr_a"; then
-          abort "argumento con metacaracteres no seguros para cmd.exe (\" & | < > ^ % salto de línea o retorno de carro): $_ocr_a"
+          abort "argumento con metacaracteres no seguros para cmd.exe (\" & | < > ^ % o caracteres de control)"
         fi
       done
       # OCR_HOME también se valida siempre, aunque no haya cygpath: en la
       # rama sin cygpath viaja como variable de entorno de cmd.exe y la
       # asimetría invita a que un cambio futuro la interpole sin validar.
       if [ -n "${OCR_HOME:-}" ] && _ocr_has_cmd_meta "$OCR_HOME"; then
-        abort "OCR_HOME con metacaracteres no seguros para cmd.exe (\" & | < > ^ % salto de línea o retorno de carro)"
+        abort "OCR_HOME con metacaracteres no seguros para cmd.exe (\" & | < > ^ % o caracteres de control)"
       fi
       if [ -n "${OCR_HOME:-}" ] && command -v cygpath >/dev/null 2>&1; then
         # OCR_HOME se interpola en la cadena de cmd.exe igual que los argumentos
@@ -279,13 +278,13 @@ done
 
 [ "$gate" -eq 1 ] || exit 0
 
-# Borrado de main o primer push sin ref base: no hay rango que revisar
+# Borrado de develop/main o primer push sin ref base: no hay rango que revisar
 if [ "$to_sha" = "$zero" ]; then
-  echo "pre-push: borrado de main; gate OCR omitido." >&2
+  echo "pre-push: borrado de develop/main; gate OCR omitido." >&2
   exit 0
 fi
 if [ "$from_sha" = "$zero" ]; then
-  echo "pre-push: primer push a main (sin base remota); gate OCR omitido." >&2
+  echo "pre-push: primer push a develop/main (sin base remota); gate OCR omitido." >&2
   exit 0
 fi
 
@@ -349,23 +348,11 @@ fi
 : "${OCR_LLM_URL:=${ocr_url:-}}"
 : "${OCR_LLM_TOKEN:=${ocr_token:-}}"
 : "${OCR_LLM_MODEL:=${ocr_model:-}}"
-if [ -z "$OCR_LLM_URL" ] && [ -z "$OCR_MODEL_OVERRIDE" ]; then
-  if [ -n "$ocr_model" ]; then
-    # Resolución parcial: la config dio modelo pero la URL de provider viene
-    # vacía. El fallback histórico haría que runner_ok probease
-    # localhost:8081: abort con mensaje engañoso ("endpoint no accesible")
-    # si no hay router ahí, o un probe que pasa mientras el CLI luego falla
-    # por la URL real ausente. Aquí solo se avisa: runner_ok omite el probe
-    # y el CLI resuelve el endpoint con su propia config (OCR p19).
-    echo "pre-push: aviso, la resolución dio modelo pero URL de provider vacía; no se aplica el fallback localhost:8081 (runner_ok omitirá el probe de conectividad)" >&2
-  else
-    # Fallback histórico del router local: solo cuando la resolución falló
-    # por completo. Con OCR_LLM_MODEL override la resolución se omite a
-    # propósito (el CLI aplica su propia config con --model) y este fallback
-    # haría que runner_ok probease localhost:8081 — abort falso si no hay
-    # router ahí. Sin URL propia, runner_ok omite el probe de conectividad.
-    OCR_LLM_URL="http://localhost:8081"
-  fi
+if [ -z "$OCR_LLM_URL" ] && [ -z "$OCR_MODEL_OVERRIDE" ] && [ -n "$ocr_model" ]; then
+  # Resolución parcial: la config dio modelo pero la URL de provider viene
+  # vacía. Aquí solo se avisa: sin URL propia runner_ok omite el probe de
+  # conectividad y el CLI resuelve el endpoint con su propia config (OCR p19).
+  echo "pre-push: aviso, la resolución dio modelo pero URL de provider vacía; runner_ok omitirá el probe de conectividad" >&2
 fi
 if [ -n "$ocr_home" ]; then
   export OCR_HOME="$ocr_home"
@@ -424,10 +411,10 @@ elif [ "${OCR_MODE:-}" = "fast" ]; then
   OCR_TIMEOUT=210
 elif test -t 0; then
   answer=""
-  if { printf 'Push a main (gate duro): ejecutar OCR review del rango a subir? [S/n] ' && read answer; } < /dev/tty > /dev/tty 2>/dev/null; then
+  if { printf 'Push a develop/main (gate duro): ejecutar OCR review del rango a subir? [S/n] ' && read answer; } < /dev/tty > /dev/tty 2>/dev/null; then
     case "$answer" in
       s*|S*|y*|Y*) : ;;
-      n*|N*) abort "revision OCR obligatoria para push a main (respondiste '$answer'); usa --no-verify para forzar." ;;
+      n*|N*) abort "revision OCR obligatoria para push a develop/main (respondiste '$answer'); usa --no-verify para forzar." ;;
       *) abort "respuesta vacia o no reconocida ('$answer'): responde S (ejecutar) o n (forzar luego con --no-verify)." ;;
     esac
   elif [ "${OCR_PUSH_CONFIRM:-0}" != "1" ]; then
@@ -649,14 +636,14 @@ if run_ocr_review "$@"; then
   :
 else
   ocr_status=$?
-  abort "OCR fallo (codigo $ocr_status; 124 = timeout de ${OCR_TIMEOUT}s) - push a main bloqueado. Detalles en $OCR_REPORT_FILE; escape: --no-verify."
+  abort "OCR fallo (codigo $ocr_status; 124 = timeout de ${OCR_TIMEOUT}s) - push a develop/main bloqueado. Detalles en $OCR_REPORT_FILE; escape: --no-verify."
 fi
 
 if judge_review_json "$OCR_REPORT_FILE"; then
   :
 else
   judge_status=$?
-  abort "revision OCR con hallazgos o errores (codigo $judge_status) - push a main bloqueado."
+  abort "revision OCR con hallazgos o errores (codigo $judge_status) - push a develop/main bloqueado."
 fi
 
 # Actualiza estado incremental tras revision valida

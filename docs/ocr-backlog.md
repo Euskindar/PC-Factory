@@ -77,7 +77,7 @@ No re-corregir hallazgos que ya figuran en «Resueltos» ni re-discutir
 | `storeOffers` reimplementaba «oferta más barata» con `reduce` | Helpers únicos `pricedOffersInPieceCurrency`/`cheapestOf` (`storeOffers.ts:149-183`; la insignia `best` se deriva en :319-320). |
 | `.pf-store-link` desbordaba con `nowrap` | Se repliega sin overflow (`d9a7dd3`). |
 | `undoClearBuild` re-inlinaba `offer ?? part.price` | El snapshot se re-deriva con `buildFromIds` (`useBuildStore.ts:519-539`). |
-| `a11y-audit` solo resumía si axe salía con 0 | Resumen siempre emitido + exit combinado (`a11y-audit.mjs:181-186`). |
+| `a11y-audit` solo resumía si axe salía con 0 | Resumen siempre emitido + exit combinado (`a11y-audit.mjs:192-211,229`). |
 | `compatibility.ts` marcaba `coolerType` ausente como «ok» | Pasa a `pending` («sin datos de tipo») (`compatibility.ts:356-365`). |
 | `CategoryRail` con id sin referenciar y sin estado aria | `aria-expanded` + `aria-controls` (`9900324`; `CategoryRail.tsx:67-68`). |
 | `.pf-compat.fail` pintaba de rojo hitos completados | Reglas acotadas a `pending`/`fail` (`fa10024`; `index.css:303-311`). |
@@ -91,13 +91,13 @@ No re-corregir hallazgos que ya figuran en «Resueltos» ni re-discutir
 | `SummarySidebar` con ternarios anidados y `psuOk` duplicado | Ya no existen en el componente (reestructurado durante la serie; sin `psuOk`/`aria-valuenow`). |
 | `ErrorBoundary` mostraba el `raw` en producción y el catch era silencioso | En prod muestra `FALLBACK_MESSAGE` (`ErrorBoundary.tsx:82-84`); el fallo se registra con `console.error` documentado (:37/:80). |
 | `pre-push` reecoaba el argumento problemático al abortar | Triage previo erróneo: en `32bff67` la línea `:164` era el propio abort con eco (`: $_ocr_a`). Reabierto el 2026-12-29 (ver «Backlog abierto», clúster H). |
-| `a11y-audit` mataba solo el proceso hijo en timeout | `taskkill /T /F` del árbol completo + listener de error del killer (`a11y-audit.mjs:133-142`). |
+| `a11y-audit` mataba solo el proceso hijo en timeout | `taskkill /T /F` del árbol completo + listener de error del killer (`a11y-audit.mjs:177-188`). |
 | `storeOffers` con `hostOfUrl` y parseos de URL duplicados | Eliminados en el refactor `8ce51b4` (lecturas y parseos únicos). |
 | `tpu.ts` no validaba los campos numéricos de la caché | Validación añadida en `bcd2394`; lista de campos y predicados unificados en `1a64d3e`. |
 | `catalog.ts`: aliasing de caché / `CATEGORY_ORDER` (cita obsoleta :651-665) | Caché re-anclada y congelada en `catalog.ts:689-711` (commit `4b8e42c`; test `helpersEfficiency.test.ts:70-79`); las líneas `:651-665` son datos estáticos (verificado 2026-12-28). |
 | `a11y-audit.mjs`: `AXE_BIN` apuntaba a una ruta interna de `node_modules` | `resolveAxeBin()` lee `bin.axe` del `package.json` de `@axe-core/cli` vía `createRequire` y lo une al directorio del paquete (verificado 2026-12-28). |
 | `a11y-audit.mjs`: `createReadStream(file).pipe(res)` sin listener de `error` | `stream.once("error", …)` destruye la respuesta y `res.once("close", …)` destruye el stream si el cliente corta (verificado 2026-12-28). |
-| `pre-push`: `OCR_HOME` sin validar metacaracteres | El `case` de metacaracteres del loop de argumentos se aplica también a `OCR_HOME` antes de construir `_ocr_cmd`; aborta con mensaje fijo (verificado 2026-12-28). |
+| `pre-push`: `OCR_HOME` sin validar metacaracteres | El helper `_ocr_has_cmd_meta()` se aplica también a `OCR_HOME` antes de construir `_ocr_cmd` (y en la rama sin `cygpath`); aborta con mensaje fijo, sin eco del valor. |
 | `pre-push`: validación de `OCR_HOME` solo dentro de la rama con `cygpath` | Validada siempre que no esté vacía en la rama `Linux*` mediante `_ocr_has_cmd_meta()`, también sin `cygpath` (`2d5f236`). |
 | `HeaderStatus`: dejar solo el `title` como canal del `psuHint` era una regresión a11y (el `title` no se anuncia de forma fiable en un `role="group"` no enfocable) | Canal único restaurado al `sr-only` (contenido garantizado) y `title` retirado del chip; asserts de `layoutWorkbench.test.tsx` revierten al texto y niegan el atributo `title`. Registrado desde el gate `b9ad05e..d7a52f0` (2026-12-28, medium), corrección aprobada por el usuario el 2026-12-28 (`5a7ff87`). |
 
