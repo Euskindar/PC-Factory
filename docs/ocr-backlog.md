@@ -110,6 +110,9 @@ No re-corregir hallazgos que ya figuran en «Resueltos» ni re-discutir
 | `pre-push`: el guard hardcodeaba `origin` aunque `$1` fuese otro remoto o una URL | El remoto se deriva de `$1` y se rechazan destinos con `:` o `/` (`c8955f1`; gate `2db53f5..7c8c927`). Aprobado por el usuario el 2026-12-29. |
 | `pre-push`: el guard de `main` usaba `refs/remotes/<remoto>/develop`, un ref de seguimiento local no autoritativo (obsoleto bloquea promociones legítimas; tras un force-push en el remoto permitía promover commits ya descartados) | SHA resuelto de forma autoritativa en el momento del push con `git ls-remote "$_main_remote" refs/heads/develop` (fallo del remoto o ref ausente → bloqueo con mensaje claro, sin eco de valores); con `develop` en el mismo push se usa su SHA destino (`d6b8062`; gate `2db53f5..6cce5c4`). Aprobado por el usuario el 2026-12-29. |
 | `pre-push`: el borrado de `develop` se permitía con un aviso y exit 0 | Bloqueado con `_guard_block` (en `OCR_HOOK_DRY_RUN=1` informa y sale 0; si no, aborta citando el escape `--no-verify`) (`d6b8062`; gate `2db53f5..6cce5c4`). Aprobado por el usuario el 2026-12-29. |
+| `pre-push`: el SHA de develop devuelto por `git ls-remote` podía no existir en la base de objetos local (push ajeno tras el último fetch): `merge-base` salía 128 y bloqueaba una promoción legítima con mensaje poco accionable | Presencia del objeto verificada con `git rev-parse --verify --quiet "<sha>^{commit}"` antes del `merge-base`; bloqueo con la acción concreta `git fetch <remoto> develop` (`7439bda`; gate `6cce5c4..3916f44`; `pre-push:386-388`). Aprobado por el usuario el 2026-12-29. |
+| `pre-push`: `git ls-remote` era la única llamada de red del hook sin `timeout` (un remoto mudo colgaba el push) y `2>/dev/null` descartaba el diagnóstico de git | Consulta acotada con limitador y stderr capturado en el mismo stream, incluido en el mensaje de bloqueo con el código real; el parseo exige `$2 == "refs/heads/develop"` (`7439bda`, con el limitador endurecido en `37bd07c`; gate `6cce5c4..3916f44`; `pre-push:358-379`). Aprobado por el usuario el 2026-12-29. |
+| `pre-push`: la ruta de `main` usaba `timeout` pelado sin comprobación de disponibilidad, incoherente con `run_ocr_review`: sin GNU `timeout` (macOS sin coreutils) o con `timeout.exe` de Windows, toda promoción a `main` se bloqueaba con «codigo 127» engañoso | Limitador resuelto por plataforma siguiendo a `run_ocr_review` (MINGW/MSYS/CYGWIN → `/usr/bin/timeout` si existe) y, si no hay limitador, degradación sin él en vez de bloqueo falso (`37bd07c`; gate `8107ff7..b77f929`; `pre-push:358-371`). Aprobado por el usuario el 2026-12-29. |
 
 ### Low (representativa; el resto de lows del informe fueron absorbidos por los fixes anteriores)
 
@@ -141,6 +144,8 @@ No re-corregir hallazgos que ya figuran en «Resueltos» ni re-discutir
 | `money.ts`: `roundCents` podía devolver `-0` con importes negativos pequeños (`roundCents(-0.004)`) | El resultado nulo se normaliza a `+0` (`d6b8062`; `money.ts:80-84`) con assert `Object.is(roundCents(-0.004), 0)` (`moneyRounding.test.ts:35`). Aprobado el 2026-12-29. |
 | `pre-push`: `main` y borrado de `develop` en el mismo push acababa en un abort opaco de `merge-base` (128) sin pasar por el bloqueo | Caso explícito con mensaje claro vía `_guard_block` antes de usar `$to_sha` como develop (`d6b8062`; `pre-push:333-336`). Aprobado el 2026-12-29. |
 | `pre-push`: `_main_check_ancestor` llamaba a `abort` directo ante un error de git, ignorando `OCR_HOOK_DRY_RUN` y sin el pie «escape: --no-verify» | Distingue 0=ancestro / 1=no ancestro / otro código=error real (p. ej. 128) con stderr en `_main_anc_err` (`pre-push:290-301`); `_main_expect_ancestor` aplica `_guard_block` al no-ancestro y aborta con código y diagnóstico para el error real (`pre-push:314-324`) (`d6b8062`). Aprobado el 2026-12-29. |
+| `pre-push`: el comentario de `_main_expect_ancestor` decía «Un error real de git (codigo 2)» cuando desde `d6b8062` la función devuelve el código real (p. ej. 128) | Comentario actualizado: «se reporta con su codigo y diagnostico», sin código falso (`7439bda`; gate `6cce5c4..3916f44`; `pre-push:314-315`). Aprobado el 2026-12-29. |
+| `pre-push`: el mensaje de bloqueo atribuía a `git ls-remote` un rc que podía venir del wrapper (124 = `timeout` mató la llamada, 127 = `timeout` ausente) | Se distingue 124 («excedio su limite de tiempo», remoto mudo o red muy lenta) del resto de errores de git, que conservan su código real (`37bd07c`; gate `8107ff7..b77f929`; `pre-push:372-377`). Aprobado el 2026-12-29. |
 
 ## Advisories documentados (sin cambio, decisión consciente)
 
@@ -170,79 +175,10 @@ el HEAD actual antes de tocar; si resulta irrelevante, mover a «Advisories».
 Última verificación cruzada: 2026-12-29 (DeepSeek free de OpenCode, revisión
 de la sesión del 2026-12-28) contra `develop` `2db53f5`; tramo revisado
 `4344a77..2db53f5`. Los clústeres A, D y E se cerraron el 2026-12-28 y F, G,
-H, I, J y K el 2026-12-29 con visto bueno del usuario (`dad4961`, `3832d42`,
-`a85e9e0`, `e3881c3`, `c8955f1`, `d6b8062`; constan en «Resueltos»).
-
-### Clúster L — gate `6cce5c4..3916f44` (2 medium, 1 low; corregidos en `7439bda`, pendiente de visto bueno)
-
-Gate del 2026-12-29 que admitió el push de `develop` tras los fixes del
-clúster K: 3 hallazgos low/medium (ningún high), todos en `.githooks/pre-push`.
-Referencias `archivo:línea` verificadas contra el HEAD `3916f44`. Triaje del
-usuario 2026-12-29 («corrige solo si aporta valor real»): los tres superan el
-listón y se corrigieron en `feature/ocr-gate-findings-l` (`7439bda`).
-
-- **medium** `pre-push`: el SHA de develop devuelto por `git ls-remote` puede
-  no existir en la base de objetos local (otro desarrollo empujó `develop`
-  tras el último fetch); entonces `_main_expect_ancestor` ejecuta
-  `merge-base --is-ancestor` sobre una revisión desconocida, git sale 128 y el
-  guard bloquea una promoción legítima con un mensaje poco accionable.
-  Verificado 2026-12-29: **vigente** — comprobar la presencia del objeto
-  (`git rev-parse --verify "<sha>^{commit}"`) o hacer `git fetch` previo, con
-  un mensaje que indique `git fetch <remoto> develop` (`pre-push:353`).
-  **Corregido** en `7439bda`: tras resolver el SHA remoto se comprueba su
-  presencia en la base de objetos con `git rev-parse --verify --quiet
-  "<sha>^{commit}"` (rc=1 limpio si falta) y se bloquea con la acción concreta
-  `git fetch <remoto> develop` antes de llegar al `merge-base` (`pre-push:365-366`).
-- **medium** `pre-push`: `git ls-remote` es la única llamada de red del hook
-  sin `timeout`: un remoto que no responde puede colgar `git push` sin salida
-  (el resto de llamadas externas del hook están acotadas); además hace que el
-  dry-run dependa de la red y `2>/dev/null` descarta el diagnóstico de git (a
-  diferencia de `_main_anc_err`, que lo conserva). Verificado 2026-12-29:
-  **vigente** — acotar la llamada con `timeout` y capturar stderr en el
-  mensaje de bloqueo (`pre-push:350-351`).
-  **Corregido** en `7439bda`: la consulta va acotada con
-  `timeout 60` (prerrequisito coreutils del hook), stderr se captura en el
-  mismo stream (`2>&1`) y se incluye en el mensaje de bloqueo con el código
-  de git real (`pre-push:353-356`); el parseo exige además
-  `$2 == "refs/heads/develop"` para ignorar ruido del stream combinado.
-- **low** `pre-push`: el comentario de `_main_expect_ancestor` dice «Un error
-  real de git (codigo 2)» pero desde `d6b8062` la función devuelve el código
-  real (p. ej. 128); comentario desactualizado que puede despistar a quien
-  depure un abort. Verificado 2026-12-29: **vigente** — actualizar el
-  comentario (`pre-push:314-315`). **Corregido** en `7439bda`: el comentario
-  dice «se reporta con su codigo y diagnostico», sin código falso
-  (`pre-push:314-315`).
-
-### Clúster M — gate `8107ff7..b77f929` (1 medium, 1 low; corregidos en `37bd07c`, pendiente de visto bueno)
-
-Gate del 2026-12-29 que admitió el push de `develop` con los fixes del
-clúster L: 2 hallazgos low/medium (ningún high), ambos sobre el limitador
-`timeout` que introdujo `7439bda`, en `.githooks/pre-push`. Referencias
-verificadas contra el HEAD `b77f929`.
-
-- **medium** `pre-push`: la ruta de `main` usaba `timeout` pelado sin
-  comprobación de disponibilidad, incoherente con `run_ocr_review`, que
-  resuelve `/usr/bin/timeout` explícitamente bajo MSYS: en sistemas sin GNU
-  `timeout` (macOS sin coreutils) la llamada sale 127 y bloquea toda
-  promoción a `main`; en Git Bash el `timeout` pelado puede resolver al
-  `timeout.exe` de Windows, que no acepta esta sintaxis, con el mismo
-  bloqueo falso. `runner_ok` (que comprueba el limitador) solo corre en la
-  ruta OCR (línea 491), después del guard de `main`. Verificado 2026-12-29:
-  **vigente** — en este Git Bash `timeout` resuelve a `/usr/bin/timeout`
-  (GNU coreutils 9.0), así que el código actual funciona aquí; el riesgo es
-  de portabilidad en otras plataformas. **Corregido** en `37bd07c`: el
-  limitador se resuelve por plataforma siguiendo a `run_ocr_review`
-  (MINGW/MSYS/CYGWIN → `/usr/bin/timeout` si existe) y si no hay limitador
-  disponible se degrada sin él en vez de bloquear (la ruta de `main` evita
-  el OCR y sus prerrequisitos; un `ls-remote` sin acotar es preferible a un
-  bloqueo falso) (`pre-push:358-371`).
-- **low** `pre-push`: el mensaje de bloqueo atribuía `_main_ls_rc` a
-  `git ls-remote` cuando puede venir del wrapper: 124 = `timeout` mató la
-  llamada (remoto mudo), 127 = `timeout` no encontrado; envía a depurar un
-  error de git inexistente. Verificado 2026-12-29: **vigente** —
-  **Corregido** en `37bd07c`: se distingue 124 («excedio su limite de
-  tiempo») del resto de errores de git, que conservan su código real
-  (`pre-push:372-377`).
+H, I, J, K, L y M el 2026-12-29 con visto bueno del usuario (`dad4961`,
+`3832d42`, `a85e9e0`, `e3881c3`, `c8955f1`, `d6b8062`, `7439bda`, `37bd07c`;
+constan en «Resueltos»). Sin clústeres abiertos: el próximo gate OCR que
+deje hallazgos low/medium abrirá aquí su clúster.
 
 ---
 
