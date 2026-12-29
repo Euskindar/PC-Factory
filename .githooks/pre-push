@@ -1,5 +1,6 @@
 #!/bin/sh
-# Gate pre-push DURO: OCR review obligatorio antes de push a develop o main.
+# Gate pre-push DURO: OCR review obligatorio antes de push a develop.
+# main no ejecuta OCR: se promociona desde develop ya revisado.
 # - Con TTY: prompt interactivo (S = ejecutar OCR; n u otra respuesta = aborta).
 # - Sin TTY (agentes/CI): exige OCR_PUSH_CONFIRM=1; el agente debe pedir
 #   permiso al usuario antes de fijarlo.
@@ -268,23 +269,47 @@ judge_review_json() {
   ' "$_report_path"
 }
 
-# Solo actúa si algún ref remoto destino es refs/heads/main|refs/heads/develop
+# Gate OCR solo para refs/heads/develop. Los push a refs/heads/main no
+# ejecutan OCR, pero pasan un guard barato: solo se permite avanzar main a un
+# commit que ya está en origin/develop (promoción fast-forward desde develop
+# ya revisado), sin borrado ni force-push.
 gate=0
+main_gate=0
+main_to_sha=""
+main_from_sha=""
 while read -r _local_ref local_sha remote_ref remote_sha; do
   case "$remote_ref" in
-    refs/heads/main|refs/heads/develop) gate=1; to_sha="$local_sha"; from_sha="$remote_sha" ;;
+    refs/heads/develop) gate=1; to_sha="$local_sha"; from_sha="$remote_sha" ;;
+    refs/heads/main) main_gate=1; main_to_sha="$local_sha"; main_from_sha="$remote_sha" ;;
   esac
 done
 
+if [ "$main_gate" -eq 1 ]; then
+  if [ "$main_to_sha" = "$zero" ]; then
+    abort "borrado de main bloqueado: main solo se promociona desde develop ya revisado"
+  fi
+  if [ "$main_from_sha" != "$zero" ] && ! git merge-base --is-ancestor "$main_from_sha" "$main_to_sha" 2>/dev/null; then
+    abort "reescritura de main bloqueada (force-push): main solo avanza desde develop ya revisado"
+  fi
+  _main_develop_ref="refs/remotes/origin/develop"
+  if ! git rev-parse --verify --quiet "$_main_develop_ref" >/dev/null 2>&1; then
+    abort "no puedo comprobar que main viene de develop (falta $_main_develop_ref); ejecuta git fetch origin develop"
+  fi
+  if ! git merge-base --is-ancestor "$main_to_sha" "$_main_develop_ref" 2>/dev/null; then
+    abort "push a main bloqueado: el commit destino no está en origin/develop; promociona main desde develop ya revisado (fast-forward)"
+  fi
+  echo "pre-push: push a main permitido sin OCR (commit ya presente en $_main_develop_ref)." >&2
+fi
+
 [ "$gate" -eq 1 ] || exit 0
 
-# Borrado de develop/main o primer push sin ref base: no hay rango que revisar
+# Borrado de develop o primer push sin ref base: no hay rango que revisar
 if [ "$to_sha" = "$zero" ]; then
-  echo "pre-push: borrado de develop/main; gate OCR omitido." >&2
+  echo "pre-push: borrado de develop; gate OCR omitido." >&2
   exit 0
 fi
 if [ "$from_sha" = "$zero" ]; then
-  echo "pre-push: primer push a develop/main (sin base remota); gate OCR omitido." >&2
+  echo "pre-push: primer push a develop (sin base remota); gate OCR omitido." >&2
   exit 0
 fi
 
@@ -411,10 +436,10 @@ elif [ "${OCR_MODE:-}" = "fast" ]; then
   OCR_TIMEOUT=210
 elif test -t 0; then
   answer=""
-  if { printf 'Push a develop/main (gate duro): ejecutar OCR review del rango a subir? [S/n] ' && read answer; } < /dev/tty > /dev/tty 2>/dev/null; then
+  if { printf 'Push a develop (gate duro): ejecutar OCR review del rango a subir? [S/n] ' && read answer; } < /dev/tty > /dev/tty 2>/dev/null; then
     case "$answer" in
       s*|S*|y*|Y*) : ;;
-      n*|N*) abort "revision OCR obligatoria para push a develop/main (respondiste '$answer'); usa --no-verify para forzar." ;;
+      n*|N*) abort "revision OCR obligatoria para push a develop (respondiste '$answer'); usa --no-verify para forzar." ;;
       *) abort "respuesta vacia o no reconocida ('$answer'): responde S (ejecutar) o n (forzar luego con --no-verify)." ;;
     esac
   elif [ "${OCR_PUSH_CONFIRM:-0}" != "1" ]; then
@@ -636,14 +661,14 @@ if run_ocr_review "$@"; then
   :
 else
   ocr_status=$?
-  abort "OCR fallo (codigo $ocr_status; 124 = timeout de ${OCR_TIMEOUT}s) - push a develop/main bloqueado. Detalles en $OCR_REPORT_FILE; escape: --no-verify."
+  abort "OCR fallo (codigo $ocr_status; 124 = timeout de ${OCR_TIMEOUT}s) - push a develop bloqueado. Detalles en $OCR_REPORT_FILE; escape: --no-verify."
 fi
 
 if judge_review_json "$OCR_REPORT_FILE"; then
   :
 else
   judge_status=$?
-  abort "revision OCR con hallazgos o errores (codigo $judge_status) - push a develop/main bloqueado."
+  abort "revision OCR con hallazgos o errores (codigo $judge_status) - push a develop bloqueado."
 fi
 
 # Actualiza estado incremental tras revision valida

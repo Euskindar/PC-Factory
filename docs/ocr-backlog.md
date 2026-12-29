@@ -10,8 +10,9 @@ y `25c9fc6`.
 
 ## Cómo se usa este documento (instrucción standing)
 
-En cada OCR exitoso —gate de push a `develop`/`main` completado
-(`status === "complete"`) sin hallazgos high/critical que bloqueen el push, o
+En cada OCR exitoso —gate de push a `develop` completado
+(`status === "complete"`) sin hallazgos high/critical que bloqueen el push
+(`main` no ejecuta OCR: guard de promoción desde `develop`)—, o
 revisión manual `npm run review` con informe completo—, **antes** de borrar
 los artefactos transitorios (`review.json`, `last-review.json`,
 `active-config/` y sesiones):
@@ -35,7 +36,8 @@ los artefactos transitorios (`review.json`, `last-review.json`,
 3. **Los nuevos son la cola de futuros parches**: cada clúster se ataca en
    una rama `feature/*` corta, con verificación completa (`npm run lint`,
    `npm run test`, `npm run build`, `npm run audit:a11y` con 0 violaciones)
-   y gate OCR en cada push a `develop`/`main`.
+   y gate OCR en cada push a `develop` (`main` se promociona desde `develop`
+   ya revisado y no ejecuta gate propio).
 
 Avisar al usuario de forma breve, una vez por OCR, cuando haya cambios:
 clúster, nº de entradas nuevas o reiteradas, cambios de estado y qué se le
@@ -122,7 +124,7 @@ No re-corregir hallazgos que ya figuran en «Resueltos» ni re-discutir
 | El test de `moneyRounding.test.ts` decía cubrir `onCommit` de `PartPrice` sin renderizarlo | Renombrado a lo realmente probado (`moneyRounding.test.ts:41-45`) y añadidos tests de componente con focus/change/blur (`:47-66`). Revisión cruzada DeepSeek 2026-12-29; aprobado (`dad4961`). |
 | Newlines finales faltantes en `moneyRounding.test.ts`, `layoutWorkbench.test.tsx`, `compatibilityChecks.test.ts` y docs (`ocr-backlog.md`, `AGENTS.md`, `layout-phases.md`, `test-plan.md`) | Añadidos (tests en `dad4961`; docs en `a85e9e0`). Revisión cruzada DeepSeek 2026-12-29; aprobado. |
 | Comentarios contradictorios en `pre-push` sobre `OCR_HOME` en WSL (dos explicaciones opuestas) | Unificado: con `cygpath` se pasa explícitamente; sin él viaja como variable heredada (`pre-push:164-167,195-197`). Revisión cruzada DeepSeek 2026-12-29; aprobado (`a85e9e0`). |
-| `pre-push` rotulaba como «push a main» aunque el gate cubre `develop` y `main` | Textos y mensajes pasan a «develop/main» (`pre-push:2,281-288,414-417,639-646`). Revisión cruzada DeepSeek 2026-12-29; aprobado (`a85e9e0`). |
+| `pre-push` rotulaba como «push a main» aunque el gate cubría `develop` y `main` | Textos y mensajes pasaron a «develop/main» (`a85e9e0`). Tras restringir el gate a `develop` (2026-12-29), los comentarios y mensajes usan «develop» y los push a `main` pasan un guard barato: fast-forward a un commit presente en `origin/develop`, sin borrado ni force-push (`pre-push:2-3,272-301,439-442,664-671`). |
 | `pre-push` conservaba un fallback muerto a `OCR_LLM_URL="http://localhost:8081"` | Eliminado el fallback y sus comentarios; sin URL de provider `runner_ok` omite el probe (`pre-push:351-356`), coherente con `AGENTS.md:55`. Revisión cruzada DeepSeek 2026-12-29; aprobado (`a85e9e0`). |
 | Citas de línea obsoletas en «Resueltos» (`a11y-audit.mjs:181-186`, `:133-142`, `pre-push:164`) | Actualizadas a `a11y-audit.mjs:192-211,234`, `:177-188` y el mensaje del eco a `pre-push:182-199`. Revisión cruzada DeepSeek 2026-12-29; aprobado (`a85e9e0`). |
 | La fila de «Resueltos» de `OCR_HOME` describía el fix como «el `case` del loop de argumentos» | Redactada con el helper real `_ocr_has_cmd_meta()`, aplicado a argumentos y a `OCR_HOME` antes de ambas ramas (`pre-push:182-200`). Revisión cruzada DeepSeek 2026-12-29; aprobado (`a85e9e0`). |
