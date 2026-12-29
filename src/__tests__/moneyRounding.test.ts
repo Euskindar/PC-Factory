@@ -32,6 +32,7 @@ describe("roundCents", () => {
     expect(roundCents(-1.015)).toBe(-1.02);
     expect(roundCents(-12.344)).toBe(-12.34);
     expect(roundCents(-12.3456)).toBe(-12.35);
+    expect(Object.is(roundCents(-0.004), 0)).toBe(true);
   });
 
   it("normaliza los artefactos binarios de las sumas", () => {

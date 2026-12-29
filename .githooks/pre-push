@@ -287,21 +287,23 @@ while read -r _local_ref local_sha remote_ref remote_sha; do
   esac
 done
 
-# Ancestro con distinción entre "no es ancestro" (exit 1) y error real de git.
+# Ancestro: devuelve 0 si $1 es ancestro de $2, 1 si no lo es, u otro codigo
+# si git falla (p. ej. 128: objeto ausente o repo corrupto), guardando el
+# diagnostico en `_main_anc_err` para no confundir un error real con un no-ancestro.
 _main_check_ancestor() {
-  git merge-base --is-ancestor "$1" "$2" 2>/dev/null
+  _main_anc_err="$(git merge-base --is-ancestor "$1" "$2" 2>&1)"
   _main_anc_rc=$?
   case "$_main_anc_rc" in
     0) return 0 ;;
     1) return 1 ;;
-    *) abort "no pude comprobar la ascendencia de main (git merge-base codigo $_main_anc_rc)" ;;
+    *) return "$_main_anc_rc" ;;
   esac
 }
 
-# Bloqueo del guard de main: aborta con el escape documentado; en dry-run
-# informa del bloqueo y sale 0 sin ejecutar nada (igual que el dry-run de
-# develop, que muestra el plan OCR y no revisa).
-_main_block() {
+# Bloqueo del guard: aborta con el escape documentado; en dry-run informa del
+# bloqueo y sale 0 sin ejecutar nada (igual que el dry-run de develop, que
+# muestra el plan OCR y no revisa).
+_guard_block() {
   if [ "${OCR_HOOK_DRY_RUN:-0}" = "1" ]; then
     echo "pre-push [dry-run]: $1" >&2
     exit 0
@@ -309,16 +311,29 @@ _main_block() {
   abort "$1 (escape: --no-verify)"
 }
 
+# Comprueba que $1 es ancestro de $2; si no lo es aplica el bloqueo con el
+# mensaje $3. Un error real de git (codigo 2) se reporta con su diagnostico.
+_main_expect_ancestor() {
+  _main_check_ancestor "$1" "$2"
+  _main_anc_rc=$?
+  case "$_main_anc_rc" in
+    0) return 0 ;;
+    1) _guard_block "$3" ;;
+    *) abort "no pude comprobar la ascendencia de main (git merge-base codigo $_main_anc_rc): ${_main_anc_err:-sin diagnostico} (escape: --no-verify)" ;;
+  esac
+}
+
 if [ "$main_gate" -eq 1 ]; then
   if [ "$main_to_sha" = "$zero" ]; then
-    _main_block "borrado de main bloqueado: main solo se promociona desde develop ya revisado"
+    _guard_block "borrado de main bloqueado: main solo se promociona desde develop ya revisado"
   fi
   if [ "$main_from_sha" != "$zero" ]; then
-    if ! _main_check_ancestor "$main_from_sha" "$main_to_sha"; then
-      _main_block "reescritura de main bloqueada (force-push): main solo avanza desde develop ya revisado"
-    fi
+    _main_expect_ancestor "$main_from_sha" "$main_to_sha" "reescritura de main bloqueada (force-push): main solo avanza desde develop ya revisado"
   fi
   if [ "$gate" -eq 1 ]; then
+    if [ "$to_sha" = "$zero" ]; then
+      _guard_block "push a main con borrado de develop en el mismo push: no puedo verificar que main viene de develop"
+    fi
     # develop viaja en este mismo push: main debe estar contenido en su destino.
     _main_develop_sha="$to_sha"
     _main_develop_ref="la develop de este push"
@@ -326,30 +341,31 @@ if [ "$main_gate" -eq 1 ]; then
     _main_remote="${1:-origin}"
     case "$_main_remote" in
       *:*|*/*)
-        _main_block "no puedo comprobar que main viene de develop para el destino '$_main_remote'; promociona main desde develop ya revisado"
+        _guard_block "no puedo comprobar que main viene de develop para el destino '$_main_remote'; promociona main desde develop ya revisado"
         ;;
     esac
-    _main_develop_ref="refs/remotes/$_main_remote/develop"
-    if ! git rev-parse --verify --quiet "$_main_develop_ref" >/dev/null 2>&1; then
-      _main_block "no puedo comprobar que main viene de develop (falta $_main_develop_ref); ejecuta git fetch $_main_remote develop"
+    # SHA autoritativo: se consulta la ref actual del remoto en el momento del
+    # push (un ref de seguimiento local puede estar obsoleto o contener commits
+    # ya descartados en el remoto).
+    if ! _main_develop_out="$(git ls-remote "$_main_remote" refs/heads/develop 2>/dev/null)"; then
+      _guard_block "no pude consultar la develop del remoto '$_main_remote' (git ls-remote fallo); reintenta cuando el remoto responda"
     fi
-    _main_develop_sha="$(git rev-parse --verify --quiet "$_main_develop_ref")" || _main_develop_sha=""
+    _main_develop_sha="$(printf '%s\n' "$_main_develop_out" | awk 'NR==1 {print $1}')"
     if [ -z "$_main_develop_sha" ]; then
-      _main_block "no pude resolver $_main_develop_ref"
+      _guard_block "el remoto '$_main_remote' no tiene refs/heads/develop; publica develop ya revisado antes de promocionar main"
     fi
+    _main_develop_ref="la develop de $_main_remote ($_main_develop_sha)"
   fi
-  if ! _main_check_ancestor "$main_to_sha" "$_main_develop_sha"; then
-    _main_block "push a main bloqueado: el commit destino no esta en la develop del remoto; promociona main desde develop ya revisado (fast-forward)"
-  fi
+  _main_expect_ancestor "$main_to_sha" "$_main_develop_sha" "push a main bloqueado: el commit destino no esta en la develop del remoto; promociona main desde develop ya revisado (fast-forward)"
   echo "pre-push: push a main permitido sin OCR (commit ya presente en $_main_develop_ref)." >&2
 fi
 
 [ "$gate" -eq 1 ] || exit 0
 
-# Borrado de develop o primer push sin ref base: no hay rango que revisar
+# Primer push sin ref base: no hay rango que revisar. El borrado de develop se
+# bloquea (es la base del gate OCR y de la promoción de main).
 if [ "$to_sha" = "$zero" ]; then
-  echo "pre-push: borrado de develop; gate OCR omitido." >&2
-  exit 0
+  _guard_block "borrado de develop bloqueado: develop es la base del gate OCR y de la promoción de main"
 fi
 if [ "$from_sha" = "$zero" ]; then
   echo "pre-push: primer push a develop (sin base remota); gate OCR omitido." >&2

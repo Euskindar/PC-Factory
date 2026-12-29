@@ -74,11 +74,13 @@ export function formatPriceValue(amount: number): string {
  * frontera de medio céntimo (p. ej. 1.005 * 100 = 100.49999999999999): el
  * empujón relativo de 1 EPSILON antes de Math.round recupera el medio
  * céntimo exacto. El redondeo es simétrico en signo: la magnitud se redondea
- * alejándose de cero.
+ * alejándose de cero. Un resultado nulo se normaliza a +0 (evita devolver `-0`
+ * con importes negativos pequeños).
  */
 export function roundCents(amount: number): number {
   const scaled = amount * 100 * (1 + Number.EPSILON);
-  return (Math.sign(scaled) * Math.round(Math.abs(scaled))) / 100;
+  const rounded = Math.sign(scaled) * Math.round(Math.abs(scaled));
+  return (rounded === 0 ? 0 : rounded) / 100;
 }
 
 export interface CurrencyTotal {
