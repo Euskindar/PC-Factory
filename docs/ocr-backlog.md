@@ -213,6 +213,37 @@ listón y se corrigieron en `feature/ocr-gate-findings-l` (`7439bda`).
   dice «se reporta con su codigo y diagnostico», sin código falso
   (`pre-push:314-315`).
 
+### Clúster M — gate `8107ff7..b77f929` (1 medium, 1 low; corregidos en `37bd07c`, pendiente de visto bueno)
+
+Gate del 2026-12-29 que admitió el push de `develop` con los fixes del
+clúster L: 2 hallazgos low/medium (ningún high), ambos sobre el limitador
+`timeout` que introdujo `7439bda`, en `.githooks/pre-push`. Referencias
+verificadas contra el HEAD `b77f929`.
+
+- **medium** `pre-push`: la ruta de `main` usaba `timeout` pelado sin
+  comprobación de disponibilidad, incoherente con `run_ocr_review`, que
+  resuelve `/usr/bin/timeout` explícitamente bajo MSYS: en sistemas sin GNU
+  `timeout` (macOS sin coreutils) la llamada sale 127 y bloquea toda
+  promoción a `main`; en Git Bash el `timeout` pelado puede resolver al
+  `timeout.exe` de Windows, que no acepta esta sintaxis, con el mismo
+  bloqueo falso. `runner_ok` (que comprueba el limitador) solo corre en la
+  ruta OCR (línea 491), después del guard de `main`. Verificado 2026-12-29:
+  **vigente** — en este Git Bash `timeout` resuelve a `/usr/bin/timeout`
+  (GNU coreutils 9.0), así que el código actual funciona aquí; el riesgo es
+  de portabilidad en otras plataformas. **Corregido** en `37bd07c`: el
+  limitador se resuelve por plataforma siguiendo a `run_ocr_review`
+  (MINGW/MSYS/CYGWIN → `/usr/bin/timeout` si existe) y si no hay limitador
+  disponible se degrada sin él en vez de bloquear (la ruta de `main` evita
+  el OCR y sus prerrequisitos; un `ls-remote` sin acotar es preferible a un
+  bloqueo falso) (`pre-push:358-371`).
+- **low** `pre-push`: el mensaje de bloqueo atribuía `_main_ls_rc` a
+  `git ls-remote` cuando puede venir del wrapper: 124 = `timeout` mató la
+  llamada (remoto mudo), 127 = `timeout` no encontrado; envía a depurar un
+  error de git inexistente. Verificado 2026-12-29: **vigente** —
+  **Corregido** en `37bd07c`: se distingue 124 («excedio su limite de
+  tiempo») del resto de errores de git, que conservan su código real
+  (`pre-push:372-377`).
+
 ---
 
 Este documento es la fuente de verdad del triaje OCR del proyecto. Los
