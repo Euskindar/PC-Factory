@@ -32,9 +32,11 @@ export function PartPrice({ value, label, title, disabled = false, onCommit }: P
       // Se emite el valor ya redondeado a céntimos (fuente de verdad única
       // con el store): lo que se escribe con más decimales no entra en el
       // estado. Si coincide con el valor actual, evita llamar a onCommit
-      // (y con ello la persistencia y el render del padre).
+      // (y con ello la persistencia y el render del padre). Un importe
+      // positivo que redondea a 0 céntimos (p. ej. «0,004») no es válido y
+      // no se emite: el contrato de onCommit exige > 0.
       const rounded = roundCents(parsed);
-      if (rounded !== roundCents(value)) {
+      if (rounded > 0 && rounded !== roundCents(value)) {
         onCommit(rounded);
       }
     }

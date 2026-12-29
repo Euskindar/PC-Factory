@@ -288,6 +288,22 @@ test("corregir el precio de una opción no seleccionada se aplica al elegirla", 
   expect(useBuildStore.getState().build.cpu?.price).toBe(350);
 });
 
+test("un precio positivo que redondea a 0 céntimos se descarta", async () => {
+  const { useBuildStore, flush } = await freshStore();
+  const cpu = getPartById("cpu-ryzen7-9800x3d")!;
+  useBuildStore.getState().selectPart(cpu);
+  const original = useBuildStore.getState().build.cpu?.price;
+  useBuildStore.getState().setPartPrice(cpu, 0.004);
+
+  expect(useBuildStore.getState().priceOverrides[cpu.id]).toBeUndefined();
+  expect(useBuildStore.getState().build.cpu?.price).toBe(original);
+  flush();
+  const stored = JSON.parse(localStorage.getItem(STORAGE_KEY)!) as {
+    state: { priceOverrides: Record<string, number> };
+  };
+  expect(stored.state.priceOverrides[cpu.id]).toBeUndefined();
+});
+
 /** Repositorio de prueba con ofertas multi-tienda en el Ryzen 7 9800X3D. */
 function offersRepository(): (repoMod: RepoModule) => void {
   return customRepository((p) =>

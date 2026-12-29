@@ -592,6 +592,10 @@ export const useBuildStore = create<BuildState>()(
       setPartPrice: (part, price) => {
         if (!Number.isFinite(price) || price <= 0) return;
         const rounded = roundCents(price);
+        // Un importe positivo puede redondear a 0 céntimos (p. ej. 0.004):
+        // se descarta igual que un precio no positivo para no persistir un
+        // override en 0 que `priceOverrideFor` ignoraría al recargar.
+        if (rounded <= 0) return;
         set((state) => {
           const build: BuildSelection = { ...state.build };
           const current = build[part.category];

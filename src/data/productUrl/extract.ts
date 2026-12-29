@@ -1,3 +1,4 @@
+import { roundCents } from "../money";
 import { detectBrand } from "./brand";
 import { inferCategory } from "./category";
 import { detectCurrency, parsePrice, rankCandidates } from "./price";
@@ -392,7 +393,7 @@ function spanishVatPrice(
     rankCandidates(candidates)[0];
   if (!base || (base.currency && base.currency !== "EUR")) return undefined;
 
-  const value = Math.round(base.value * SPAIN_VAT_RATE * 100) / 100;
+  const value = roundCents(base.value * SPAIN_VAT_RATE);
   if (!Number.isFinite(value) || value <= base.value) return undefined;
 
   return {

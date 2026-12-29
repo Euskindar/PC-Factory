@@ -65,12 +65,18 @@ export function formatPriceValue(amount: number): string {
 
 /**
  * Redondea a céntimos (2 decimales). Fuente de verdad única de los importes:
- * el campo editable de precio y el store la comparten, así el valor que se
- * emite, se persiste y se muestra es el mismo (el formateador escondería
- * decimales de más, pero nunca deben entrar en el estado).
+ * el campo editable de precio, el store y el ajuste de IVA de la extracción
+ * de fichas la comparten, así el valor que se emite, se persiste y se
+ * muestra es el mismo (el formateador escondería decimales de más, pero
+ * nunca deben entrar en el estado).
+ *
+ * El producto por 100 en binario puede quedar una ULP por debajo de la
+ * frontera de medio céntimo (p. ej. 1.005 * 100 = 100.49999999999999): el
+ * empujón relativo de 1 EPSILON antes de Math.round recupera el medio
+ * céntimo exacto (importes positivos, el caso de la app).
  */
 export function roundCents(amount: number): number {
-  return Math.round(amount * 100) / 100;
+  return Math.round(amount * 100 * (1 + Number.EPSILON)) / 100;
 }
 
 export interface CurrencyTotal {
