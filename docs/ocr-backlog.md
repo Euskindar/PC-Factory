@@ -180,8 +180,30 @@ de la sesión del 2026-12-28) contra `develop` `2db53f5`; tramo revisado
 `4344a77..2db53f5`. Los clústeres A, D y E se cerraron el 2026-12-28 y F, G,
 H, I, J, K, L, M y N el 2026-12-29 con visto bueno del usuario (`dad4961`,
 `3832d42`, `a85e9e0`, `e3881c3`, `c8955f1`, `d6b8062`, `7439bda`, `37bd07c`,
-`07741e7`; constan en «Resueltos»). Sin clústeres abiertos: el próximo gate
-OCR que deje hallazgos low/medium abrirá aquí su clúster.
+`07741e7`; constan en «Resueltos»).
+
+### Clúster O — gate `d841986..cfa9f26` (2 low; triage propuesto: advisory, pendiente de visto bueno)
+
+Gate del 2026-12-29 (48 s, sesión `a5e4bb47`) que admitió el push del triaje
+de N: 2 hallazgos low, ambos en `.githooks/pre-push` y ambos sobre el código
+del clúster N (`07741e7`). Verificados contra el HEAD `cfa9f26`.
+
+- **low** `pre-push`: a `run_ocr_review` le falta un guard defensivo contra
+  `_ocr_timeout` vacío; el informe sugiere `[ -n "$_ocr_timeout" ] || abort`
+  tras resolverlo (líneas 188-191). Verificado 2026-12-29: el estado es
+  **inalcanzable** — el único call-site (línea 769) solo se alcanza con
+  `OCR_SKIP != 1`, y con `OCR_SKIP=1` el hook sale en la línea 539 antes de
+  llegar; todo camino que llega a la 769 pasó antes por `runner_ok`
+  (línea 530), que aborta en duro si el limitador sale vacío
+  (líneas 147/152/157). El guard solo blindaría un refactoring futuro y el
+  invariante ya está documentado en el sitio (comentario 185-187).
+  Precedente del backlog: cotas defensivas inalcanzables → advisory.
+  **Propuesto: advisory** (pendiente de visto bueno).
+- **low** `pre-push`: el mensaje de `runner_ok` en la rama MSYS (línea 147)
+  cita `/usr/bin/timeout` mientras Darwin/Linux citan `timeout`/`gtimeout`.
+  El propio informe confirma la consistencia («No action needed»): la rama
+  MSYS solo prueba `/usr/bin/timeout`, así que el mensaje es exacto.
+  **Propuesto: advisory** (pendiente de visto bueno).
 
 ---
 
