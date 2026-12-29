@@ -113,6 +113,29 @@ repo_root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 cd "$repo_root" || abort "no puedo situarme en la raíz del repo"
 mkdir -p "$(dirname "$OCR_REPORT_FILE")" "$(dirname "$OCR_STATE_FILE")" "$(dirname "$OCR_RETRY_FILE")" 2>/dev/null || true
 
+# Resuelve el limitador de tiempo de la plataforma (politica unica):
+# - MSYS/MINGW/CYGWIN: /usr/bin/timeout explicito; el `timeout` pelado puede
+#   resolver al timeout.exe de Windows, que no acepta esta sintaxis.
+# - Resto (Linux, macOS/BSD): `timeout` (GNU) o, si falta, `gtimeout`
+#   (coreutils de Homebrew en macOS, donde a menudo solo existe este).
+# Imprime el binario por stdout; vacio si no hay ninguno disponible.
+# runner_ok aborta si sale vacio (prerrequisito del OCR); el guard de main
+# degrada con aviso, porque esa ruta evita el OCR y sus prerrequisitos.
+_resolve_timeout_cmd() {
+  case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*)
+      if [ -x /usr/bin/timeout ]; then echo "/usr/bin/timeout"; fi
+      ;;
+    *)
+      if command -v timeout >/dev/null 2>&1; then
+        echo "timeout"
+      elif command -v gtimeout >/dev/null 2>&1; then
+        echo "gtimeout"
+      fi
+      ;;
+  esac
+}
+
 # Valida el runner y la conectividad antes de invocar OCR. El wrapper `ocr`
 # de npm solo resuelve rutas bajo sh MSYS (Git Bash); desde WSL/Linux se
 # invoca vía interop de Windows.
@@ -121,17 +144,17 @@ runner_ok() {
     MINGW*|MSYS*|CYGWIN*)
       command -v ocr >/dev/null 2>&1 || abort "'ocr' no está en PATH; instala con: npm i -g @alibaba-group/open-code-review"
       ocr --version >/dev/null 2>&1 || abort "'ocr' está en PATH pero no responde (--version falló)"
-      [ -x /usr/bin/timeout ] || abort "no hay /usr/bin/timeout (coreutils) para limitar la ejecución de OCR"
+      [ -n "$(_resolve_timeout_cmd)" ] || abort "no hay /usr/bin/timeout (coreutils) para limitar la ejecución de OCR"
       command -v curl >/dev/null 2>&1 || abort "no hay 'curl' para verificar el endpoint LLM"
       ;;
     Darwin*)
       command -v ocr >/dev/null 2>&1 || abort "'ocr' no está en PATH"
-      command -v timeout >/dev/null 2>&1 || abort "no hay 'timeout' para limitar OCR"
+      [ -n "$(_resolve_timeout_cmd)" ] || abort "no hay 'timeout' ni 'gtimeout' para limitar OCR"
       command -v curl >/dev/null 2>&1 || abort "no hay 'curl' para verificar el endpoint LLM"
       ;;
     Linux*)
       command -v cmd.exe >/dev/null 2>&1 || abort "no hay cmd.exe (interop Windows); haz el push desde Git Bash de Windows"
-      command -v timeout >/dev/null 2>&1 || abort "no hay 'timeout' para limitar la ejecución de OCR"
+      [ -n "$(_resolve_timeout_cmd)" ] || abort "no hay 'timeout' ni 'gtimeout' para limitar la ejecución de OCR"
       command -v curl >/dev/null 2>&1 || abort "no hay 'curl' para verificar el endpoint LLM"
       cmd.exe /C where ocr.cmd >/dev/null 2>&1 || abort "'ocr.cmd' no está en el PATH de Windows; instala @alibaba-group/open-code-review global"
       cmd.exe /C ocr.cmd --version >/dev/null 2>&1 || abort "'ocr.cmd' existe pero no responde (--version falló)"
@@ -159,9 +182,13 @@ runner_ok() {
 }
 
 run_ocr_review() {
+  # Limitador resuelto por _resolve_timeout_cmd (la misma politica que valida
+  # runner_ok antes de llegar aqui): MSYS -> /usr/bin/timeout; Darwin/Linux
+  # -> timeout o gtimeout. Vacio = runner_ok debio haber abortado ya.
+  _ocr_timeout="$(_resolve_timeout_cmd)"
   case "$(uname -s)" in
-    MINGW*|MSYS*|CYGWIN*) /usr/bin/timeout "$OCR_TIMEOUT" ocr review "$@" ;;
-    Darwin*) timeout "$OCR_TIMEOUT" ocr review "$@" ;;
+    MINGW*|MSYS*|CYGWIN*) "$_ocr_timeout" "$OCR_TIMEOUT" ocr review "$@" ;;
+    Darwin*) "$_ocr_timeout" "$OCR_TIMEOUT" ocr review "$@" ;;
     Linux*)
       # En WSL, si hay cygpath, OCR_HOME (config aislada del modelo activo) se
       # pasa explícitamente a cmd.exe; sin cygpath viaja como variable de
@@ -212,9 +239,9 @@ run_ocr_review() {
         for _ocr_a in "$@"; do
           _ocr_cmd="$_ocr_cmd \"$_ocr_a\""
         done
-        timeout "$OCR_TIMEOUT" cmd.exe /C "$_ocr_cmd"
+        "$_ocr_timeout" "$OCR_TIMEOUT" cmd.exe /C "$_ocr_cmd"
       else
-        timeout "$OCR_TIMEOUT" cmd.exe /C ocr.cmd review "$@"
+        "$_ocr_timeout" "$OCR_TIMEOUT" cmd.exe /C ocr.cmd review "$@"
       fi
       ;;
   esac
@@ -347,32 +374,23 @@ if [ "$main_gate" -eq 1 ]; then
     # SHA autoritativo: se consulta la ref actual del remoto en el momento del
     # push (un ref de seguimiento local puede estar obsoleto o contener commits
     # ya descartados en el remoto). La consulta es de solo lectura y se acota
-    # con un limitador de tiempo para que un remoto mudo no cuelgue el push.
-    # La resolucion del limitador sigue la de run_ocr_review: bajo MSYS se usa
-    # /usr/bin/timeout explicitamente porque el `timeout` pelado puede resolver
-    # al timeout.exe de Windows, que no acepta esta sintaxis. Si no hay
-    # limitador disponible (p. ej. macOS sin coreutils), se degrada sin el en
-    # vez de bloquear: la ruta de main evita el OCR y sus prerrequisitos, asi
-    # que un ls-remote sin acotar es preferable a un bloqueo falso de toda
-    # promocion. stderr viaja en el mismo stream y se conserva como diagnostico.
-    _main_timeout=""
-    case "$(uname -s)" in
-      MINGW*|MSYS*|CYGWIN*)
-        if [ -x /usr/bin/timeout ]; then _main_timeout="/usr/bin/timeout"; fi
-        ;;
-      *)
-        if command -v timeout >/dev/null 2>&1; then _main_timeout="timeout"; fi
-        ;;
-    esac
+    # con el limitador de _resolve_timeout_cmd, la misma politica que valida
+    # runner_ok antes del OCR. Si no hay limitador disponible (p. ej. macOS
+    # sin coreutils ni gtimeout), se degrada con aviso en vez de bloquear: la
+    # ruta de main evita el OCR y sus prerrequisitos, asi que un ls-remote
+    # sin acotar es preferable a un bloqueo falso de toda promocion. stderr
+    # viaja en el mismo stream y se conserva como diagnostico.
+    _main_timeout="$(_resolve_timeout_cmd)"
     if [ -n "$_main_timeout" ]; then
       _main_develop_out="$($_main_timeout 60 git ls-remote "$_main_remote" refs/heads/develop 2>&1)"
     else
+      echo "pre-push: aviso: sin limitador de tiempo ('timeout'/'gtimeout'); la consulta a '$_main_remote' no va acotada." >&2
       _main_develop_out="$(git ls-remote "$_main_remote" refs/heads/develop 2>&1)"
     fi
     _main_ls_rc=$?
     if [ "$_main_ls_rc" -ne 0 ]; then
       if [ "$_main_ls_rc" -eq 124 ]; then
-        _guard_block "la consulta a la develop del remoto '$_main_remote' excedio su limite de tiempo (remoto mudo o red muy lenta); reintenta cuando el remoto responda"
+        _guard_block "la consulta a la develop del remoto '$_main_remote' excedio su limite de tiempo (remoto mudo o red muy lenta); diagnostico: ${_main_develop_out:-sin diagnostico}; reintenta cuando el remoto responda"
       fi
       _guard_block "no pude consultar la develop del remoto '$_main_remote' (git ls-remote codigo $_main_ls_rc): ${_main_develop_out:-sin diagnostico}; reintenta cuando el remoto responda"
     fi
