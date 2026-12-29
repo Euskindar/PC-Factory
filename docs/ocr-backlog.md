@@ -113,6 +113,7 @@ No re-corregir hallazgos que ya figuran en «Resueltos» ni re-discutir
 | `pre-push`: el SHA de develop devuelto por `git ls-remote` podía no existir en la base de objetos local (push ajeno tras el último fetch): `merge-base` salía 128 y bloqueaba una promoción legítima con mensaje poco accionable | Presencia del objeto verificada con `git rev-parse --verify --quiet "<sha>^{commit}"` antes del `merge-base`; bloqueo con la acción concreta `git fetch <remoto> develop` (`7439bda`; gate `6cce5c4..3916f44`; `pre-push:386-388`). Aprobado por el usuario el 2026-12-29. |
 | `pre-push`: `git ls-remote` era la única llamada de red del hook sin `timeout` (un remoto mudo colgaba el push) y `2>/dev/null` descartaba el diagnóstico de git | Consulta acotada con limitador y stderr capturado en el mismo stream, incluido en el mensaje de bloqueo con el código real; el parseo exige `$2 == "refs/heads/develop"` (`7439bda`, con el limitador endurecido en `37bd07c`; gate `6cce5c4..3916f44`; `pre-push:358-379`). Aprobado por el usuario el 2026-12-29. |
 | `pre-push`: la ruta de `main` usaba `timeout` pelado sin comprobación de disponibilidad, incoherente con `run_ocr_review`: sin GNU `timeout` (macOS sin coreutils) o con `timeout.exe` de Windows, toda promoción a `main` se bloqueaba con «codigo 127» engañoso | Limitador resuelto por plataforma siguiendo a `run_ocr_review` (MINGW/MSYS/CYGWIN → `/usr/bin/timeout` si existe) y, si no hay limitador, degradación sin él en vez de bloqueo falso (`37bd07c`; gate `8107ff7..b77f929`; `pre-push:358-371`). Aprobado por el usuario el 2026-12-29. |
+| `pre-push`: en macOS/BSD el coreutils llega como `gtimeout`, así que la ruta de `main` degradaba a `ls-remote` sin limitador y sin aviso (justo el escenario «remoto mudo cuelga el push») | Helper compartido `_resolve_timeout_cmd` (sondea `timeout` y `gtimeout`) usado por `runner_ok`, `run_ocr_review` y el guard de main; la degradación avisa por stderr (`07741e7`; gate `b77f929..d841986`; `pre-push:124-137`). Aprobado por el usuario el 2026-12-29. |
 
 ### Low (representativa; el resto de lows del informe fueron absorbidos por los fixes anteriores)
 
@@ -146,6 +147,8 @@ No re-corregir hallazgos que ya figuran en «Resueltos» ni re-discutir
 | `pre-push`: `_main_check_ancestor` llamaba a `abort` directo ante un error de git, ignorando `OCR_HOOK_DRY_RUN` y sin el pie «escape: --no-verify» | Distingue 0=ancestro / 1=no ancestro / otro código=error real (p. ej. 128) con stderr en `_main_anc_err` (`pre-push:290-301`); `_main_expect_ancestor` aplica `_guard_block` al no-ancestro y aborta con código y diagnóstico para el error real (`pre-push:314-324`) (`d6b8062`). Aprobado el 2026-12-29. |
 | `pre-push`: el comentario de `_main_expect_ancestor` decía «Un error real de git (codigo 2)» cuando desde `d6b8062` la función devuelve el código real (p. ej. 128) | Comentario actualizado: «se reporta con su codigo y diagnostico», sin código falso (`7439bda`; gate `6cce5c4..3916f44`; `pre-push:314-315`). Aprobado el 2026-12-29. |
 | `pre-push`: el mensaje de bloqueo atribuía a `git ls-remote` un rc que podía venir del wrapper (124 = `timeout` mató la llamada, 127 = `timeout` ausente) | Se distingue 124 («excedio su limite de tiempo», remoto mudo o red muy lenta) del resto de errores de git, que conservan su código real (`37bd07c`; gate `8107ff7..b77f929`; `pre-push:372-377`). Aprobado el 2026-12-29. |
+| `pre-push`: la política del limitador estaba definida en dos sitios y el comentario afirmaba seguir la de `run_ocr_review` sin ser cierto (`runner_ok` abortaba en duro; la ruta de main toleraba en silencio) | Política única en `_resolve_timeout_cmd`; la degradación avisa por stderr y el comentario real (`07741e7`; gate `b77f929..d841986`; `pre-push:116-123`, `147`, `152`, `157`, `188-191`, `374-383`). Aprobado por el usuario el 2026-12-29. |
+| `pre-push`: el mensaje de timeout (124) descartaba `_main_develop_out`, que suele contener diagnóstico parcial (errores ssh/https previos al kill) | El mensaje incluye `diagnostico: ${_main_develop_out:-sin diagnostico}` (`07741e7`; gate `b77f929..d841986`; `pre-push:392-393`). Aprobado por el usuario el 2026-12-29. |
 
 ## Advisories documentados (sin cambio, decisión consciente)
 
@@ -175,39 +178,10 @@ el HEAD actual antes de tocar; si resulta irrelevante, mover a «Advisories».
 Última verificación cruzada: 2026-12-29 (DeepSeek free de OpenCode, revisión
 de la sesión del 2026-12-28) contra `develop` `2db53f5`; tramo revisado
 `4344a77..2db53f5`. Los clústeres A, D y E se cerraron el 2026-12-28 y F, G,
-H, I, J, K, L y M el 2026-12-29 con visto bueno del usuario (`dad4961`,
-`3832d42`, `a85e9e0`, `e3881c3`, `c8955f1`, `d6b8062`, `7439bda`, `37bd07c`;
-constan en «Resueltos»).
-
-### Clúster N — gate `b77f929..d841986` (1 medium, 2 low; corregidos en `07741e7`, pendiente de visto bueno)
-
-Gate del 2026-12-29 que admitió el push de `develop` con el triaje de L y M:
-3 hallazgos low/medium (ningún high), todos en `.githooks/pre-push` y todos
-sobre el limitador de tiempo introducido en `37bd07c`. Referencias verificadas
-contra el HEAD `d841986`.
-
-- **medium** `pre-push`: en macOS (y otros BSD) coreutils se distribuye como
-  `gtimeout`, así que `command -v timeout` fallaba, `_main_timeout` quedaba
-  vacío y la consulta degradaba a un `git ls-remote` no acotado sin aviso:
-  se reintroducía en silencio justo el escenario «remoto mudo cuelga el
-  push» que `37bd07c` quería evitar. Verificado 2026-12-29: **vigente** —
-  sondear `gtimeout` antes de degradar. **Corregido** en `07741e7`: el helper
-  compartido `_resolve_timeout_cmd` prueba `timeout` y luego `gtimeout`
-  (`pre-push:124-137`).
-- **low** `pre-push`: el comentario afirmaba que la resolución «sigue la de
-  run_ocr_review» pero no era cierto: `run_ocr_review`/`runner_ok` invocaban
-  el limitador incondicionalmente y `runner_ok` aborta en duro si falta,
-  mientras la ruta de main lo toleraba sin avisar (llamada no acotada en
-  silencio). La política quedaba definida en dos sitios. Verificado
-  2026-12-29: **vigente**. **Corregido** en `07741e7`: política única en
-  `_resolve_timeout_cmd` (la usan `runner_ok`, `run_ocr_review` y el guard
-  de main), la degradación avisa por stderr y el comentario ya no afirma
-  falsedades (`pre-push:116-123`, `147`, `152`, `157`, `188-191`, `374-383`).
-- **low** `pre-push`: el mensaje de 124 descartaba `_main_develop_out`, que
-  bajo timeout suele contener diagnóstico parcial (errores ssh/https emitidos
-  antes del kill), inconsistente con la rama genérica. Verificado
-  2026-12-29: **vigente**. **Corregido** en `07741e7`: el mensaje incluye
-  `diagnostico: ${_main_develop_out:-sin diagnostico}` (`pre-push:392-393`).
+H, I, J, K, L, M y N el 2026-12-29 con visto bueno del usuario (`dad4961`,
+`3832d42`, `a85e9e0`, `e3881c3`, `c8955f1`, `d6b8062`, `7439bda`, `37bd07c`,
+`07741e7`; constan en «Resueltos»). Sin clústeres abiertos: el próximo gate
+OCR que deje hallazgos low/medium abrirá aquí su clúster.
 
 ---
 
