@@ -9,7 +9,8 @@ interface StoreLinksProps {
 /**
  * Lupa decorativa de los enlaces de búsqueda: no aporta texto al lector de
  * pantalla (el nombre accesible del enlace vive en su aria-label) y hereda
- * el color del texto vía currentColor para seguir hover/focus y los temas.
+ * el color del contenedor del valor vía currentColor (`--accent-soft` en
+ * `.pf-store-link-value`, ligado a los temas).
  */
 function SearchIcon() {
   return (
