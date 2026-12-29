@@ -347,12 +347,33 @@ if [ "$main_gate" -eq 1 ]; then
     # SHA autoritativo: se consulta la ref actual del remoto en el momento del
     # push (un ref de seguimiento local puede estar obsoleto o contener commits
     # ya descartados en el remoto). La consulta es de solo lectura y se acota
-    # con timeout (prerrequisito del hook, igual que la llamada a OCR) para que
-    # un remoto mudo no cuelgue el push; stderr viaja en el mismo stream y se
-    # conserva como diagnostico del bloqueo.
-    _main_develop_out="$(timeout 60 git ls-remote "$_main_remote" refs/heads/develop 2>&1)"
+    # con un limitador de tiempo para que un remoto mudo no cuelgue el push.
+    # La resolucion del limitador sigue la de run_ocr_review: bajo MSYS se usa
+    # /usr/bin/timeout explicitamente porque el `timeout` pelado puede resolver
+    # al timeout.exe de Windows, que no acepta esta sintaxis. Si no hay
+    # limitador disponible (p. ej. macOS sin coreutils), se degrada sin el en
+    # vez de bloquear: la ruta de main evita el OCR y sus prerrequisitos, asi
+    # que un ls-remote sin acotar es preferable a un bloqueo falso de toda
+    # promocion. stderr viaja en el mismo stream y se conserva como diagnostico.
+    _main_timeout=""
+    case "$(uname -s)" in
+      MINGW*|MSYS*|CYGWIN*)
+        if [ -x /usr/bin/timeout ]; then _main_timeout="/usr/bin/timeout"; fi
+        ;;
+      *)
+        if command -v timeout >/dev/null 2>&1; then _main_timeout="timeout"; fi
+        ;;
+    esac
+    if [ -n "$_main_timeout" ]; then
+      _main_develop_out="$($_main_timeout 60 git ls-remote "$_main_remote" refs/heads/develop 2>&1)"
+    else
+      _main_develop_out="$(git ls-remote "$_main_remote" refs/heads/develop 2>&1)"
+    fi
     _main_ls_rc=$?
     if [ "$_main_ls_rc" -ne 0 ]; then
+      if [ "$_main_ls_rc" -eq 124 ]; then
+        _guard_block "la consulta a la develop del remoto '$_main_remote' excedio su limite de tiempo (remoto mudo o red muy lenta); reintenta cuando el remoto responda"
+      fi
       _guard_block "no pude consultar la develop del remoto '$_main_remote' (git ls-remote codigo $_main_ls_rc): ${_main_develop_out:-sin diagnostico}; reintenta cuando el remoto responda"
     fi
     _main_develop_sha="$(printf '%s\n' "$_main_develop_out" | awk '$2 == "refs/heads/develop" {print $1; exit}')"
