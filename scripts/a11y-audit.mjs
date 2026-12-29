@@ -227,10 +227,11 @@ try {
   // recuento ni reglas afectadas (OCR p07).
   // Si axe sale con 0 pero no escribió el informe, NO se puede asumir
   // «0 violaciones» (fail-open): se aborta sin dar el gate por superado.
-  if (result.code === 0 && !existsSync(REPORT)) {
+  const hasReport = existsSync(REPORT);
+  if (result.code === 0 && !hasReport) {
     fail("axe terminó con código 0 pero no generó audit.json; no puedo confirmar 0 violaciones");
   }
-  const violationCount = existsSync(REPORT) ? summarizeReport() : 0;
+  const violationCount = hasReport ? summarizeReport() : 0;
   exitCode = result.code !== 0 ? result.code : violationCount > 0 ? 1 : 0;
   if (exitCode === 0) {
     console.log("audit:a11y: 0 violaciones de accesibilidad (informe en audit.json)");

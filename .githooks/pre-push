@@ -178,14 +178,17 @@ run_ocr_review() {
       # control como terminadores/controles de la cadena de comandos: se
       # bloquean igual que los metacaracteres (OCR p19).
       # Patrón único para todo valor que vaya a cruzar cmd.exe: si se añade
-      # un metacaracter nuevo, basta con tocarlo aquí. `[[:cntrl:]]` cubre
-      # CR/LF y cualquier otro carácter de control (p. ej. ESC).
+      # un metacaracter nuevo, basta con tocarlo aquí. Los caracteres de
+      # control (CR/LF/ESC/TAB y demás) se detectan con `tr` y no con clases
+      # POSIX dentro de `case`, que dash no garantiza.
       _ocr_has_cmd_meta() {
         case "$1" in
-          *\"*|*\&*|*\|*|*\<*|*\>*|*\^*|*\%*|*[[:cntrl:]]*)
+          *\"*|*\&*|*\|*|*\<*|*\>*|*\^*|*\%*)
             return 0
             ;;
         esac
+        _ocr_clean="$(printf '%s' "$1" | LC_ALL=C tr -d '[:cntrl:]')" || return 0
+        [ "${#_ocr_clean}" -ne "${#1}" ] && return 0
         return 1
       }
       for _ocr_a in "$@"; do
@@ -271,8 +274,8 @@ judge_review_json() {
 
 # Gate OCR solo para refs/heads/develop. Los push a refs/heads/main no
 # ejecutan OCR, pero pasan un guard barato: solo se permite avanzar main a un
-# commit que ya está en origin/develop (promoción fast-forward desde develop
-# ya revisado), sin borrado ni force-push.
+# commit que ya está en la develop del remoto destino (o en la develop que se
+# empuja en este mismo push), en fast-forward y sin borrado.
 gate=0
 main_gate=0
 main_to_sha=""
@@ -284,19 +287,59 @@ while read -r _local_ref local_sha remote_ref remote_sha; do
   esac
 done
 
+# Ancestro con distinción entre "no es ancestro" (exit 1) y error real de git.
+_main_check_ancestor() {
+  git merge-base --is-ancestor "$1" "$2" 2>/dev/null
+  _main_anc_rc=$?
+  case "$_main_anc_rc" in
+    0) return 0 ;;
+    1) return 1 ;;
+    *) abort "no pude comprobar la ascendencia de main (git merge-base codigo $_main_anc_rc)" ;;
+  esac
+}
+
+# Bloqueo del guard de main: aborta con el escape documentado; en dry-run
+# informa del bloqueo y sale 0 sin ejecutar nada (igual que el dry-run de
+# develop, que muestra el plan OCR y no revisa).
+_main_block() {
+  if [ "${OCR_HOOK_DRY_RUN:-0}" = "1" ]; then
+    echo "pre-push [dry-run]: $1" >&2
+    exit 0
+  fi
+  abort "$1 (escape: --no-verify)"
+}
+
 if [ "$main_gate" -eq 1 ]; then
   if [ "$main_to_sha" = "$zero" ]; then
-    abort "borrado de main bloqueado: main solo se promociona desde develop ya revisado"
+    _main_block "borrado de main bloqueado: main solo se promociona desde develop ya revisado"
   fi
-  if [ "$main_from_sha" != "$zero" ] && ! git merge-base --is-ancestor "$main_from_sha" "$main_to_sha" 2>/dev/null; then
-    abort "reescritura de main bloqueada (force-push): main solo avanza desde develop ya revisado"
+  if [ "$main_from_sha" != "$zero" ]; then
+    if ! _main_check_ancestor "$main_from_sha" "$main_to_sha"; then
+      _main_block "reescritura de main bloqueada (force-push): main solo avanza desde develop ya revisado"
+    fi
   fi
-  _main_develop_ref="refs/remotes/origin/develop"
-  if ! git rev-parse --verify --quiet "$_main_develop_ref" >/dev/null 2>&1; then
-    abort "no puedo comprobar que main viene de develop (falta $_main_develop_ref); ejecuta git fetch origin develop"
+  if [ "$gate" -eq 1 ]; then
+    # develop viaja en este mismo push: main debe estar contenido en su destino.
+    _main_develop_sha="$to_sha"
+    _main_develop_ref="la develop de este push"
+  else
+    _main_remote="${1:-origin}"
+    case "$_main_remote" in
+      *:*|*/*)
+        _main_block "no puedo comprobar que main viene de develop para el destino '$_main_remote'; promociona main desde develop ya revisado"
+        ;;
+    esac
+    _main_develop_ref="refs/remotes/$_main_remote/develop"
+    if ! git rev-parse --verify --quiet "$_main_develop_ref" >/dev/null 2>&1; then
+      _main_block "no puedo comprobar que main viene de develop (falta $_main_develop_ref); ejecuta git fetch $_main_remote develop"
+    fi
+    _main_develop_sha="$(git rev-parse --verify --quiet "$_main_develop_ref")" || _main_develop_sha=""
+    if [ -z "$_main_develop_sha" ]; then
+      _main_block "no pude resolver $_main_develop_ref"
+    fi
   fi
-  if ! git merge-base --is-ancestor "$main_to_sha" "$_main_develop_ref" 2>/dev/null; then
-    abort "push a main bloqueado: el commit destino no está en origin/develop; promociona main desde develop ya revisado (fast-forward)"
+  if ! _main_check_ancestor "$main_to_sha" "$_main_develop_sha"; then
+    _main_block "push a main bloqueado: el commit destino no esta en la develop del remoto; promociona main desde develop ya revisado (fast-forward)"
   fi
   echo "pre-push: push a main permitido sin OCR (commit ya presente en $_main_develop_ref)." >&2
 fi

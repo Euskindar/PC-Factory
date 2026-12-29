@@ -73,10 +73,12 @@ export function formatPriceValue(amount: number): string {
  * El producto por 100 en binario puede quedar una ULP por debajo de la
  * frontera de medio céntimo (p. ej. 1.005 * 100 = 100.49999999999999): el
  * empujón relativo de 1 EPSILON antes de Math.round recupera el medio
- * céntimo exacto (importes positivos, el caso de la app).
+ * céntimo exacto. El redondeo es simétrico en signo: la magnitud se redondea
+ * alejándose de cero.
  */
 export function roundCents(amount: number): number {
-  return Math.round(amount * 100 * (1 + Number.EPSILON)) / 100;
+  const scaled = amount * 100 * (1 + Number.EPSILON);
+  return (Math.sign(scaled) * Math.round(Math.abs(scaled))) / 100;
 }
 
 export interface CurrencyTotal {

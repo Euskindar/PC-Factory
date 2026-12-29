@@ -27,6 +27,13 @@ describe("roundCents", () => {
     expect(roundCents(2.675)).toBe(2.68);
   });
 
+  it("es simétrico en signo", () => {
+    expect(roundCents(-1.005)).toBe(-1.01);
+    expect(roundCents(-1.015)).toBe(-1.02);
+    expect(roundCents(-12.344)).toBe(-12.34);
+    expect(roundCents(-12.3456)).toBe(-12.35);
+  });
+
   it("normaliza los artefactos binarios de las sumas", () => {
     // 0.1 + 0.2 = 0.30000000000000004 en double; a céntimos es 0,30.
     expect(roundCents(0.1 + 0.2)).toBe(0.3);
