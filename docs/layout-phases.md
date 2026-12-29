@@ -19,7 +19,8 @@ matriz de pruebas, en [`docs/test-plan.md`](./test-plan.md).
 Flujo de ramas: `feature/*` → `develop` → `main`. Los push a `develop` pasan
 el gate OCR pre-push; los push a `main` no ejecutan OCR, pero un guard barato
 solo permite avanzar `main` en fast-forward (sin borrado ni force-push) a un
-commit ya presente en `origin/develop`. Nunca se usa `--no-verify` ni
+commit ya presente en la develop del remoto destino (o en la develop que
+viaja en el mismo push). Nunca se usa `--no-verify` ni
 `OCR_PUSH_CONFIRM=1` sin confirmación explícita. Si el gateway local no
 responde, el gate usa el modelo free activo de OpenCode; solo queda bloqueado
 si ninguno de los dos responde (sin endpoint o límite de uso agotado).
@@ -233,7 +234,8 @@ F3).
 - **Gate OCR**: el test de accesibilidad `npm run audit:a11y` es parte
   obligatoria del gate (0 violaciones para hacer push a `develop`; `main` no
   ejecuta gate: un guard barato exige fast-forward a un commit presente en
-  `origin/develop`, sin borrado ni force-push). El
+  la develop del remoto destino (o en la develop del mismo push), sin borrado
+  ni force-push). El
   provider integrado `opencode` (`providerID: opencode`) no tiene `baseURL` en
   `~/.config/opencode/opencode.json`; `node scripts/ocr-review.mjs --resolve`
   lo resuelve con su endpoint oficial (`https://opencode.ai/inference/openai/v1`)

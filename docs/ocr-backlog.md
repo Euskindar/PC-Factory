@@ -79,7 +79,7 @@ No re-corregir hallazgos que ya figuran en «Resueltos» ni re-discutir
 | `storeOffers` reimplementaba «oferta más barata» con `reduce` | Helpers únicos `pricedOffersInPieceCurrency`/`cheapestOf` (`storeOffers.ts:149-183`; la insignia `best` se deriva en :319-320). |
 | `.pf-store-link` desbordaba con `nowrap` | Se repliega sin overflow (`d9a7dd3`). |
 | `undoClearBuild` re-inlinaba `offer ?? part.price` | El snapshot se re-deriva con `buildFromIds` (`useBuildStore.ts:519-539`). |
-| `a11y-audit` solo resumía si axe salía con 0 | Resumen siempre emitido + exit combinado (`a11y-audit.mjs:192-211,234`). |
+| `a11y-audit` solo resumía si axe salía con 0 | Resumen siempre emitido + exit combinado (`a11y-audit.mjs:192-211,234-235`). |
 | `compatibility.ts` marcaba `coolerType` ausente como «ok» | Pasa a `pending` («sin datos de tipo») (`compatibility.ts:356-365`). |
 | `CategoryRail` con id sin referenciar y sin estado aria | `aria-expanded` + `aria-controls` (`9900324`; `CategoryRail.tsx:67-68`). |
 | `.pf-compat.fail` pintaba de rojo hitos completados | Reglas acotadas a `pending`/`fail` (`fa10024`; `index.css:303-311`). |
@@ -92,7 +92,7 @@ No re-corregir hallazgos que ya figuran en «Resueltos» ni re-discutir
 | `.pf-rail-name.is-empty` declarado dos veces | Una sola declaración (`0a9b764`). |
 | `SummarySidebar` con ternarios anidados y `psuOk` duplicado | Ya no existen en el componente (reestructurado durante la serie; sin `psuOk`/`aria-valuenow`). |
 | `ErrorBoundary` mostraba el `raw` en producción y el catch era silencioso | En prod muestra `FALLBACK_MESSAGE` (`ErrorBoundary.tsx:82-84`); el fallo se registra con `console.error` documentado (:37/:80). |
-| `pre-push` reecoaba el argumento problemático al abortar | Mensaje fijo sin eco del valor y patrón de `_ocr_has_cmd_meta()` ampliado con `[[:cntrl:]]` (cubre CR/LF, ESC y TAB) (`pre-push:182-199`). Reabierto el 2026-12-29: el triage previo daba por bueno `pre-push:164`, que en `32bff67` era el propio abort con eco; aprobado el 2026-12-29 (`a85e9e0`). |
+| `pre-push` reecoaba el argumento problemático al abortar | Mensaje fijo sin eco del valor y patrón de `_ocr_has_cmd_meta()` ampliado a caracteres de control (`tr -d '[:cntrl:]'`, portable en dash) (`pre-push:180-204`). Reabierto el 2026-12-29: el triage previo daba por bueno `pre-push:164`, que en `32bff67` era el propio abort con eco; aprobado el 2026-12-29 (`a85e9e0`); detección portable en `c8955f1`. |
 | `a11y-audit` mataba solo el proceso hijo en timeout | `taskkill /T /F` del árbol completo + listener de error del killer (`a11y-audit.mjs:177-188`). |
 | `storeOffers` con `hostOfUrl` y parseos de URL duplicados | Eliminados en el refactor `8ce51b4` (lecturas y parseos únicos). |
 | `tpu.ts` no validaba los campos numéricos de la caché | Validación añadida en `bcd2394`; lista de campos y predicados unificados en `1a64d3e`. |
@@ -102,10 +102,10 @@ No re-corregir hallazgos que ya figuran en «Resueltos» ni re-discutir
 | `pre-push`: `OCR_HOME` sin validar metacaracteres | El helper `_ocr_has_cmd_meta()` se aplica también a `OCR_HOME` antes de construir `_ocr_cmd` (y en la rama sin `cygpath`); aborta con mensaje fijo, sin eco del valor. |
 | `pre-push`: validación de `OCR_HOME` solo dentro de la rama con `cygpath` | Validada siempre que no esté vacía en la rama `Linux*` mediante `_ocr_has_cmd_meta()`, también sin `cygpath` (`2d5f236`). |
 | `HeaderStatus`: dejar solo el `title` como canal del `psuHint` era una regresión a11y (el `title` no se anuncia de forma fiable en un `role="group"` no enfocable) | Canal único restaurado al `sr-only` (contenido garantizado) y `title` retirado del chip; asserts de `layoutWorkbench.test.tsx` revierten al texto y niegan el atributo `title`. Registrado desde el gate `b9ad05e..d7a52f0` (2026-12-28, medium), corrección aprobada por el usuario el 2026-12-28 (`5a7ff87`). |
-| `PartPrice`/`useBuildStore` emitían o persistían 0 al redondear importes positivos pequeños (`0,004`) | `rounded > 0` exigido en `PartPrice.tsx:38-39` y descarte de `rounded <= 0` en `setPartPrice` (`useBuildStore.ts:592-598`); tests de componente y de store en `moneyRounding.test.ts:58-66` y `persistence.test.tsx:291-305`. Revisión cruzada DeepSeek del tramo `4344a77..2db53f5` (2026-12-29); corrección aprobada por el usuario el 2026-12-29 (`dad4961`). |
-| `roundCents` fallaba en fronteras de medio céntimo en binario (`1.005→1`, `1.015→1.01`, `0.145→0.14`) | Multiplicación escalada con `1 + Number.EPSILON` antes de `Math.round` (`money.ts:78-79`); casos frontera añadidos en `moneyRounding.test.ts:22-28`. Revisión cruzada DeepSeek del tramo `4344a77..2db53f5`; aprobado por el usuario el 2026-12-29 (`dad4961`). |
+| `PartPrice`/`useBuildStore` emitían o persistían 0 al redondear importes positivos pequeños (`0,004`) | `rounded > 0` exigido en `PartPrice.tsx:38-39` y descarte de `rounded <= 0` en `setPartPrice` (`useBuildStore.ts:592-598`); tests de componente y de store en `moneyRounding.test.ts:54-73` y `persistence.test.tsx:291-305`. Revisión cruzada DeepSeek del tramo `4344a77..2db53f5` (2026-12-29); corrección aprobada por el usuario el 2026-12-29 (`dad4961`). |
+| `roundCents` fallaba en fronteras de medio céntimo en binario (`1.005→1`, `1.015→1.01`, `0.145→0.14`) | Multiplicación escalada con `1 + Number.EPSILON` antes de `Math.round` (`money.ts:79-82`) y redondeo simétrico en signo (`c8955f1`); casos frontera añadidos en `moneyRounding.test.ts:22-28`. Revisión cruzada DeepSeek del tramo `4344a77..2db53f5`; aprobado por el usuario el 2026-12-29 (`dad4961`). |
 | `AGENTS.md` afirmaba «Hallazgos = push bloqueado, siempre» pese a que el hook solo bloquea `high`/`critical` | Regla reformulada: `high`/`critical` bloquean el push; `low`/`medium` no bloquean y se registran en este backlog (`AGENTS.md`, regla 6; fichero local gitignored). Revisión cruzada DeepSeek del tramo `4344a77..2db53f5`; aprobado el 2026-12-29. |
-| `a11y-audit.mjs` hacía fail-open si axe salía 0 sin escribir `audit.json` | Si `result.code === 0` y falta el informe, `fail()` aborta sin dar el gate por superado (`a11y-audit.mjs:228-233`). Revisión cruzada DeepSeek del tramo `4344a77..2db53f5`; aprobado por el usuario el 2026-12-29 (`3832d42`). |
+| `a11y-audit.mjs` hacía fail-open si axe salía 0 sin escribir `audit.json` | Si `result.code === 0` y falta el informe, `fail()` aborta sin dar el gate por superado (`a11y-audit.mjs:230-234`). Revisión cruzada DeepSeek del tramo `4344a77..2db53f5`; aprobado por el usuario el 2026-12-29 (`3832d42`). |
 
 ### Low (representativa; el resto de lows del informe fueron absorbidos por los fixes anteriores)
 
@@ -120,14 +120,14 @@ No re-corregir hallazgos que ya figuran en «Resueltos» ni re-discutir
 | `PartPrice`: redondeo duplicado; `onCommit(parsed)` emitía el valor sin redondear frente al redondeo del formateador | Helper único `roundCents()` en `money.ts`; `PartPrice` emite el valor redondeado y `setPartPrice` lo comparte (misma fuente de verdad); test de 3 decimales en `moneyRounding.test.ts`. Registrado en el gate `ee89167..e75b68d`, corrección aprobada por el usuario el 2026-12-28 (`b462f38`). |
 | `HeaderStatus`: `psuHint` se anunciaba dos veces (`title` del chip y texto `sr-only` duplicado); ternarios anidados de `loadTone`/`psuHint` | Canal único `sr-only` (el `title` quedó retirado tras el hallazgo medium del gate `b9ad05e..d7a52f0`, ver tabla Medium); ternarios aplanados a los helpers `loadToneFor`/`psuHintFor`; asserts de `layoutWorkbench.test.tsx` alineados con el canal definitivo. Registrado en el gate `ee89167..e75b68d`; primera corrección `1812560`, estado final `5a7ff87`, ambos con visto bueno del usuario el 2026-12-28. |
 | `StoreLinks.tsx:19-20`: atributos fijos `width="14" height="14"` de la lupa redundantes con el CSS `1em` (el CSS gana; nunca se renderizaba a 14 px) | Atributos fijados a `width="1em" height="1em"` (fuente de verdad única con el CSS y degradado razonable sin hoja de estilos), con assert en `storeLinks.test.tsx`; registrado en el gate `ee89167..e75b68d`, corrección aprobada por el usuario el 2026-12-28 (`794193d`). |
-| `extract.ts` conservaba un `Math.round` inline para el IVA pese a `roundCents` como fuente única | Ajuste de IVA con `roundCents(base.value * SPAIN_VAT_RATE)` (`extract.ts:396`; `money.ts:66-79`). Revisión cruzada DeepSeek 2026-12-29; aprobado (`dad4961`). |
-| El test de `moneyRounding.test.ts` decía cubrir `onCommit` de `PartPrice` sin renderizarlo | Renombrado a lo realmente probado (`moneyRounding.test.ts:41-45`) y añadidos tests de componente con focus/change/blur (`:47-66`). Revisión cruzada DeepSeek 2026-12-29; aprobado (`dad4961`). |
+| `extract.ts` conservaba un `Math.round` inline para el IVA pese a `roundCents` como fuente única | Ajuste de IVA con `roundCents(base.value * SPAIN_VAT_RATE)` (`extract.ts:396`; `money.ts:66-82`). Revisión cruzada DeepSeek 2026-12-29; aprobado (`dad4961`). |
+| El test de `moneyRounding.test.ts` decía cubrir `onCommit` de `PartPrice` sin renderizarlo | Renombrado a lo realmente probado (`moneyRounding.test.ts:48-52`) y añadidos tests de componente con focus/change/blur (`:54-73`). Revisión cruzada DeepSeek 2026-12-29; aprobado (`dad4961`). |
 | Newlines finales faltantes en `moneyRounding.test.ts`, `layoutWorkbench.test.tsx`, `compatibilityChecks.test.ts` y docs (`ocr-backlog.md`, `AGENTS.md`, `layout-phases.md`, `test-plan.md`) | Añadidos (tests en `dad4961`; docs en `a85e9e0`). Revisión cruzada DeepSeek 2026-12-29; aprobado. |
-| Comentarios contradictorios en `pre-push` sobre `OCR_HOME` en WSL (dos explicaciones opuestas) | Unificado: con `cygpath` se pasa explícitamente; sin él viaja como variable heredada (`pre-push:164-167,195-197`). Revisión cruzada DeepSeek 2026-12-29; aprobado (`a85e9e0`). |
-| `pre-push` rotulaba como «push a main» aunque el gate cubría `develop` y `main` | Textos y mensajes pasaron a «develop/main» (`a85e9e0`). Tras restringir el gate a `develop` (2026-12-29), los comentarios y mensajes usan «develop» y los push a `main` pasan un guard barato: fast-forward a un commit presente en `origin/develop`, sin borrado ni force-push (`pre-push:2-3,272-301,439-442,664-671`). |
-| `pre-push` conservaba un fallback muerto a `OCR_LLM_URL="http://localhost:8081"` | Eliminado el fallback y sus comentarios; sin URL de provider `runner_ok` omite el probe (`pre-push:351-356`), coherente con `AGENTS.md:55`. Revisión cruzada DeepSeek 2026-12-29; aprobado (`a85e9e0`). |
-| Citas de línea obsoletas en «Resueltos» (`a11y-audit.mjs:181-186`, `:133-142`, `pre-push:164`) | Actualizadas a `a11y-audit.mjs:192-211,234`, `:177-188` y el mensaje del eco a `pre-push:182-199`. Revisión cruzada DeepSeek 2026-12-29; aprobado (`a85e9e0`). |
-| La fila de «Resueltos» de `OCR_HOME` describía el fix como «el `case` del loop de argumentos» | Redactada con el helper real `_ocr_has_cmd_meta()`, aplicado a argumentos y a `OCR_HOME` antes de ambas ramas (`pre-push:182-200`). Revisión cruzada DeepSeek 2026-12-29; aprobado (`a85e9e0`). |
+| Comentarios contradictorios en `pre-push` sobre `OCR_HOME` en WSL (dos explicaciones opuestas) | Unificado: con `cygpath` se pasa explícitamente; sin él viaja como variable heredada (`pre-push:166-168,199-204`). Revisión cruzada DeepSeek 2026-12-29; aprobado (`a85e9e0`). |
+| `pre-push` rotulaba como «push a main» aunque el gate cubría `develop` y `main` | Textos y mensajes pasaron a «develop/main» (`a85e9e0`). Tras restringir el gate a `develop` (2026-12-29), los comentarios y mensajes usan «develop» y los push a `main` pasan un guard barato: fast-forward a un commit presente en la develop del remoto destino (o en la develop que viaja en el mismo push), sin borrado ni force-push (`pre-push:2-3,275-345,480-486,707-714`). |
+| `pre-push` conservaba un fallback muerto a `OCR_LLM_URL="http://localhost:8081"` | Eliminado el fallback y sus comentarios; sin URL de provider `runner_ok` omite el probe (`pre-push:419-424`), coherente con `AGENTS.md`. Revisión cruzada DeepSeek 2026-12-29; aprobado (`a85e9e0`). |
+| Citas de línea obsoletas en «Resueltos» (`a11y-audit.mjs:181-186`, `:133-142`, `pre-push:164`) | Actualizadas a `a11y-audit.mjs:192-211,234-235`, `:177-188` y el mensaje del eco a `pre-push:180-204`. Revisión cruzada DeepSeek 2026-12-29; aprobado (`a85e9e0`). |
+| La fila de «Resueltos» de `OCR_HOME` describía el fix como «el `case` del loop de argumentos» | Redactada con el helper real `_ocr_has_cmd_meta()`, aplicado a argumentos y a `OCR_HOME` antes de ambas ramas (`pre-push:180-204`). Revisión cruzada DeepSeek 2026-12-29; aprobado (`a85e9e0`). |
 | `StoreLinks.tsx` prometía que la lupa seguía hover/focus vía `currentColor`, pero el CSS fija `--accent-soft` | Comentario corregido para reflejar que hereda el color del contenedor del valor (`StoreLinks.tsx:9-14`; `index.css:744-749`). Revisión cruzada DeepSeek 2026-12-29; aprobado (`e3881c3`). |
 | Backlog: verificación cruzada desfasada (`4c77e24`) y bloque del clúster E cerrado dentro de «Backlog abierto» | Actualizada a `2db53f5` y bloque E eliminado de «Backlog abierto» (solo en tabla Medium) en el commit de triaje `1dd9b40` (2026-12-29). |
 
@@ -158,9 +158,38 @@ Grupos cortos para futuras ramas `feature/*`. Cada entrada: verificar contra
 el HEAD actual antes de tocar; si resulta irrelevante, mover a «Advisories».
 Última verificación cruzada: 2026-12-29 (DeepSeek free de OpenCode, revisión
 de la sesión del 2026-12-28) contra `develop` `2db53f5`; tramo revisado
-`4344a77..2db53f5`. Sin entradas abiertas: los clústeres A, D y E se cerraron
-el 2026-12-28 y F, G, H e I el 2026-12-29 con visto bueno del usuario
-(`dad4961`, `3832d42`, `a85e9e0`, `e3881c3`; constan en «Resueltos»).
+`4344a77..2db53f5`. Los clústeres A, D y E se cerraron el 2026-12-28 y F, G,
+H e I el 2026-12-29 con visto bueno del usuario (`dad4961`, `3832d42`,
+`a85e9e0`, `e3881c3`; constan en «Resueltos»).
+
+### Clúster J — gate `2db53f5..7c8c927` (2 medium, 4 low; corregidos en `c8955f1`, pendiente de visto bueno)
+
+Gate del 2026-12-29 al pushear `develop` (7 hallazgos: 1 high, 2 medium,
+4 low). El high (portabilidad de `[[:cntrl:]]` dentro de `case` en dash, que
+dejaba pasar CR/LF/ESC en la validación anti-inyección de cmd.exe) bloqueó el
+push y se corrigió en el ciclo; los low/medium se corrigieron en la misma
+rama `feature/*` a la espera del visto bueno del usuario.
+
+- **medium** `pre-push`: el guard de `main` validaba contra
+  `refs/remotes/origin/develop` fijo, rompiendo `git push origin develop main`
+  (la ref de tracking aún apunta al develop anterior). Corregido: con
+  `develop` en el mismo push se usa `$to_sha` (`pre-push:291-345`).
+- **medium** `pre-push`: el guard hardcodeaba `origin` aunque `$1` fuese otro
+  remoto o una URL. Corregido: el remoto sale de `$1` y se rechazan destinos
+  con `:` o `/` (`pre-push:326-339`).
+- **low** `pre-push`: `git merge-base --is-ancestor` silenciaba stderr y
+  cualquier error real de git se reportaba como force-push. Corregido
+  distinguiendo exit 0/1/otro (`pre-push:291-299`).
+- **low** `pre-push`: el guard de `main` corría antes de
+  `OCR_HOOK_DRY_RUN` y sus mensajes no citaban `--no-verify`. Corregido: en
+  dry-run informa del bloqueo y sale 0; los abortos documentan el escape
+  (`pre-push:304-310`).
+- **low** `scripts/a11y-audit.mjs`: `existsSync(REPORT)` se evaluaba
+  repetidamente en el bloque fail-open; resuelto una vez en `hasReport`
+  (`a11y-audit.mjs:230-234`).
+- **low** `src/data/money.ts`: `roundCents` era asimétrico con importes
+  negativos (`-1.015 → -1.01`); redondeo simétrico en signo
+  (`money.ts:79-82`) y test en `moneyRounding.test.ts:30-35`.
 
 ---
 
